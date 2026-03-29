@@ -47,6 +47,16 @@ export default {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
+        alert: {
+          critical: "hsl(var(--alert-critical))",
+          medium: "hsl(var(--alert-medium))",
+          info: "hsl(var(--alert-info))",
+        },
+        status: {
+          positive: "hsl(var(--status-positive))",
+          negative: "hsl(var(--status-negative))",
+          neutral: "hsl(var(--status-neutral))",
+        },
         sidebar: {
           DEFAULT: "hsl(var(--sidebar-background))",
           foreground: "hsl(var(--sidebar-foreground))",
