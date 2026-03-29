@@ -8,6 +8,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Index from "./pages/Index";
 import Explore from "./pages/Explore";
 import Politicos from "./pages/Politicos";
+import PoliticoProfile from "./pages/PoliticoProfile";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -23,6 +24,7 @@ export default function App() {
             <Route path="/" element={<Index />} />
             <Route path="/explorar" element={<Explore />} />
             <Route path="/politicos" element={<Politicos />} />
+            <Route path="/politicos/:id" element={<PoliticoProfile />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>

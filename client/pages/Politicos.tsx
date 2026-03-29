@@ -1,5 +1,6 @@
 import Header from "@/components/Header";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { Search, Filter, Star } from "lucide-react";
 
 interface Politician {
@@ -272,9 +273,10 @@ export default function Politicos() {
               // List View
               <div className="space-y-4">
                 {sortedPoliticians.map((politician) => (
-                  <div
+                  <Link
                     key={politician.id}
-                    className="bg-card border border-border rounded-lg p-6 hover:border-primary/50 transition cursor-pointer group"
+                    to={`/politicos/${politician.id}`}
+                    className="bg-card border border-border rounded-lg p-6 hover:border-primary/50 transition cursor-pointer group block"
                   >
                     <div className="flex gap-6">
                       {/* Image */}
@@ -359,16 +361,17 @@ export default function Politicos() {
                         </svg>
                       </div>
                     </div>
-                  </div>
+                  </Link>
                 ))}
               </div>
             ) : (
               // Grid View
               <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {sortedPoliticians.map((politician) => (
-                  <div
+                  <Link
                     key={politician.id}
-                    className="bg-card border border-border rounded-lg overflow-hidden hover:border-primary/50 transition cursor-pointer group"
+                    to={`/politicos/${politician.id}`}
+                    className="bg-card border border-border rounded-lg overflow-hidden hover:border-primary/50 transition cursor-pointer group block"
                   >
                     {/* Card Header */}
                     <div className="h-32 bg-gradient-to-r from-blue-500 to-blue-700 flex items-center justify-center">
@@ -411,7 +414,7 @@ export default function Politicos() {
                         </div>
                       </div>
                     </div>
-                  </div>
+                  </Link>
                 ))}
               </div>
             )}
