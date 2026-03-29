@@ -1,10 +1,12 @@
 import { Search, User, Menu } from "lucide-react";
 import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 
 export default function Header() {
   const [searchQuery, setSearchQuery] = useState("");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const navigate = useNavigate();
 
   const suggestions = [
     "Lula",
@@ -19,6 +21,11 @@ export default function Header() {
         s.toLowerCase().includes(searchQuery.toLowerCase())
       )
     : [];
+
+  const handleSearchSelect = (query: string) => {
+    setSearchQuery(query);
+    navigate(`/explorar?q=${encodeURIComponent(query)}`);
+  };
 
   return (
     <header className="fixed top-0 left-0 right-0 z-50 bg-background border-b border-border">
@@ -47,7 +54,7 @@ export default function Header() {
                 {filteredSuggestions.map((suggestion) => (
                   <button
                     key={suggestion}
-                    onClick={() => setSearchQuery(suggestion)}
+                    onClick={() => handleSearchSelect(suggestion)}
                     className="w-full text-left px-4 py-2 hover:bg-secondary text-foreground transition-colors first:rounded-t-lg last:rounded-b-lg"
                   >
                     {suggestion}
@@ -61,9 +68,9 @@ export default function Header() {
         {/* Navigation Items */}
         <div className="hidden md:flex items-center gap-6">
           <nav className="flex items-center gap-6 text-foreground">
-            <a href="#explorar" className="text-sm hover:text-primary transition">
+            <Link to="/explorar" className="text-sm hover:text-primary transition">
               Explorar
-            </a>
+            </Link>
             <a href="#votacoes" className="text-sm hover:text-primary transition">
               Votações
             </a>
@@ -112,7 +119,7 @@ export default function Header() {
               {filteredSuggestions.map((suggestion) => (
                 <button
                   key={suggestion}
-                  onClick={() => setSearchQuery(suggestion)}
+                  onClick={() => handleSearchSelect(suggestion)}
                   className="w-full text-left px-4 py-2 hover:bg-secondary text-foreground transition-colors first:rounded-t-lg last:rounded-b-lg text-sm"
                 >
                   {suggestion}
@@ -127,9 +134,9 @@ export default function Header() {
       {mobileMenuOpen && (
         <div className="md:hidden border-t border-border">
           <nav className="flex flex-col gap-4 px-4 py-4 text-foreground">
-            <a href="#explorar" className="text-sm hover:text-primary transition">
+            <Link to="/explorar" className="text-sm hover:text-primary transition">
               Explorar
-            </a>
+            </Link>
             <a href="#votacoes" className="text-sm hover:text-primary transition">
               Votações
             </a>
