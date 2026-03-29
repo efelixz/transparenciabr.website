@@ -74,9 +74,9 @@ export default function Header() {
             <a href="#votacoes" className="text-sm hover:text-primary transition">
               Votações
             </a>
-            <a href="#politicos" className="text-sm hover:text-primary transition">
+            <Link to="/politicos" className="text-sm hover:text-primary transition">
               Políticos
-            </a>
+            </Link>
             <a href="#economia" className="text-sm hover:text-primary transition">
               Economia
             </a>
@@ -140,9 +140,9 @@ export default function Header() {
             <a href="#votacoes" className="text-sm hover:text-primary transition">
               Votações
             </a>
-            <a href="#politicos" className="text-sm hover:text-primary transition">
+            <Link to="/politicos" className="text-sm hover:text-primary transition">
               Políticos
-            </a>
+            </Link>
             <a href="#economia" className="text-sm hover:text-primary transition">
               Economia
             </a>
