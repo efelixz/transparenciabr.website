@@ -1,403 +1,697 @@
 import Header from "@/components/Header";
-import { useState } from "react";
-import { Share2, Heart, AlertCircle, TrendingUp, Award } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { useParams } from "react-router-dom";
+import { AlertCircle, ExternalLink, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { PoliticianDetailResponse, PoliticianSection } from "@shared/api";
 
-type TabType = "visao-geral" | "historico" | "empresas" | "doacoes" | "votacoes" | "processos";
+type TabType = "visao-geral" | "relacoes" | "integridade" | "noticias";
+
+type SectionItem = PoliticianSection["itens"][number];
+
+function politicianImageSrc(slug: string | undefined, fotoUrl: string | null) {
+  return fotoUrl ?? (slug ? `/api/politicos/${slug}/foto` : null);
+}
+
+function politicianPlaceholder(name: string) {
+  return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240"><rect width="240" height="240" rx="24" fill="#334155"/><text x="50%" y="52%" dominant-baseline="middle" text-anchor="middle" fill="#ffffff" font-family="Arial, sans-serif" font-size="64" font-weight="700">${name
+      .split(" ")
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0])
+      .join("")
+      .toUpperCase()}</text></svg>`,
+  )}`;
+}
+
+function renderSectionItem(item: SectionItem, key: string, dense = false) {
+  if (typeof item === "string") {
+    return (
+      <div key={key} className={`rounded-lg border border-border/40 p-3 ${dense ? "" : "p-4"}`}>
+        <p className="text-sm leading-7 text-foreground">{item}</p>
+      </div>
+    );
+  }
+
+  const content = (
+    <div className={`rounded-lg border border-border/40 p-3 transition hover:border-primary/40 ${dense ? "" : "p-4"}`}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="font-medium text-foreground">{item.label}</p>
+          {item.descricao ? (
+            <p className="mt-1 text-sm leading-6 text-muted-foreground">{item.descricao}</p>
+          ) : null}
+        </div>
+        {item.value ? <span className="text-sm font-semibold text-foreground">{item.value}</span> : null}
+      </div>
+      {item.url ? (
+        <div className="mt-3 flex items-center gap-2 text-sm text-primary">
+          <ExternalLink className="h-4 w-4" />
+          <span>Abrir fonte oficial</span>
+        </div>
+      ) : null}
+    </div>
+  );
+
+  return item.url ? (
+    <a key={key} href={item.url} target="_blank" rel="noreferrer" className="block">
+      {content}
+    </a>
+  ) : (
+    <div key={key}>{content}</div>
+  );
+}
+
+function SectionCard({
+  title,
+  data,
+}: {
+  title: string;
+  data: PoliticianSection;
+}) {
+  const [open, setOpen] = useState(false);
+  const previewItems = data.itens.slice(0, 3);
+
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className="w-full text-left">
+        <Card className="h-full p-5 transition hover:border-primary/40 hover:bg-secondary/20">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <h4 className="text-lg font-semibold">{title}</h4>
+            <Badge variant={data.status === "available" ? "secondary" : "outline"}>
+              {data.status}
+            </Badge>
+          </div>
+          <p className="text-sm leading-7 text-muted-foreground">{data.resumo}</p>
+          {previewItems.length > 0 ? (
+            <div className="mt-4 space-y-2">
+              {previewItems.map((item, index) => renderSectionItem(item, `${title}-${index}`, true))}
+            </div>
+          ) : null}
+          <p className="mt-4 text-xs uppercase tracking-wide text-primary">
+            Clique para abrir detalhes
+          </p>
+        </Card>
+      </button>
+
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-h-[85vh] max-w-4xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{title}</DialogTitle>
+            <DialogDescription>{data.resumo}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            {data.itens.length > 0 ? (
+              data.itens.map((item, index) => renderSectionItem(item, `${title}-modal-${index}`))
+            ) : (
+              <p className="text-sm text-muted-foreground">Nenhum item detalhado nesta leitura.</p>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+function riskTheme(level: string) {
+  const normalized = level.toLowerCase();
+  if (normalized === "baixa" || normalized === "baixo") {
+    return {
+      panel: "border-rose-500/40 bg-rose-950/30",
+      circle: "border-rose-400 text-rose-200",
+    };
+  }
+  if (normalized === "media" || normalized === "medio" || normalized === "moderado") {
+    return {
+      panel: "border-amber-500/40 bg-amber-950/25",
+      circle: "border-amber-400 text-amber-200",
+    };
+  }
+  return {
+    panel: "border-emerald-500/40 bg-emerald-950/25",
+    circle: "border-emerald-400 text-emerald-200",
+  };
+}
+
+function riskLegend(level: string) {
+  const normalized = level.toLowerCase();
+  if (normalized === "baixa" || normalized === "baixo") {
+    return "Baixa confiabilidade significa que o cruzamento de fontes encontrou mais sinais publicos de alerta e o perfil pede leitura bem cuidadosa.";
+  }
+  if (normalized === "media" || normalized === "medio" || normalized === "moderado") {
+    return "Confiabilidade media significa que ha alertas ou lacunas relevantes, mas sem densidade suficiente para derrubar o perfil para baixa confiabilidade.";
+  }
+  return "Alta confiabilidade significa que, nesta leitura, houve menos sinais publicos negativos relevantes nas bases oficiais e nas fontes jornalisticas filtradas.";
+}
 
 export default function PoliticoProfile() {
+  const { id } = useParams();
   const [activeTab, setActiveTab] = useState<TabType>("visao-geral");
-  const [isFollowing, setIsFollowing] = useState(false);
+  const [politician, setPolitician] = useState<PoliticianDetailResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  // Mock politician data
-  const politician = {
-    id: "TB-BR-001L",
-    name: "Luiz Inácio Lula da Silva",
-    position: "Presidente da República",
-    party: "PT",
-    partyFull: "Partido dos Trabalhadores",
-    age: 78,
-    state: "Pernambuco",
-    stateElectoral: "SP",
-    mandates: "3º Termo",
-    mandateType: "Poder Executivo",
-    career: "45+ Anos",
-    careerType: "Sindicato / Política",
-    riskScore: 78,
-    riskLevel: "RISCO MODERADO-ALTO",
-    image: "👤",
-    following: 1234,
-  };
+  useEffect(() => {
+    let active = true;
 
-  const tabs = [
-    { id: "visao-geral" as const, label: "Visão Geral" },
-    { id: "historico" as const, label: "Histórico" },
-    { id: "empresas" as const, label: "Empresas" },
-    { id: "doacoes" as const, label: "Doações" },
-    { id: "votacoes" as const, label: "Votações" },
-    { id: "processos" as const, label: "Processos", badge: "34" },
-  ];
+    async function load() {
+      try {
+        setLoading(true);
+        const response = await fetch(`/api/politicos/${id}`);
+        if (!response.ok) {
+          throw new Error("Falha ao carregar dossie.");
+        }
 
-  const alerts = [
-    {
-      id: 1,
-      title: "Novas doações identificadas",
-      description: "Três ações em cinco regiões detectadas há 2h",
-      icon: "🔔",
-    },
-    {
-      id: 2,
-      title: "Atualização de Vínculo",
-      description: "Nova conexão com consórcio administrativo veiculada",
-      icon: "🔗",
-    },
-    {
-      id: 3,
-      title: "Movimentação em Processo",
-      description: "Petição arquivada em P* Instância / Justiça Federal",
-      icon: "📋",
-    },
-  ];
+        const data = (await response.json()) as PoliticianDetailResponse;
+        if (active) {
+          setPolitician(data);
+          setError(null);
+        }
+      } catch (_error) {
+        if (active) {
+          setPolitician(null);
+          setError("Nao foi possivel carregar este politico.");
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    }
 
-  const metrics = [
-    { label: "Qualidade da Declaração", value: "92%" },
-    { label: "Frequência em Plenário", value: "N/A" },
-    { label: "Indexação de Mídia", value: "Crítica" },
-  ];
+    if (id) {
+      void load();
+    }
 
-  const patrimonyData = [
-    { year: 2018, individual: 2, investors: 1.5 },
-    { year: 2019, individual: 2.5, investors: 2 },
-    { year: 2020, individual: 3, investors: 2.5 },
-    { year: 2021, individual: 3.5, investors: 3 },
-    { year: 2022, individual: 4, investors: 3.5 },
-    { year: 2023, individual: 4.5, investors: 4 },
-  ];
+    return () => {
+      active = false;
+    };
+  }, [id]);
+
+  const tabs = useMemo(
+    () => [
+      { id: "visao-geral" as const, label: "Visao geral" },
+      { id: "relacoes" as const, label: "Relacoes" },
+      { id: "integridade" as const, label: "Integridade" },
+      { id: "noticias" as const, label: "Noticias" },
+    ],
+    [],
+  );
+
+  const riskUi = politician ? riskTheme(politician.nivelRisco) : riskTheme("baixo");
+  const integratedSources = useMemo(() => {
+    const entries = politician?.detalhe.camposEstruturados ?? [];
+    const seen = new Set<string>();
+    return entries
+      .filter((item) => {
+        const key = `${item.fonteNome}|${item.fonteTipo}|${item.fonteUrl ?? ""}`;
+        if (!item.fonteNome || seen.has(key)) {
+          return false;
+        }
+        seen.add(key);
+        return true;
+      })
+      .slice(0, 10);
+  }, [politician]);
 
   return (
     <div className="min-h-screen bg-background text-foreground">
       <Header />
 
       <main className="pt-24 md:pt-28">
-        {/* Hero Section with Profile Header */}
-        <section className="border-b border-border/30 py-12 md:py-16 bg-gradient-to-b from-secondary/40 to-background">
-          <div className="max-w-7xl mx-auto px-4 md:px-6">
-            <div className="grid md:grid-cols-3 gap-8">
-              {/* Profile Image & Basic Info */}
-              <div className="md:col-span-1 flex flex-col items-center md:items-start">
-                <div className="w-48 h-48 md:w-56 md:h-56 bg-gradient-to-br from-slate-700 via-slate-600 to-slate-700 rounded-lg flex items-center justify-center text-9xl mb-6 shadow-lg">
-                  {politician.image}
-                </div>
-                <p className="text-xs text-muted-foreground uppercase tracking-widest mb-2">
-                  DOSSIÊ ATIVO • ID: {politician.id}
-                </p>
-                <h1 className="text-3xl md:text-4xl font-bold text-foreground mb-2 text-center md:text-left">
-                  {politician.name}
-                </h1>
-                <p className="text-muted-foreground text-center md:text-left mb-4">
-                  {politician.position} • {politician.party} - {politician.partyFull}
-                </p>
+        {loading ? (
+          <div className="mx-auto max-w-7xl px-4 py-16 md:px-6">Carregando dossie...</div>
+        ) : null}
 
-                {/* Buttons */}
-                <div className="flex gap-3 w-full md:w-auto justify-center md:justify-start flex-wrap">
-                  <Button
-                    onClick={() => setIsFollowing(!isFollowing)}
-                    className={`flex items-center gap-2 ${
-                      isFollowing
-                        ? "bg-red-600 hover:bg-red-700"
-                        : "bg-primary hover:bg-primary/90"
-                    }`}
-                  >
-                    <Heart
-                      className={`h-4 w-4 ${isFollowing ? "fill-current" : ""}`}
+        {error ? (
+          <div className="mx-auto max-w-7xl px-4 py-16 md:px-6">
+            <Card className="border-destructive/40 p-6 text-destructive">{error}</Card>
+          </div>
+        ) : null}
+
+        {politician ? (
+          <>
+            <section className="border-b border-border/30 bg-gradient-to-b from-secondary/40 to-background py-12 md:py-16">
+              <div className="mx-auto grid max-w-7xl gap-8 px-4 md:grid-cols-3 md:px-6">
+                <div className="flex flex-col items-center md:items-start">
+                  {politicianImageSrc(politician.slug, politician.fotoUrl) ? (
+                    <img
+                      src={politicianImageSrc(politician.slug, politician.fotoUrl) ?? undefined}
+                      alt={politician.nome}
+                      className="mb-6 h-48 w-48 rounded-lg object-cover shadow-lg md:h-56 md:w-56"
+                      onError={(event) => {
+                        const target = event.currentTarget;
+                        if (target.dataset.failed === "1") {
+                          target.src = politicianPlaceholder(politician.nome);
+                          return;
+                        }
+                        target.dataset.failed = "1";
+                        target.src = `/api/politicos/${politician.slug}/foto`;
+                      }}
                     />
-                    {isFollowing ? "Seguindo" : "Acompanhar"}
-                  </Button>
-                  <Button variant="outline" className="flex items-center gap-2">
-                    <Share2 className="h-4 w-4" />
-                    Compartilhar
-                  </Button>
-                </div>
-              </div>
+                  ) : (
+                    <div className="mb-6 flex h-48 w-48 items-center justify-center rounded-lg bg-gradient-to-br from-slate-700 via-slate-600 to-slate-700 text-6xl shadow-lg md:h-56 md:w-56">
+                      PF
+                    </div>
+                  )}
+                  <p className="mb-2 text-xs uppercase tracking-widest text-muted-foreground">
+                    Dossie ativo
+                  </p>
+                  <h1 className="mb-2 text-center text-3xl font-bold md:text-left md:text-4xl">
+                    {politician.nome}
+                  </h1>
+                  <p className="mb-4 text-center text-muted-foreground md:text-left">
+                    {politician.cargo} • {politician.partido ?? "Sem partido identificado"} •{" "}
+                    {politician.casa}
+                  </p>
 
-              {/* Risk Score & Stats */}
-              <div className="md:col-span-2">
-                {/* Risk Score */}
-                <div className="mb-8 bg-blue-900/20 border border-blue-500/30 rounded-lg p-6 flex items-center gap-6">
-                  <div className="flex-shrink-0">
-                    <div className="relative w-32 h-32">
-                      <svg className="w-full h-full" viewBox="0 0 120 120">
-                        <circle
-                          cx="60"
-                          cy="60"
-                          r="55"
-                          fill="none"
-                          stroke="hsl(210 20% 40%)"
-                          strokeWidth="8"
-                        />
-                        <circle
-                          cx="60"
-                          cy="60"
-                          r="55"
-                          fill="none"
-                          stroke="hsl(120 73% 40%)"
-                          strokeWidth="8"
-                          strokeDasharray={`${(politician.riskScore / 100) * 345.6} 345.6`}
-                          strokeLinecap="round"
-                          style={{ transform: "rotate(-90deg)", transformOrigin: "60px 60px" }}
-                        />
-                        <text
-                          x="60"
-                          y="70"
-                          textAnchor="middle"
-                          className="text-4xl font-bold fill-status-positive"
+                  <div className="flex flex-wrap gap-3">
+                    <Button variant="outline" className="flex items-center gap-2">
+                      <Share2 className="h-4 w-4" />
+                      Compartilhar
+                    </Button>
+                    {politician.fonteUrl ? (
+                      <Button asChild>
+                        <a
+                          href={politician.fonteUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="flex items-center gap-2"
                         >
-                          {politician.riskScore}
-                        </text>
-                      </svg>
-                    </div>
-                  </div>
-                  <div>
-                    <p className="text-xs text-muted-foreground uppercase tracking-wide mb-2">
-                      Score de Risco
-                    </p>
-                    <p className="text-xl font-bold text-foreground mb-3">
-                      {politician.riskLevel}
-                    </p>
-                    <p className="text-sm text-muted-foreground">
-                      Análises comportamentais complementares e indicadores de exposição.
-                    </p>
+                          <ExternalLink className="h-4 w-4" />
+                          Fonte oficial
+                        </a>
+                      </Button>
+                    ) : null}
                   </div>
                 </div>
 
-                {/* Info Cards Grid */}
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="bg-card border border-border rounded-lg p-4">
-                    <p className="text-xs text-muted-foreground uppercase tracking-wide mb-3">
-                      Idade
-                    </p>
-                    <p className="text-3xl font-bold text-foreground">
-                      {politician.age}
-                      <span className="text-lg text-muted-foreground ml-2">Anos</span>
-                    </p>
-                  </div>
-                  <div className="bg-card border border-border rounded-lg p-4">
-                    <p className="text-xs text-muted-foreground uppercase tracking-wide mb-3">
-                      Estado
-                    </p>
-                    <p className="text-2xl font-bold text-foreground">
-                      {politician.state}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      Base Eleitoral: {politician.stateElectoral}
-                    </p>
-                  </div>
-                  <div className="bg-card border border-border rounded-lg p-4">
-                    <p className="text-xs text-muted-foreground uppercase tracking-wide mb-3">
-                      Mandatos
-                    </p>
-                    <p className="text-2xl font-bold text-foreground">
-                      {politician.mandates}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {politician.mandateType}
-                    </p>
-                  </div>
-                  <div className="bg-card border border-border rounded-lg p-4">
-                    <p className="text-xs text-muted-foreground uppercase tracking-wide mb-3">
-                      Carreira
-                    </p>
-                    <p className="text-2xl font-bold text-foreground">
-                      {politician.career}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {politician.careerType}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Tabs */}
-        <section className="border-b border-border/30 py-4 bg-background sticky top-24 md:top-28 z-40">
-          <div className="max-w-7xl mx-auto px-4 md:px-6">
-            <div className="flex items-center gap-6 overflow-x-auto pb-2">
-              {tabs.map((tab) => (
-                <button
-                  key={tab.id}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors relative flex items-center gap-2 ${
-                    activeTab === tab.id
-                      ? "text-primary"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  {tab.label}
-                  {tab.badge && (
-                    <span className="bg-red-600 text-white text-xs px-2 py-0.5 rounded-full">
-                      {tab.badge}
-                    </span>
-                  )}
-                  {activeTab === tab.id && (
-                    <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary" />
-                  )}
-                </button>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* Content Area */}
-        <section className="py-12 md:py-16">
-          <div className="max-w-7xl mx-auto px-4 md:px-6">
-            {activeTab === "visao-geral" && (
-              <div className="grid lg:grid-cols-3 gap-8">
-                {/* Main Content */}
-                <div className="lg:col-span-2 space-y-8">
-                  {/* AI Summary */}
-                  <div className="bg-blue-900/20 border-l-4 border-l-blue-500 border border-blue-500/30 rounded-lg p-6">
-                    <h3 className="text-lg font-bold text-foreground mb-4 flex items-center gap-2">
-                      <Award className="h-5 w-5" />
-                      Sumário de Inteligência (IA)
-                    </h3>
-                    <p className="text-muted-foreground leading-relaxed mb-4">
-                      Político com forte atuação na base sindical, Luiz Inácio Lula da Silva
-                      exerce seu terceiro mandato presidencial. Sua trajetória é marcada por uma
-                      transição de liderança operária para a chefia do executivo federal. O dossiê
-                      destaca uma rede de influência consolidada em setores industriais e sociais.
-                      Recentemente, sua gestão tem focado na expansão fiscal e reestruturação de
-                      relações diplomáticas globais.
-                    </p>
-
-                    <div className="flex flex-wrap gap-2">
-                      <span className="px-3 py-1 bg-blue-900/30 border border-blue-500/30 rounded-full text-xs font-semibold text-blue-300">
-                        INFLUÊNCIA ALTA
-                      </span>
-                      <span className="px-3 py-1 bg-blue-900/30 border border-blue-500/30 rounded-full text-xs font-semibold text-blue-300">
-                        FOCO ECONOMIA
-                      </span>
-                      <span className="px-3 py-1 bg-blue-900/30 border border-blue-500/30 rounded-full text-xs font-semibold text-blue-300">
-                        REDE SOCIAL AMPLA
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Patrimony Chart */}
-                  <div className="bg-card border border-border rounded-lg p-6">
-                    <h4 className="text-lg font-bold text-foreground mb-6">
-                      Evolução Patrimonial Declarada
-                    </h4>
-
-                    {/* Legend */}
-                    <div className="flex gap-6 mb-8">
-                      <div className="flex items-center gap-2">
-                        <div className="w-3 h-3 rounded-full bg-blue-400" />
-                        <span className="text-sm text-muted-foreground">Indivíduo</span>
+                <div className="md:col-span-2">
+                  <div className={`mb-8 rounded-lg border p-6 ${riskUi.panel}`}>
+                    <div className="flex flex-col gap-5 lg:flex-row lg:items-center">
+                      <div
+                        className={`flex h-28 w-28 flex-shrink-0 items-center justify-center rounded-full border-8 text-3xl font-bold ${riskUi.circle}`}
+                      >
+                        {politician.scoreRisco}
                       </div>
-                      <div className="flex items-center gap-2">
-                        <div className="w-3 h-3 rounded-full bg-blue-600" />
-                        <span className="text-sm text-muted-foreground">Investimentos</span>
-                      </div>
-                    </div>
-
-                    {/* Chart */}
-                    <div className="flex items-end justify-center gap-3 h-64">
-                      {patrimonyData.map((data) => (
-                        <div key={data.year} className="flex flex-col items-center gap-2">
-                          <div className="flex gap-1">
-                            <div
-                              className="bg-blue-400 rounded-sm"
-                              style={{
-                                width: "20px",
-                                height: `${(data.individual / 5) * 200}px`,
-                              }}
-                            />
-                            <div
-                              className="bg-blue-600 rounded-sm"
-                              style={{
-                                width: "20px",
-                                height: `${(data.investors / 5) * 200}px`,
-                              }}
-                            />
-                          </div>
-                          <span className="text-xs text-muted-foreground">
-                            {data.year}
-                          </span>
+                      <div className="space-y-3">
+                        <div>
+                          <p className="mb-2 text-xs uppercase tracking-wide text-muted-foreground">
+                            Score de confiabilidade
+                          </p>
+                          <p className="text-xl font-bold uppercase">{politician.nivelRisco}</p>
                         </div>
-                      ))}
+                        <p className="text-sm leading-7 text-muted-foreground">
+                          {politician.detalhe.scoreDeRisco.explicacao}
+                        </p>
+                        <p className="rounded-lg border border-white/10 bg-black/10 px-3 py-2 text-sm text-foreground/90">
+                          {riskLegend(politician.nivelRisco)}
+                        </p>
+                      </div>
                     </div>
                   </div>
+
+                  <Card className="mb-8 p-5">
+                    <div className="mb-3 flex items-center justify-between gap-3">
+                      <div>
+                        <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                          Fontes desta leitura
+                        </p>
+                        <p className="mt-1 text-lg font-semibold text-foreground">
+                          Bases realmente usadas neste perfil
+                        </p>
+                      </div>
+                      <Badge variant="outline">{integratedSources.length} fontes</Badge>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {integratedSources.length > 0 ? (
+                        integratedSources.map((source) =>
+                          source.fonteUrl ? (
+                            <a
+                              key={`${source.fonteNome}-${source.fonteTipo}-${source.fonteUrl ?? ""}`}
+                              href={source.fonteUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex"
+                            >
+                              <Badge variant={source.fonteTipo === "oficial" ? "secondary" : "outline"}>
+                                {source.fonteNome}
+                              </Badge>
+                            </a>
+                          ) : (
+                            <Badge
+                              key={`${source.fonteNome}-${source.fonteTipo}-${source.fonteUrl ?? ""}`}
+                              variant={source.fonteTipo === "oficial" ? "secondary" : "outline"}
+                            >
+                              {source.fonteNome}
+                            </Badge>
+                          ),
+                        )
+                      ) : (
+                        <p className="text-sm text-muted-foreground">
+                          Nenhuma fonte estruturada foi identificada nesta leitura.
+                        </p>
+                      )}
+                    </div>
+                    <p className="mt-3 text-sm leading-6 text-muted-foreground">
+                      Ao abrir um card vazio ou parcial, o sistema agora informa as fontes realmente
+                      consultadas para aquele bloco, em vez de parecer que tudo veio de uma base só.
+                    </p>
+                  </Card>
+
+                  <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+                    <Card className="p-4">
+                      <p className="mb-2 text-xs uppercase tracking-wide text-muted-foreground">
+                        Idade
+                      </p>
+                      <p className="text-2xl font-bold">{politician.detalhe.idade ?? "N/D"}</p>
+                    </Card>
+                    <Card className="p-4">
+                      <p className="mb-2 text-xs uppercase tracking-wide text-muted-foreground">
+                        Naturalidade
+                      </p>
+                      <p className="text-lg font-bold">
+                        {politician.detalhe.naturalidade ?? "N/D"}
+                      </p>
+                    </Card>
+                    <Card className="p-4">
+                      <p className="mb-2 text-xs uppercase tracking-wide text-muted-foreground">
+                        Estado
+                      </p>
+                      <p className="text-lg font-bold">{politician.estado ?? "N/D"}</p>
+                    </Card>
+                    <Card className="p-4">
+                      <p className="mb-2 text-xs uppercase tracking-wide text-muted-foreground">
+                        Ideologia estimada
+                      </p>
+                      <p className="text-lg font-bold">{politician.ideologiaEstimada}</p>
+                    </Card>
+                  </div>
                 </div>
+              </div>
+            </section>
 
-                {/* Sidebar */}
-                <div className="space-y-6">
-                  {/* Recent Alerts */}
-                  <div className="bg-card border border-border rounded-lg p-6">
-                    <h4 className="text-lg font-bold text-foreground mb-4 flex items-center gap-2">
-                      <AlertCircle className="h-5 w-5" />
-                      ALERTAS RECENTES
-                    </h4>
+            <section className="sticky top-24 z-40 border-b border-border/30 bg-background py-4 md:top-28">
+              <div className="mx-auto max-w-7xl px-4 md:px-6">
+                <div className="flex items-center gap-6 overflow-x-auto pb-2">
+                  {tabs.map((tab) => (
+                    <button
+                      key={tab.id}
+                      onClick={() => setActiveTab(tab.id)}
+                      className={`relative whitespace-nowrap px-4 py-2 text-sm font-medium transition-colors ${
+                        activeTab === tab.id
+                          ? "text-primary"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      {tab.label}
+                      {activeTab === tab.id ? (
+                        <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary" />
+                      ) : null}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </section>
 
-                    <div className="space-y-4">
-                      {alerts.map((alert) => (
-                        <div
-                          key={alert.id}
-                          className="pb-4 border-b border-border/30 last:border-0 last:pb-0"
-                        >
-                          <div className="flex gap-3">
-                            <span className="text-2xl flex-shrink-0">{alert.icon}</span>
-                            <div>
-                              <p className="text-sm font-semibold text-foreground">
-                                {alert.title}
+            <section className="py-12 md:py-16">
+              <div className="mx-auto max-w-7xl px-4 md:px-6">
+                {activeTab === "visao-geral" ? (
+                  <div className="grid gap-8 lg:grid-cols-3">
+                    <div className="space-y-8 lg:col-span-2">
+                      <Card className="border border-blue-500/30 bg-blue-900/20 p-6">
+                        <h3 className="mb-4 text-lg font-bold">Sumario de Inteligencia (IA)</h3>
+                        <p className="leading-7 text-muted-foreground">
+                          {politician.detalhe.sumarioIA}
+                        </p>
+                      </Card>
+
+                      <Card className="p-6">
+                        <h3 className="mb-4 text-lg font-bold">Dados pessoais e publicos</h3>
+                        <div className="grid gap-4 md:grid-cols-2">
+                          <p>
+                            <strong>Nome completo:</strong>{" "}
+                            {politician.nomeCompleto ?? politician.nome}
+                          </p>
+                          <p>
+                            <strong>Data de nascimento:</strong>{" "}
+                            {politician.detalhe.dataNascimento ?? "N/D"}
+                          </p>
+                          <p>
+                            <strong>Estado de nascimento:</strong>{" "}
+                            {politician.detalhe.estadoNascimento ?? "N/D"}
+                          </p>
+                          <p>
+                            <strong>Naturalidade:</strong>{" "}
+                            {politician.detalhe.naturalidade ?? "N/D"}
+                          </p>
+                          <p>
+                            <strong>CPF:</strong> {politician.detalhe.cpf ?? "N/D"}
+                          </p>
+                          <p>
+                            <strong>ID do TSE:</strong>{" "}
+                            {politician.detalhe.identificadoresPublicos.idNoTse ?? "Nao integrado"}
+                          </p>
+                          <p>
+                            <strong>Numero de candidatura:</strong>{" "}
+                            {politician.detalhe.identificadoresPublicos.numeroCandidatura ??
+                              "Nao integrado"}
+                          </p>
+                          <p>
+                            <strong>Situacao eleitoral:</strong>{" "}
+                            {politician.detalhe.identificadoresPublicos.situacaoEleitoral ?? "N/D"}
+                          </p>
+                          <p>
+                            <strong>ID publico:</strong>{" "}
+                            {politician.detalhe.identificadoresPublicos.idPublico ?? "N/D"}
+                          </p>
+                          <p>
+                            <strong>Regiao:</strong> {politician.regiao ?? "N/D"}
+                          </p>
+                          <p>
+                            <strong>Base eleitoral:</strong> {politician.detalhe.baseEleitoral}
+                          </p>
+                          <p>
+                            <strong>Atualizado em:</strong>{" "}
+                            {new Date(politician.atualizadoEm).toLocaleString("pt-BR")}
+                          </p>
+                        </div>
+
+                        <div className="mt-4">
+                          <strong>Referencias de situacao:</strong>{" "}
+                          {politician.detalhe.identificadoresPublicos.referenciasSituacao.join(
+                            " | ",
+                          )}
+                        </div>
+                      </Card>
+
+                      <Card className="p-6">
+                        <h3 className="mb-4 text-lg font-bold">Mandatos</h3>
+                        <div className="space-y-3">
+                          {politician.detalhe.mandatos.map((mandato) => (
+                            <div
+                              key={`${mandato.titulo}-${mandato.casa}-${mandato.inicio}-${mandato.fim}`}
+                              className="rounded-lg border border-border/40 p-4"
+                            >
+                              <p className="font-semibold">{mandato.titulo}</p>
+                              <p className="text-sm text-muted-foreground">
+                                {mandato.casa} {mandato.estado ? `• ${mandato.estado}` : ""}
                               </p>
-                              <p className="text-xs text-muted-foreground mt-1">
-                                {alert.description}
+                              <p className="text-sm text-muted-foreground">
+                                {mandato.inicio ?? "N/D"} ate {mandato.fim ?? "atual"} •{" "}
+                                {mandato.status}
                               </p>
                             </div>
-                          </div>
+                          ))}
                         </div>
-                      ))}
+                      </Card>
+
+                      <SectionCard
+                        title="Patrimonio declarado ao TSE"
+                        data={politician.detalhe.patrimonioDeclarado}
+                      />
+                      <SectionCard title="Historico" data={politician.detalhe.historico} />
+                      <SectionCard
+                        title="Cargos politicos"
+                        data={politician.detalhe.cargosPoliticos}
+                      />
+                      <SectionCard title="Filiacao" data={politician.detalhe.filiacao} />
+                      <SectionCard
+                        title="Presenca em plenario"
+                        data={politician.detalhe.presencaPlenario}
+                      />
+                      <SectionCard
+                        title="Desempenho eleitoral"
+                        data={politician.detalhe.desempenhoEleitoral}
+                      />
+                      <SectionCard
+                        title="Agendas economicas"
+                        data={politician.detalhe.agendasEconomicas}
+                      />
+                    </div>
+
+                    <div className="space-y-6">
+                      <Card className="p-6">
+                        <h4 className="mb-4 flex items-center gap-2 text-lg font-bold">
+                          <AlertCircle className="h-5 w-5" />
+                          Leituras complementares
+                        </h4>
+                        <div className="space-y-3 text-sm">
+                          <p>
+                            <strong>Carreira politica:</strong>{" "}
+                            {politician.detalhe.carreiraPolitica}
+                          </p>
+                          <p>
+                            <strong>Ideologia estimada:</strong>{" "}
+                            {politician.detalhe.ideologiaEstimada.classificacao}
+                          </p>
+                          <p>
+                            <strong>Baseado em partido:</strong>{" "}
+                            {politician.detalhe.ideologiaEstimada.baseadoEmPartido}
+                          </p>
+                          <p>
+                            <strong>Baseado em votacoes:</strong>{" "}
+                            {politician.detalhe.ideologiaEstimada.baseadoEmVotacoes}
+                          </p>
+                          <p>
+                            <strong>Baseado em discursos:</strong>{" "}
+                            {politician.detalhe.ideologiaEstimada.baseadoEmDiscursos}
+                          </p>
+                        </div>
+                      </Card>
+
+                      <Card className="p-6">
+                        <h4 className="mb-4 text-lg font-bold">Redes sociais</h4>
+                        <div className="space-y-2">
+                          {politician.detalhe.redesSociais.length > 0 ? (
+                            politician.detalhe.redesSociais.map((profile) => (
+                              <a
+                                key={profile.url}
+                                href={profile.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="block text-sm text-primary underline"
+                              >
+                                {profile.label}
+                              </a>
+                            ))
+                          ) : (
+                            <p className="text-sm text-muted-foreground">
+                              Nenhuma rede social publica integrada.
+                            </p>
+                          )}
+                        </div>
+                      </Card>
                     </div>
                   </div>
+                ) : null}
 
-                  {/* Transparency Metrics */}
-                  <div className="bg-card border border-border rounded-lg p-6">
-                    <h4 className="text-lg font-bold text-foreground mb-4 uppercase tracking-wide text-sm">
-                      MÉTRICAS DE TRANSPARÊNCIA
-                    </h4>
-
-                    <div className="space-y-4">
-                      {metrics.map((metric) => (
-                        <div key={metric.label} className="pb-4 border-b border-border/30 last:border-0">
-                          <p className="text-xs text-muted-foreground mb-2">
-                            {metric.label}
-                          </p>
-                          <p className="text-xl font-bold text-foreground">
-                            {metric.value}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
+                {activeTab === "relacoes" ? (
+                  <div className="grid gap-6 lg:grid-cols-2">
+                    <SectionCard
+                      title="Empresas ligadas"
+                      data={politician.detalhe.empresasLigadas}
+                    />
+                    <SectionCard
+                      title="Doacoes recebidas"
+                      data={politician.detalhe.doacoesRecebidas}
+                    />
+                    <SectionCard
+                      title="Familiares ligados"
+                      data={politician.detalhe.familiaresLigados}
+                    />
+                    <SectionCard
+                      title="Contratos publicos"
+                      data={politician.detalhe.contratosPublicos}
+                    />
+                    <SectionCard title="Licitacoes" data={politician.detalhe.licitacoes} />
+                    <SectionCard
+                      title="Historico de trabalho"
+                      data={politician.detalhe.historicoDeTrabalho}
+                    />
                   </div>
-                </div>
-              </div>
-            )}
+                ) : null}
 
-            {/* Other tabs content */}
-            {activeTab !== "visao-geral" && (
-              <div className="bg-card border border-border rounded-lg p-12 text-center">
-                <p className="text-muted-foreground mb-4 text-lg">
-                  Aba "{tabs.find((t) => t.id === activeTab)?.label}" em desenvolvimento
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  Esta seção será preenchida em breve com conteúdo detalhado.
-                </p>
+                {activeTab === "integridade" ? (
+                  <div className="grid gap-6 lg:grid-cols-2">
+                    <SectionCard
+                      title="Movimentacoes financeiras suspeitas"
+                      data={politician.detalhe.movimentacoesSuspeitas}
+                    />
+                    <SectionCard
+                      title="Votacoes e comportamento politico"
+                      data={politician.detalhe.votacoesEComportamento}
+                    />
+                    <SectionCard
+                      title="Historico de processos e investigacoes"
+                      data={politician.detalhe.historicoProcessosEInvestigacoes}
+                    />
+                    <SectionCard title="Processos" data={politician.detalhe.processos} />
+                    <SectionCard
+                      title="Uso de verba publica"
+                      data={politician.detalhe.usoDeVerbaPublica}
+                    />
+                    <SectionCard
+                      title="Privilegios e regalias politicas"
+                      data={politician.detalhe.privilegiosERegalias}
+                    />
+                    <SectionCard
+                      title="Deteccao proxy de empresa de fachada"
+                      data={politician.detalhe.deteccaoProxyEmpresaFachada}
+                    />
+                  </div>
+                ) : null}
+
+                {activeTab === "noticias" ? (
+                  <div className="space-y-6">
+                    <SectionCard
+                      title="Analise de noticias e escandalos"
+                      data={politician.detalhe.analiseNoticiasEscandalos}
+                    />
+                    <Card className="p-6">
+                      <h3 className="mb-4 text-lg font-bold">Ultimas 10 noticias</h3>
+                      {politician.detalhe.ultimasNoticias.length > 0 ? (
+                        <div className="space-y-4">
+                          {politician.detalhe.ultimasNoticias.map((news) => (
+                            <a
+                              key={`${news.link}-${news.title}`}
+                              href={news.link}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="block rounded-lg border border-border/40 p-4 transition hover:border-primary/40"
+                            >
+                              <p className="font-semibold">{news.title}</p>
+                              <p className="mt-1 text-sm text-muted-foreground">
+                                {news.source}
+                                {news.publishedAt
+                                  ? ` • ${new Date(news.publishedAt).toLocaleString("pt-BR")}`
+                                  : ""}
+                              </p>
+                            </a>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-sm text-muted-foreground">
+                          Nao foi possivel carregar noticias recentes nesta consulta.
+                        </p>
+                      )}
+                    </Card>
+                  </div>
+                ) : null}
               </div>
-            )}
-          </div>
-        </section>
+            </section>
+          </>
+        ) : null}
       </main>
     </div>
   );

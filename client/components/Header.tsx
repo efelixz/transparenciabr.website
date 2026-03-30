@@ -71,25 +71,33 @@ export default function Header() {
             <Link to="/explorar" className="text-sm hover:text-primary transition">
               Explorar
             </Link>
-            <a href="#votacoes" className="text-sm hover:text-primary transition">
-              Votações
-            </a>
+            <Link to="/votacoes" className="text-sm hover:text-primary transition">
+              Votação
+            </Link>
+            <Link to="/radar-regional" className="text-sm hover:text-primary transition">
+              Radar Regional
+            </Link>
+            <Link to="/verificador" className="text-sm hover:text-primary transition">
+              Verificador
+            </Link>
             <Link to="/politicos" className="text-sm hover:text-primary transition">
               Políticos
             </Link>
-            <a href="#economia" className="text-sm hover:text-primary transition">
+            <Link to="/economia" className="text-sm hover:text-primary transition">
               Economia
-            </a>
+            </Link>
           </nav>
 
           {/* Login Button */}
-          <Button
-            size="sm"
-            className="bg-primary hover:bg-primary/90 text-primary-foreground"
-          >
-            <User className="h-4 w-4 mr-2" />
-            Entrar
-          </Button>
+          <Link to="/login">
+            <Button
+              size="sm"
+              className="bg-primary hover:bg-primary/90 text-primary-foreground"
+            >
+              <User className="h-4 w-4 mr-2" />
+              Entrar
+            </Button>
+          </Link>
         </div>
 
         {/* Mobile Menu Button */}
@@ -137,9 +145,15 @@ export default function Header() {
             <Link to="/explorar" className="text-sm hover:text-primary transition">
               Explorar
             </Link>
-            <a href="#votacoes" className="text-sm hover:text-primary transition">
-              Votações
-            </a>
+            <Link to="/votacoes" className="text-sm hover:text-primary transition">
+              Votação
+            </Link>
+            <Link to="/radar-regional" className="text-sm hover:text-primary transition">
+              Radar Regional
+            </Link>
+            <Link to="/verificador" className="text-sm hover:text-primary transition">
+              Verificador
+            </Link>
             <Link to="/politicos" className="text-sm hover:text-primary transition">
               Políticos
             </Link>

@@ -1,0 +1,113 @@
+CREATE TABLE IF NOT EXISTS indicadores_economicos (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  label TEXT NOT NULL,
+  icone TEXT,
+  atual TEXT,
+  ano TEXT,
+  cinco TEXT,
+  variacao TEXT,
+  grafico TEXT,
+  explicacao TEXT,
+  impacto TEXT,
+  previsao TEXT,
+  previsao_detalhada TEXT,
+  alerta TEXT,
+  fonte_nome TEXT,
+  fonte_link TEXT,
+  fonte_calculo TEXT,
+  fonte_tratamento TEXT,
+  detalhe TEXT,
+  atualizado_em TEXT
+);
+
+CREATE TABLE IF NOT EXISTS parties (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  source TEXT NOT NULL,
+  external_id TEXT,
+  acronym TEXT NOT NULL,
+  name TEXT,
+  source_url TEXT,
+  updated_at TEXT NOT NULL,
+  UNIQUE(source, external_id),
+  UNIQUE(source, acronym)
+);
+
+CREATE TABLE IF NOT EXISTS politicians (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  slug TEXT NOT NULL UNIQUE,
+  source TEXT NOT NULL,
+  external_id TEXT NOT NULL,
+  source_house TEXT NOT NULL,
+  display_name TEXT NOT NULL,
+  full_name TEXT,
+  office_title TEXT NOT NULL,
+  party_acronym TEXT,
+  party_name TEXT,
+  state TEXT,
+  region TEXT,
+  electoral_state TEXT,
+  photo_url TEXT,
+  email TEXT,
+  website TEXT,
+  current_status TEXT,
+  ideologia_estimada TEXT,
+  ideology_basis TEXT,
+  score_risco REAL NOT NULL DEFAULT 0,
+  nivel_risco TEXT NOT NULL DEFAULT 'baixo',
+  resumo TEXT,
+  source_url TEXT,
+  detail_status TEXT NOT NULL DEFAULT 'partial',
+  detail_json TEXT,
+  social_profiles_json TEXT,
+  latest_news_json TEXT,
+  updated_at TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(source, external_id)
+);
+
+CREATE TABLE IF NOT EXISTS politician_source_catalog (
+  source_key TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  source_url TEXT NOT NULL,
+  source_type TEXT NOT NULL,
+  category TEXT NOT NULL,
+  required INTEGER NOT NULL DEFAULT 1,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS politician_field_values (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  politician_slug TEXT NOT NULL,
+  field_key TEXT NOT NULL,
+  field_label TEXT NOT NULL,
+  field_value_json TEXT,
+  source_name TEXT NOT NULL,
+  source_url TEXT,
+  source_type TEXT NOT NULL,
+  verification_status TEXT NOT NULL,
+  collected_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  value_hash TEXT,
+  UNIQUE(politician_slug, field_key, source_name, source_url)
+);
+
+CREATE TABLE IF NOT EXISTS sync_state (
+  key TEXT PRIMARY KEY,
+  value TEXT,
+  updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_politicians_name ON politicians(display_name);
+CREATE INDEX IF NOT EXISTS idx_politicians_party ON politicians(party_acronym);
+CREATE INDEX IF NOT EXISTS idx_politicians_state ON politicians(state);
+CREATE INDEX IF NOT EXISTS idx_politician_field_values_slug ON politician_field_values(politician_slug);
+CREATE INDEX IF NOT EXISTS idx_politician_field_values_field_key ON politician_field_values(field_key);
+
+CREATE VIRTUAL TABLE IF NOT EXISTS politicians_fts USING fts5(
+  slug UNINDEXED,
+  display_name,
+  full_name,
+  office_title,
+  party_acronym,
+  state
+);

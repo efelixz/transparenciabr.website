@@ -1,0 +1,93 @@
+import axios from "axios";
+
+const CAMARA_API = "https://dadosabertos.camara.leg.br/api/v2";
+const DEFAULT_HEADERS = {
+  "User-Agent": "TransBrasil/1.0",
+  Accept: "application/json",
+};
+
+async function get<T>(path: string, params?: Record<string, string | number | undefined | null>) {
+  const response = await axios.get<T>(`${CAMARA_API}${path}`, {
+    params,
+    timeout: 25000,
+    headers: DEFAULT_HEADERS,
+  });
+  return response.data;
+}
+
+export const camaraClient = {
+  async listProposicoes(params: {
+    search?: string;
+    siglaTipo?: string;
+    siglaUfAutor?: string;
+    siglaPartidoAutor?: string;
+    page?: number;
+    pageSize?: number;
+    dataInicio?: string;
+    dataFim?: string;
+  }) {
+    return get<any>("/proposicoes", {
+      itens: params.pageSize ?? 20,
+      pagina: params.page ?? 1,
+      ordem: "DESC",
+      ordenarPor: "id",
+      keywords: params.search || undefined,
+      siglaTipo: params.siglaTipo || undefined,
+      siglaUfAutor: params.siglaUfAutor || undefined,
+      siglaPartidoAutor: params.siglaPartidoAutor || undefined,
+      dataApresentacaoInicio: params.dataInicio || undefined,
+      dataApresentacaoFim: params.dataFim || undefined,
+    });
+  },
+
+  async getProposicao(id: string | number) {
+    return get<any>(`/proposicoes/${id}`);
+  },
+
+  async getTramitacoes(id: string | number) {
+    return get<any>(`/proposicoes/${id}/tramitacoes`);
+  },
+
+  async getVotacoes(id: string | number) {
+    return get<any>(`/proposicoes/${id}/votacoes`);
+  },
+
+  async getVotacao(votacaoId: string | number) {
+    return get<any>(`/votacoes/${votacaoId}`);
+  },
+
+  async listEventos(params: {
+    page?: number;
+    pageSize?: number;
+    dataInicio?: string;
+    dataFim?: string;
+  }) {
+    return get<any>("/eventos", {
+      itens: params.pageSize ?? 20,
+      pagina: params.page ?? 1,
+      ordem: "ASC",
+      ordenarPor: "dataHoraInicio",
+      dataInicio: params.dataInicio || undefined,
+      dataFim: params.dataFim || undefined,
+    });
+  },
+
+  async getEvento(id: string | number) {
+    return get<any>(`/eventos/${id}`);
+  },
+
+  async getEventoOrgaos(id: string | number) {
+    return get<any>(`/eventos/${id}/orgaos`);
+  },
+};
+
+export const camaraAgendaClient = {
+  listEventos: camaraClient.listEventos,
+  getEvento: camaraClient.getEvento,
+  getEventoOrgaos: camaraClient.getEventoOrgaos,
+};
+
+export const camaraVotingClient = {
+  getVotacoes: camaraClient.getVotacoes,
+  getVotacao: camaraClient.getVotacao,
+};

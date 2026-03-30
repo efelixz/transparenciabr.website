@@ -1,181 +1,197 @@
 import Header from "@/components/Header";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Search, Filter, Star } from "lucide-react";
+import { Search, Star } from "lucide-react";
+import { PoliticianListItem, PoliticianListMeta } from "@shared/api";
+import {
+  Pagination,
+  PaginationContent,
+  PaginationEllipsis,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from "@/components/ui/pagination";
 
-interface Politician {
-  id: string;
-  name: string;
-  position: string;
-  party: string;
-  state: string;
-  image: string;
-  transparency: number;
-  voting: number;
-  featured: boolean;
-  mandateExpiry: string;
+function politicianImageSrc(slug: string, fotoUrl: string | null) {
+  return fotoUrl ?? `/api/politicos/${slug}/foto`;
 }
 
-type SortBy = "relevancia" | "transparencia" | "votacoes" | "nome";
+function politicianPlaceholder(name: string) {
+  return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160"><rect width="160" height="160" rx="20" fill="#1d4ed8"/><text x="50%" y="52%" dominant-baseline="middle" text-anchor="middle" fill="#ffffff" font-family="Arial, sans-serif" font-size="44" font-weight="700">${name
+      .split(" ")
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0])
+      .join("")
+      .toUpperCase()}</text></svg>`,
+  )}`;
+}
+
+type SortBy = "nome" | "risco" | "cargo";
+
+type PoliticianListResponse = {
+  items: PoliticianListItem[];
+  meta: PoliticianListMeta;
+  facets: {
+    parties: string[];
+    states: string[];
+  };
+};
+
+function buildPages(current: number, total: number) {
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, index) => index + 1);
+  }
+
+  const pages = new Set<number>([1, total, current, current - 1, current + 1]);
+  return [...pages]
+    .filter((page) => page >= 1 && page <= total)
+    .sort((left, right) => left - right);
+}
 
 export default function Politicos() {
   const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState("");
   const [selectedParty, setSelectedParty] = useState<string | null>(null);
   const [selectedState, setSelectedState] = useState<string | null>(null);
-  const [sortBy, setSortBy] = useState<SortBy>("relevancia");
+  const [selectedHouse, setSelectedHouse] = useState<string | null>(null);
+  const [sortBy, setSortBy] = useState<SortBy>("nome");
   const [viewType, setViewType] = useState<"list" | "grid">("list");
-
-  // Mock data
-  const politicians: Politician[] = [
-    {
-      id: "1",
-      name: "Luiz Inácio Lula da Silva",
-      position: "Presidente da República",
-      party: "PT",
-      state: "SP",
-      image: "👤",
-      transparency: 8.4,
-      voting: 92,
-      featured: true,
-      mandateExpiry: "2026",
-    },
-    {
-      id: "2",
-      name: "Kamala Harris",
-      position: "Vice-Presidente",
-      party: "PT",
-      state: "RJ",
-      image: "👩",
-      transparency: 7.9,
-      voting: 88,
-      featured: false,
-      mandateExpiry: "2026",
-    },
-    {
-      id: "3",
-      name: "Arthur Lira",
-      position: "Presidente da Câmara",
-      party: "PP",
-      state: "AL",
-      image: "👨",
-      transparency: 6.5,
-      voting: 85,
-      featured: true,
-      mandateExpiry: "2025",
-    },
-    {
-      id: "4",
-      name: "Marina Silva",
-      position: "Ministra do Meio Ambiente",
-      party: "REDE",
-      state: "AC",
-      image: "👩",
-      transparency: 8.8,
-      voting: 94,
-      featured: false,
-      mandateExpiry: "2026",
-    },
-    {
-      id: "5",
-      name: "Fernando Haddad",
-      position: "Ministro da Fazenda",
-      party: "PT",
-      state: "SP",
-      image: "👨",
-      transparency: 8.1,
-      voting: 90,
-      featured: false,
-      mandateExpiry: "2026",
-    },
-  ];
-
-  const parties = ["PT", "PP", "MDB", "REDE", "PSD", "PSDB"];
-  const states = [
-    "SP",
-    "RJ",
-    "MG",
-    "BA",
-    "RS",
-    "SC",
-    "PR",
-    "PE",
-    "CE",
-    "PA",
-    "AL",
-    "AC",
-  ];
-
-  const filteredPoliticians = politicians.filter((p) => {
-    const matchesSearch = p.name
-      .toLowerCase()
-      .includes(searchQuery.toLowerCase());
-    const matchesParty = !selectedParty || p.party === selectedParty;
-    const matchesState = !selectedState || p.state === selectedState;
-    return matchesSearch && matchesParty && matchesState;
+  const [page, setPage] = useState(1);
+  const [items, setItems] = useState<PoliticianListItem[]>([]);
+  const [meta, setMeta] = useState<PoliticianListMeta>({
+    page: 1,
+    pageSize: 24,
+    total: 0,
+    totalPages: 1,
   });
+  const [facets, setFacets] = useState<PoliticianListResponse["facets"]>({
+    parties: [],
+    states: [],
+  });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  const sortedPoliticians = [...filteredPoliticians].sort((a, b) => {
+  useEffect(() => {
+    setPage(1);
+  }, [debouncedSearchQuery, selectedParty, selectedState, selectedHouse]);
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      setDebouncedSearchQuery(searchQuery);
+    }, 250);
+
+    return () => window.clearTimeout(timeout);
+  }, [searchQuery]);
+
+  useEffect(() => {
+    let active = true;
+
+    async function load() {
+      try {
+        setLoading(true);
+        const params = new URLSearchParams();
+        if (debouncedSearchQuery) params.set("search", debouncedSearchQuery);
+        if (selectedParty) params.set("party", selectedParty);
+        if (selectedState) params.set("state", selectedState);
+        if (selectedHouse) params.set("house", selectedHouse);
+        params.set("page", String(page));
+        params.set("pageSize", "24");
+
+        const response = await fetch(`/api/politicos?${params.toString()}`);
+        if (!response.ok) {
+          throw new Error("Falha ao carregar politicos.");
+        }
+
+        const data = (await response.json()) as PoliticianListResponse;
+        if (active) {
+          setItems(data.items ?? []);
+          setMeta(
+            data.meta ?? {
+              page: 1,
+              pageSize: 24,
+              total: 0,
+              totalPages: 1,
+            },
+          );
+          setFacets(data.facets ?? { parties: [], states: [] });
+          setError(null);
+        }
+      } catch (_error) {
+        if (active) {
+          setItems([]);
+          setMeta({ page: 1, pageSize: 24, total: 0, totalPages: 1 });
+          setError("Nao foi possivel carregar os politicos agora.");
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    }
+
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [page, debouncedSearchQuery, selectedParty, selectedState, selectedHouse]);
+
+  const sortedPoliticians = [...items].sort((a, b) => {
     switch (sortBy) {
-      case "transparencia":
-        return b.transparency - a.transparency;
-      case "votacoes":
-        return b.voting - a.voting;
+      case "risco":
+        return b.scoreRisco - a.scoreRisco;
+      case "cargo":
+        return a.cargo.localeCompare(b.cargo);
       case "nome":
-        return a.name.localeCompare(b.name);
-      case "relevancia":
       default:
-        return (b.featured ? 1 : 0) - (a.featured ? 1 : 0);
+        return a.nome.localeCompare(b.nome);
     }
   });
+
+  const pages = buildPages(meta.page, meta.totalPages);
 
   return (
     <div className="min-h-screen bg-background text-foreground">
       <Header />
 
       <main className="pt-24 md:pt-28">
-        {/* Hero Section */}
-        <section className="border-b border-border/30 py-8 md:py-12 bg-secondary/30">
-          <div className="max-w-7xl mx-auto px-4 md:px-6">
-            <h1 className="text-3xl md:text-4xl font-bold text-foreground mb-4">
-              Políticos
-            </h1>
-            <p className="text-muted-foreground mb-8">
-              Conheça os políticos brasileiros, seus gastos, votações e índices de
-              transparência
+        <section className="border-b border-border/30 bg-secondary/30 py-8 md:py-12">
+          <div className="mx-auto max-w-7xl px-4 md:px-6">
+            <h1 className="mb-4 text-3xl font-bold text-foreground md:text-4xl">Politicos</h1>
+            <p className="mb-8 text-muted-foreground">
+              Indice com dados publicos sincronizados da Camara, Senado e TSE. A listagem agora
+              suporta base muito maior com paginacao real.
             </p>
 
-            {/* Search Bar */}
             <div className="relative max-w-2xl">
-              <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+              <Search className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
               <input
                 type="text"
-                placeholder="Busque por nome, partido ou posição"
+                placeholder="Busque por nome, partido ou cargo"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-input border border-border rounded-lg pl-12 pr-4 py-3 text-foreground placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary text-base"
+                className="w-full rounded-lg border border-border bg-input py-3 pl-12 pr-4 text-base text-foreground placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
               />
             </div>
           </div>
         </section>
 
-        {/* Filters & Controls */}
-        <section className="border-b border-border/30 py-6 bg-background sticky top-24 md:top-28 z-40">
-          <div className="max-w-7xl mx-auto px-4 md:px-6">
-            <div className="grid md:grid-cols-4 gap-4 mb-4">
-              {/* Party Filter */}
+        <section className="sticky top-24 z-40 border-b border-border/30 bg-background py-6 md:top-28">
+          <div className="mx-auto max-w-7xl px-4 md:px-6">
+            <div className="mb-4 grid gap-4 md:grid-cols-5">
               <div>
-                <label className="text-sm font-semibold text-muted-foreground block mb-2">
+                <label className="mb-2 block text-sm font-semibold text-muted-foreground">
                   Partido
                 </label>
                 <select
                   value={selectedParty || ""}
-                  onChange={(e) =>
-                    setSelectedParty(e.target.value || null)
-                  }
-                  className="w-full bg-card border border-border rounded-lg px-3 py-2 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                  onChange={(e) => setSelectedParty(e.target.value || null)}
+                  className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                 >
-                  <option value="">Todos os partidos</option>
-                  {parties.map((party) => (
+                  <option value="">Todos</option>
+                  {facets.parties.map((party) => (
                     <option key={party} value={party}>
                       {party}
                     </option>
@@ -183,20 +199,17 @@ export default function Politicos() {
                 </select>
               </div>
 
-              {/* State Filter */}
               <div>
-                <label className="text-sm font-semibold text-muted-foreground block mb-2">
+                <label className="mb-2 block text-sm font-semibold text-muted-foreground">
                   Estado
                 </label>
                 <select
                   value={selectedState || ""}
-                  onChange={(e) =>
-                    setSelectedState(e.target.value || null)
-                  }
-                  className="w-full bg-card border border-border rounded-lg px-3 py-2 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                  onChange={(e) => setSelectedState(e.target.value || null)}
+                  className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                 >
-                  <option value="">Todos os estados</option>
-                  {states.map((state) => (
+                  <option value="">Todos</option>
+                  {facets.states.map((state) => (
                     <option key={state} value={state}>
                       {state}
                     </option>
@@ -204,34 +217,47 @@ export default function Politicos() {
                 </select>
               </div>
 
-              {/* Sort */}
               <div>
-                <label className="text-sm font-semibold text-muted-foreground block mb-2">
+                <label className="mb-2 block text-sm font-semibold text-muted-foreground">
+                  Origem
+                </label>
+                <select
+                  value={selectedHouse || ""}
+                  onChange={(e) => setSelectedHouse(e.target.value || null)}
+                  className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                >
+                  <option value="">Todas</option>
+                  <option value="camara">Camara</option>
+                  <option value="senado">Senado</option>
+                  <option value="tse">TSE / historico eleitoral</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-2 block text-sm font-semibold text-muted-foreground">
                   Ordenar por
                 </label>
                 <select
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value as SortBy)}
-                  className="w-full bg-card border border-border rounded-lg px-3 py-2 text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                  className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                 >
-                  <option value="relevancia">Relevância</option>
-                  <option value="transparencia">Transparência</option>
-                  <option value="votacoes">Votações</option>
-                  <option value="nome">Nome (A-Z)</option>
+                  <option value="nome">Nome</option>
+                  <option value="risco">Score de confiabilidade</option>
+                  <option value="cargo">Cargo</option>
                 </select>
               </div>
 
-              {/* View Type Toggle */}
               <div>
-                <label className="text-sm font-semibold text-muted-foreground block mb-2">
-                  Visualização
+                <label className="mb-2 block text-sm font-semibold text-muted-foreground">
+                  Visualizacao
                 </label>
                 <div className="flex gap-2">
                   <button
                     onClick={() => setViewType("list")}
-                    className={`flex-1 px-3 py-2 rounded-lg border text-sm font-medium transition ${
+                    className={`flex-1 rounded-lg border px-3 py-2 text-sm font-medium transition ${
                       viewType === "list"
-                        ? "bg-primary border-primary text-primary-foreground"
+                        ? "border-primary bg-primary text-primary-foreground"
                         : "border-border hover:border-primary/50"
                     }`}
                   >
@@ -239,9 +265,9 @@ export default function Politicos() {
                   </button>
                   <button
                     onClick={() => setViewType("grid")}
-                    className={`flex-1 px-3 py-2 rounded-lg border text-sm font-medium transition ${
+                    className={`flex-1 rounded-lg border px-3 py-2 text-sm font-medium transition ${
                       viewType === "grid"
-                        ? "bg-primary border-primary text-primary-foreground"
+                        ? "border-primary bg-primary text-primary-foreground"
                         : "border-border hover:border-primary/50"
                     }`}
                   >
@@ -251,173 +277,244 @@ export default function Politicos() {
               </div>
             </div>
 
-            {/* Results Counter */}
             <div className="text-sm text-muted-foreground">
-              {sortedPoliticians.length} político
-              {sortedPoliticians.length !== 1 ? "s" : ""} encontrado
-              {sortedPoliticians.length !== 1 ? "s" : ""}
+              {loading ? "Carregando..." : `${meta.total.toLocaleString("pt-BR")} politico(s) encontrados`}
             </div>
           </div>
         </section>
 
-        {/* Results */}
         <section className="py-8 md:py-12">
-          <div className="max-w-7xl mx-auto px-4 md:px-6">
-            {sortedPoliticians.length === 0 ? (
-              <div className="text-center py-12">
-                <p className="text-muted-foreground text-lg">
-                  Nenhum político encontrado
-                </p>
+          <div className="mx-auto max-w-7xl px-4 md:px-6">
+            {error ? (
+              <div className="rounded-lg border border-destructive/40 bg-card p-6 text-destructive">
+                {error}
               </div>
-            ) : viewType === "list" ? (
-              // List View
+            ) : null}
+
+            {!loading && sortedPoliticians.length === 0 ? (
+              <div className="py-12 text-center">
+                <p className="text-lg text-muted-foreground">Nenhum politico encontrado.</p>
+              </div>
+            ) : null}
+
+            {viewType === "list" ? (
               <div className="space-y-4">
                 {sortedPoliticians.map((politician) => (
                   <Link
                     key={politician.id}
-                    to={`/politicos/${politician.id}`}
-                    className="bg-card border border-border rounded-lg p-6 hover:border-primary/50 transition cursor-pointer group block"
+                    to={`/politicos/${politician.slug}`}
+                    className="group block rounded-lg border border-border bg-card p-6 transition hover:border-primary/50"
                   >
                     <div className="flex gap-6">
-                      {/* Image */}
                       <div className="flex-shrink-0">
-                        <div className="w-20 h-20 md:w-24 md:h-24 bg-gradient-to-br from-blue-500 to-blue-700 rounded-lg flex items-center justify-center text-4xl">
-                          {politician.image}
-                        </div>
-                      </div>
-
-                      {/* Content */}
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-start justify-between mb-2">
-                          <div>
-                            <p className="text-xs text-muted-foreground uppercase tracking-wide">
-                              {politician.position}
-                            </p>
-                            <h3 className="text-lg md:text-xl font-bold text-foreground group-hover:text-primary transition">
-                              {politician.name}
-                            </h3>
-                            <div className="flex items-center gap-2 mt-1">
-                              <span className="text-sm font-semibold px-2 py-1 bg-blue-900/20 border border-blue-500/30 text-blue-300 rounded">
-                                {politician.party}
-                              </span>
-                              <span className="text-xs text-muted-foreground">
-                                {politician.state}
-                              </span>
-                            </div>
-                          </div>
-                          {politician.featured && (
-                            <div className="flex items-center gap-1 text-yellow-400 bg-yellow-900/20 px-3 py-1 rounded-full flex-shrink-0">
-                              <Star className="h-3 w-3 fill-current" />
-                              <span className="text-xs font-semibold">Destaque</span>
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Stats */}
-                        <div className="grid grid-cols-3 gap-4 md:gap-6 text-sm">
-                          <div>
-                            <p className="text-muted-foreground text-xs uppercase">
-                              Transparência
-                            </p>
-                            <p className="text-2xl font-bold text-status-positive mt-1">
-                              {politician.transparency}
-                              <span className="text-lg text-muted-foreground">/10</span>
-                            </p>
-                          </div>
-                          <div>
-                            <p className="text-muted-foreground text-xs uppercase">
-                              Votações
-                            </p>
-                            <p className="text-2xl font-bold text-foreground mt-1">
-                              {politician.voting}
-                              <span className="text-lg text-muted-foreground">%</span>
-                            </p>
-                          </div>
-                          <div>
-                            <p className="text-muted-foreground text-xs uppercase">
-                              Mandato
-                            </p>
-                            <p className="text-lg font-bold text-foreground mt-1">
-                              até {politician.mandateExpiry}
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Arrow */}
-                      <div className="flex-shrink-0 flex items-center">
-                        <svg
-                          className="w-6 h-6 text-muted-foreground group-hover:text-primary transition"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="M9 5l7 7-7 7"
+                        {politician.fotoUrl || politician.slug ? (
+                          <img
+                            src={politicianImageSrc(politician.slug, politician.fotoUrl)}
+                            alt={politician.nome}
+                            className="h-20 w-20 rounded-lg object-cover md:h-24 md:w-24"
+                            loading="lazy"
+                            onError={(event) => {
+                              const target = event.currentTarget;
+                              if (target.dataset.failed === "1") {
+                                target.src = politicianPlaceholder(politician.nome);
+                                return;
+                              }
+                              target.dataset.failed = "1";
+                              target.src = `/api/politicos/${politician.slug}/foto`;
+                            }}
                           />
-                        </svg>
+                        ) : (
+                          <div className="flex h-20 w-20 items-center justify-center rounded-lg bg-gradient-to-br from-blue-500 to-blue-700 text-3xl md:h-24 md:w-24">
+                            PF
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="mb-2 flex items-start justify-between gap-4">
+                          <div>
+                            <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                              {politician.cargo}
+                            </p>
+                            <h3 className="text-lg font-bold text-foreground transition group-hover:text-primary md:text-xl">
+                              {politician.nome}
+                            </h3>
+                            <div className="mt-1 flex flex-wrap items-center gap-2">
+                              {politician.partido ? (
+                                <span className="rounded border border-blue-500/30 bg-blue-900/20 px-2 py-1 text-sm font-semibold text-blue-300">
+                                  {politician.partido}
+                                </span>
+                              ) : null}
+                              {politician.estado ? (
+                                <span className="text-xs text-muted-foreground">
+                                  {politician.estado}
+                                </span>
+                              ) : null}
+                              <span className="text-xs text-muted-foreground">
+                                {politician.casa}
+                              </span>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1 rounded-full bg-yellow-900/20 px-3 py-1 text-yellow-400">
+                            <Star className="h-3 w-3 fill-current" />
+                            <span className="text-xs font-semibold">
+                              {politician.ideologiaEstimada}
+                            </span>
+                          </div>
+                        </div>
+
+                        <p className="mb-4 text-sm leading-relaxed text-muted-foreground">
+                          {politician.resumo}
+                        </p>
+
+                        <div className="grid grid-cols-3 gap-4 text-sm md:gap-6">
+                          <div>
+                            <p className="text-xs uppercase text-muted-foreground">
+                              Score de confiabilidade
+                            </p>
+                            <p className="mt-1 text-2xl font-bold text-foreground">
+                              {politician.scoreRisco}
+                              <span className="ml-1 text-lg text-muted-foreground">/100</span>
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-xs uppercase text-muted-foreground">Nivel</p>
+                            <p className="mt-1 text-lg font-bold text-foreground">
+                              {politician.nivelRisco}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-xs uppercase text-muted-foreground">Status</p>
+                            <p className="mt-1 text-lg font-bold text-foreground">
+                              {politician.statusAtual ?? "N/D"}
+                            </p>
+                          </div>
+                        </div>
                       </div>
                     </div>
                   </Link>
                 ))}
               </div>
             ) : (
-              // Grid View
-              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+              <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
                 {sortedPoliticians.map((politician) => (
                   <Link
                     key={politician.id}
-                    to={`/politicos/${politician.id}`}
-                    className="bg-card border border-border rounded-lg overflow-hidden hover:border-primary/50 transition cursor-pointer group block"
+                    to={`/politicos/${politician.slug}`}
+                    className="group rounded-lg border border-border bg-card p-6 transition hover:border-primary/50"
                   >
-                    {/* Card Header */}
-                    <div className="h-32 bg-gradient-to-r from-blue-500 to-blue-700 flex items-center justify-center">
-                      <div className="text-6xl">{politician.image}</div>
+                    <div className="mb-4 flex items-start justify-between">
+                      {politician.fotoUrl || politician.slug ? (
+                        <img
+                          src={politicianImageSrc(politician.slug, politician.fotoUrl)}
+                          alt={politician.nome}
+                          className="h-16 w-16 rounded-lg object-cover"
+                          loading="lazy"
+                          onError={(event) => {
+                            const target = event.currentTarget;
+                            if (target.dataset.failed === "1") {
+                              target.src = politicianPlaceholder(politician.nome);
+                              return;
+                            }
+                            target.dataset.failed = "1";
+                            target.src = `/api/politicos/${politician.slug}/foto`;
+                          }}
+                        />
+                      ) : (
+                        <div className="flex h-16 w-16 items-center justify-center rounded-lg bg-gradient-to-br from-blue-500 to-blue-700 text-2xl">
+                          PF
+                        </div>
+                      )}
+                      <span className="rounded-full bg-secondary px-3 py-1 text-xs text-muted-foreground">
+                        {politician.estado ?? "BR"}
+                      </span>
                     </div>
 
-                    {/* Card Content */}
-                    <div className="p-4 md:p-6">
-                      <p className="text-xs text-muted-foreground uppercase tracking-wide">
-                        {politician.position}
-                      </p>
-                      <h3 className="text-lg font-bold text-foreground mt-2 line-clamp-2 group-hover:text-primary transition">
-                        {politician.name}
-                      </h3>
+                    <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                      {politician.cargo}
+                    </p>
+                    <h3 className="mt-1 text-xl font-bold transition group-hover:text-primary">
+                      {politician.nome}
+                    </h3>
+                    <p className="mt-2 text-sm text-muted-foreground">
+                      {politician.partido ?? "Partido não identificado"} • {politician.casa}
+                    </p>
 
-                      <div className="flex items-center gap-2 mt-3 mb-4">
-                        <span className="text-xs font-semibold px-2 py-1 bg-blue-900/20 border border-blue-500/30 text-blue-300 rounded">
-                          {politician.party}
-                        </span>
-                        {politician.featured && (
-                          <div className="text-yellow-400 text-lg">⭐</div>
-                        )}
+                    <div className="mt-6 grid grid-cols-2 gap-4 border-t border-border/40 pt-4">
+                      <div>
+                        <p className="text-xs uppercase text-muted-foreground">Score</p>
+                        <p className="mt-1 text-2xl font-bold">{politician.scoreRisco}</p>
                       </div>
-
-                      {/* Stats Grid */}
-                      <div className="space-y-2 border-t border-border/30 pt-4">
-                        <div className="flex justify-between items-center text-sm">
-                          <span className="text-muted-foreground">Transparência</span>
-                          <span className="font-bold text-status-positive">
-                            {politician.transparency}/10
-                          </span>
-                        </div>
-                        <div className="flex justify-between items-center text-sm">
-                          <span className="text-muted-foreground">Votações</span>
-                          <span className="font-bold">{politician.voting}%</span>
-                        </div>
-                        <div className="flex justify-between items-center text-sm">
-                          <span className="text-muted-foreground">Estado</span>
-                          <span className="font-bold">{politician.state}</span>
-                        </div>
+                      <div>
+                        <p className="text-xs uppercase text-muted-foreground">
+                          Confiabilidade
+                        </p>
+                        <p className="mt-1 text-lg font-bold">{politician.nivelRisco}</p>
                       </div>
                     </div>
                   </Link>
                 ))}
               </div>
             )}
+
+            {meta.totalPages > 1 ? (
+              <div className="mt-10">
+                <Pagination>
+                  <PaginationContent>
+                    <PaginationItem>
+                      <PaginationPrevious
+                        href="#"
+                        onClick={(event) => {
+                          event.preventDefault();
+                          if (meta.page > 1) {
+                            setPage(meta.page - 1);
+                          }
+                        }}
+                      />
+                    </PaginationItem>
+
+                    {pages.map((pageNumber, index) => {
+                      const previous = pages[index - 1];
+                      const needsEllipsis = previous && pageNumber - previous > 1;
+
+                      return (
+                        <div key={pageNumber} className="contents">
+                          {needsEllipsis ? (
+                            <PaginationItem>
+                              <PaginationEllipsis />
+                            </PaginationItem>
+                          ) : null}
+                          <PaginationItem>
+                            <PaginationLink
+                              href="#"
+                              isActive={pageNumber === meta.page}
+                              onClick={(event) => {
+                                event.preventDefault();
+                                setPage(pageNumber);
+                              }}
+                            >
+                              {pageNumber}
+                            </PaginationLink>
+                          </PaginationItem>
+                        </div>
+                      );
+                    })}
+
+                    <PaginationItem>
+                      <PaginationNext
+                        href="#"
+                        onClick={(event) => {
+                          event.preventDefault();
+                          if (meta.page < meta.totalPages) {
+                            setPage(meta.page + 1);
+                          }
+                        }}
+                      />
+                    </PaginationItem>
+                  </PaginationContent>
+                </Pagination>
+              </div>
+            ) : null}
           </div>
         </section>
       </main>

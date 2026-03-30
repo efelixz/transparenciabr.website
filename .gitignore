@@ -25,3 +25,6 @@ dist-ssr
 
 .config/
 !.env
+*.sqlite
+.codex-dev*.log
+package-lock.json

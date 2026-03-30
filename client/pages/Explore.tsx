@@ -1,394 +1,711 @@
 import Header from "@/components/Header";
-import { useState } from "react";
-import { Search, CheckCircle, TrendingUp, MapPin, FileText, Clock } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  ArrowRight,
+  Building2,
+  Database,
+  FileText,
+  Filter,
+  Landmark,
+  MapPinned,
+  RefreshCw,
+  Search,
+  ShieldCheck,
+  Users,
+  Vote,
+} from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import type {
+  ExploreResponse,
+  ExploreResult,
+  ExploreResultType,
+  ExploreSuggestionsResponse,
+} from "@shared/api";
 
-type FilterType = "TODOS" | "POLÍTICOS" | "VOTAÇÕES" | "REGIÕES" | "TEMAS";
+const PAGE_SIZE = 18;
+const SESSION_HISTORY_KEY = "transbrasil-explore-history";
 
-interface PoliticianCard {
-  id: string;
-  name: string;
-  position: string;
-  party: string;
-  image: string;
-  transparency: number;
-  votes: number;
-  featured: boolean;
+function fetchJson<T>(url: string): Promise<T> {
+  return fetch(url).then(async (response) => {
+    if (!response.ok) {
+      const payload = await response.json().catch(() => null);
+      throw new Error(payload?.message || "Falha ao consultar fontes oficiais.");
+    }
+    return response.json();
+  });
 }
 
-interface BillCard {
-  id: string;
-  code: string;
-  year: number;
-  title: string;
-  status: "APROVADO" | "REJEITADO" | "EM VOTAÇÃO" | "ARQUIVADO";
-  date: string;
+function iconForType(type: ExploreResultType) {
+  switch (type) {
+    case "politician":
+      return Users;
+    case "matter":
+      return FileText;
+    case "voting":
+      return Vote;
+    case "region":
+      return MapPinned;
+    case "party":
+      return Landmark;
+    case "committee":
+      return Building2;
+    default:
+      return FileText;
+  }
 }
 
-interface RegionCard {
-  id: string;
-  name: string;
-  subtitle: string;
-  politicians: number;
-  investment: string;
+function labelForType(type: ExploreResultType | "all") {
+  switch (type) {
+    case "politician":
+      return "Políticos";
+    case "matter":
+      return "Matérias";
+    case "voting":
+      return "Votações";
+    case "region":
+      return "Regiões";
+    case "party":
+      return "Partidos";
+    case "committee":
+      return "Órgãos";
+    default:
+      return "Tudo";
+  }
+}
+
+function buildQuery(searchParams: URLSearchParams) {
+  const next = new URLSearchParams(searchParams);
+  next.set("pageSize", String(PAGE_SIZE));
+  return next.toString();
+}
+
+function withExploreContext(href: string, query: string) {
+  const separator = href.includes("?") ? "&" : "?";
+  return `${href}${separator}from=explorar${query ? `&q=${encodeURIComponent(query)}` : ""}`;
+}
+
+function readHistory() {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.sessionStorage.getItem(SESSION_HISTORY_KEY);
+    const parsed = raw ? (JSON.parse(raw) as string[]) : [];
+    return parsed.filter(Boolean).slice(0, 6);
+  } catch (_error) {
+    return [];
+  }
+}
+
+function writeHistory(nextHistory: string[]) {
+  if (typeof window === "undefined") return;
+  window.sessionStorage.setItem(SESSION_HISTORY_KEY, JSON.stringify(nextHistory.slice(0, 6)));
+}
+
+function SourceMetaInline({ result }: { result: ExploreResult }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+      <span>Fonte: {result.fonte.nome}</span>
+      <span>•</span>
+      <span>{result.fonte.origem === "cache" ? `cache ${result.fonte.idadeCacheSegundos}s` : "origem direta"}</span>
+      {result.camposAusentes.length > 0 ? (
+        <>
+          <span>•</span>
+          <span>{result.camposAusentes.length} campo(s) ausente(s)</span>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+function ResultCard({ result, query }: { result: ExploreResult; query: string }) {
+  const Icon = iconForType(result.tipo);
+
+  return (
+    <Link
+      to={withExploreContext(result.href, query)}
+      className="group block rounded-3xl border border-border/70 bg-card/85 p-5 transition hover:border-primary/40 hover:bg-card"
+    >
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex min-w-0 items-start gap-4">
+          <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-border/70 bg-secondary/60">
+            <Icon className="h-5 w-5 text-primary" />
+          </div>
+
+          <div className="min-w-0 space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-base font-semibold leading-6 text-foreground transition group-hover:text-primary">
+                {result.titulo}
+              </h3>
+              {result.completude !== "completo" ? (
+                <Badge variant="outline" className="border-amber-500/30 bg-amber-500/10 text-amber-100">
+                  dado parcial
+                </Badge>
+              ) : null}
+            </div>
+
+            {result.subtitulo ? (
+              <p className="text-sm font-medium text-muted-foreground">{result.subtitulo}</p>
+            ) : null}
+            {result.descricao ? (
+              <p className="line-clamp-3 text-sm leading-6 text-muted-foreground">{result.descricao}</p>
+            ) : null}
+
+            <div className="flex flex-wrap gap-2">
+              {result.tags.slice(0, 4).map((tag) => (
+                <Badge key={tag.label} variant="secondary" className="px-2.5 py-1 text-[11px]">
+                  {tag.label}
+                </Badge>
+              ))}
+            </div>
+
+            <div className="grid gap-2 text-sm text-muted-foreground md:grid-cols-2">
+              {result.metadata.slice(0, 4).map((item) => (
+                <div key={`${result.id}-${item.label}`}>
+                  <span className="font-medium text-foreground">{item.label}:</span> {item.value}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <ArrowRight className="mt-1 h-4 w-4 flex-shrink-0 text-muted-foreground transition group-hover:text-primary" />
+      </div>
+
+      <div className="mt-4 border-t border-border/60 pt-4">
+        <SourceMetaInline result={result} />
+      </div>
+    </Link>
+  );
 }
 
 export default function Explore() {
-  const [searchQuery, setSearchQuery] = useState("Luiz Inácio");
-  const [activeFilter, setActiveFilter] = useState<FilterType>("TODOS");
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [draft, setDraft] = useState(searchParams.get("q") || "");
+  const [history, setHistory] = useState<string[]>([]);
+  const [autocompleteOpen, setAutocompleteOpen] = useState(false);
 
-  const filters: FilterType[] = ["TODOS", "POLÍTICOS", "VOTAÇÕES", "REGIÕES", "TEMAS"];
+  useEffect(() => {
+    setHistory(readHistory());
+  }, []);
 
-  // Mock data
-  const politicians: PoliticianCard[] = [
-    {
-      id: "1",
-      name: "Luiz Inácio Lula da Silva",
-      position: "Presidente da República",
-      party: "PT",
-      image: "👤",
-      transparency: 8.4,
-      votes: 92,
-      featured: true,
+  useEffect(() => {
+    setDraft(searchParams.get("q") || "");
+  }, [searchParams]);
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      const next = new URLSearchParams(searchParams);
+      if (draft.trim()) next.set("q", draft.trim());
+      else next.delete("q");
+      next.set("page", "1");
+      setSearchParams(next, { replace: true });
+    }, 350);
+
+    return () => window.clearTimeout(timeout);
+  }, [draft]);
+
+  const queryString = useMemo(() => buildQuery(searchParams), [searchParams]);
+  const filtersActive = useMemo(() => {
+    return ["entity", "house", "party", "state", "region", "status", "topic", "organ", "matterType"]
+      .some((key) => Boolean(searchParams.get(key)));
+  }, [searchParams]);
+
+  const resultsQuery = useQuery({
+    queryKey: ["explore-results", queryString],
+    queryFn: () => fetchJson<ExploreResponse>(`/api/explore?${queryString}`),
+  });
+
+  const suggestionsQuery = useQuery({
+    queryKey: ["explore-suggestions", draft, queryString],
+    queryFn: () => {
+      const next = new URLSearchParams(searchParams);
+      if (draft.trim()) next.set("q", draft.trim());
+      else next.delete("q");
+      next.set("pageSize", "10");
+      return fetchJson<ExploreSuggestionsResponse>(`/api/explore/suggestions?${next.toString()}`);
     },
-  ];
+    enabled: draft.trim().length >= 2,
+  });
 
-  const bills: BillCard[] = [
-    {
-      id: "1",
-      code: "PL-33",
-      year: 2024,
-      title: "Segurança Pública e Transparência",
-      status: "APROVADO",
-      date: "14 ABR 2024",
-    },
-  ];
+  useEffect(() => {
+    const value = searchParams.get("q")?.trim();
+    if (!value) return;
+    const nextHistory = [value, ...history.filter((item) => item !== value)].slice(0, 6);
+    setHistory(nextHistory);
+    writeHistory(nextHistory);
+  }, [searchParams.get("q")]);
 
-  const regions: RegionCard[] = [
-    {
-      id: "1",
-      name: "SÃO PAULO",
-      subtitle: "CAPITAL DO ESTADO",
-      politicians: 148,
-      investment: "R$ 4.2B",
-    },
-  ];
+  const data = resultsQuery.data;
+  const query = searchParams.get("q") || "";
 
-  const popularSearches = [
-    { title: "Teto de Gastos 2024", count: "+350%" },
-    { title: "Fundo Eleitoral", count: "+180%" },
-    { title: "Arthur Lira", count: "+44%" },
-    { title: "Reforma Tributária", count: "+27%" },
-  ];
+  const setParam = (key: string, value: string) => {
+    const next = new URLSearchParams(searchParams);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    next.set("page", "1");
+    setSearchParams(next);
+  };
 
-  const recentHistory = [
-    { title: "\"Emendas parlamentares 2023\"\", time: \"há 2d" },
-    { title: "\"Ministério da Saúde\"\", time: \"há 4d" },
-  ];
+  const clearFilters = () => {
+    setDraft("");
+    setSearchParams(new URLSearchParams({ page: "1", pageSize: String(PAGE_SIZE) }));
+  };
+
+  const selectSuggestion = (label: string, href?: string | null) => {
+    const nextHistory = [label, ...history.filter((item) => item !== label)].slice(0, 6);
+    setHistory(nextHistory);
+    writeHistory(nextHistory);
+    setAutocompleteOpen(false);
+    if (href) {
+      navigate(withExploreContext(href, label));
+      return;
+    }
+    setDraft(label);
+  };
 
   return (
     <div className="min-h-screen bg-background text-foreground">
       <Header />
 
       <main className="pt-24 md:pt-28">
-        {/* Search Section */}
-        <section className="border-b border-border/30 py-8 md:py-12 bg-secondary/30">
-          <div className="max-w-7xl mx-auto px-4 md:px-6">
-            {/* Search Bar */}
-            <div className="mb-8">
-              <div className="relative max-w-2xl">
-                <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                <input
-                  type="text"
-                  placeholder="Busque políticos, votações ou regiões"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full bg-input border border-border rounded-lg pl-12 pr-4 py-3 text-foreground placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary text-lg"
-                />
-              </div>
-            </div>
-
-            {/* Suggestions */}
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-sm text-muted-foreground">Você quis dizer:</span>
-              <div className="flex flex-wrap gap-2">
-                {["Lula", "Bolsonaro", "Governo Federal", "Votação"].map((suggestion) => (
-                  <button
-                    key={suggestion}
-                    onClick={() => setSearchQuery(suggestion)}
-                    className="px-4 py-1 rounded-full bg-blue-900/30 border border-blue-500/30 text-blue-300 hover:bg-blue-900/50 transition text-sm font-medium"
-                  >
-                    {suggestion}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Filters */}
-        <section className="border-b border-border/30 py-4 bg-background sticky top-24 md:top-28 z-40">
-          <div className="max-w-7xl mx-auto px-4 md:px-6">
-            <div className="flex gap-2 overflow-x-auto pb-2">
-              {filters.map((filter) => (
-                <button
-                  key={filter}
-                  onClick={() => setActiveFilter(filter)}
-                  className={`px-4 py-2 rounded-full font-semibold text-sm whitespace-nowrap transition-colors ${
-                    activeFilter === filter
-                      ? "bg-primary text-primary-foreground"
-                      : "border border-border text-muted-foreground hover:border-primary/50 hover:text-foreground"
-                  }`}
-                >
-                  {filter}
-                </button>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* Main Content */}
-        <section className="py-8 md:py-12">
-          <div className="max-w-7xl mx-auto px-4 md:px-6">
-            <div className="grid lg:grid-cols-3 gap-8">
-              {/* Results */}
-              <div className="lg:col-span-2 space-y-6">
-                {/* Politicians */}
-                {activeFilter === "TODOS" || activeFilter === "POLÍTICOS"
-                  ? politicians.map((politician) => (
-                      <div
-                        key={politician.id}
-                        className="bg-card border border-border rounded-lg p-6 hover:border-primary/50 transition"
-                      >
-                        <div className="flex gap-6">
-                          {/* Image */}
-                          <div className="flex-shrink-0">
-                            <div className="w-20 h-20 md:w-24 md:h-24 bg-gradient-to-br from-blue-500 to-blue-700 rounded-lg flex items-center justify-center text-4xl">
-                              {politician.image}
-                            </div>
-                          </div>
-
-                          {/* Info */}
-                          <div className="flex-1">
-                            <div className="flex items-start justify-between mb-3">
-                              <div>
-                                <p className="text-xs text-muted-foreground uppercase tracking-wide">
-                                  {politician.position}
-                                </p>
-                                <h3 className="text-xl md:text-2xl font-bold text-foreground">
-                                  {politician.name}
-                                </h3>
-                                <p className="text-sm text-muted-foreground mt-1">
-                                  {politician.party}
-                                </p>
-                              </div>
-                              {politician.featured && (
-                                <span className="px-3 py-1 bg-red-900/20 border border-red-500/30 text-red-400 text-xs font-semibold rounded">
-                                  DESTAQUES
-                                </span>
-                              )}
-                            </div>
-
-                            {/* Stats */}
-                            <div className="flex gap-6 text-sm">
-                              <div>
-                                <p className="text-muted-foreground">ÍNDICE DE TRANSPARÊNCIA</p>
-                                <p className="text-2xl font-bold text-status-positive">
-                                  {politician.transparency}
-                                  <span className="text-lg text-muted-foreground">/10</span>
-                                </p>
-                              </div>
-                              <div>
-                                <p className="text-muted-foreground">PRESENÇA EM VOTAÇÕES</p>
-                                <p className="text-2xl font-bold text-foreground">
-                                  {politician.votes}
-                                  <span className="text-lg text-muted-foreground">%</span>
-                                </p>
-                              </div>
-                            </div>
-                          </div>
-
-                          {/* Arrow */}
-                          <div className="flex-shrink-0 flex items-center">
-                            <svg
-                              className="w-6 h-6 text-muted-foreground"
-                              fill="none"
-                              stroke="currentColor"
-                              viewBox="0 0 24 24"
-                            >
-                              <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                strokeWidth={2}
-                                d="M9 5l7 7-7 7"
-                              />
-                            </svg>
-                          </div>
-                        </div>
-                      </div>
-                    ))
-                  : null}
-
-                {/* Bills */}
-                {activeFilter === "TODOS" || activeFilter === "VOTAÇÕES"
-                  ? bills.map((bill) => (
-                      <div
-                        key={bill.id}
-                        className="bg-card border border-l-4 border-l-green-500 border-border rounded-lg p-6 hover:border-primary/50 transition relative"
-                      >
-                        <div className="flex items-start justify-between">
-                          <div className="flex gap-4 flex-1">
-                            <div className="flex-shrink-0 text-2xl">📋</div>
-                            <div className="flex-1">
-                              <p className="text-xs text-muted-foreground uppercase tracking-wide">
-                                {bill.code}/{bill.year}
-                              </p>
-                              <h4 className="text-lg font-bold text-foreground">
-                                {bill.title}
-                              </h4>
-                              <p className="text-xs text-muted-foreground mt-2">
-                                VOTADO EM {bill.date}
-                              </p>
-                            </div>
-                          </div>
-                          <span className="px-4 py-2 bg-green-900/20 border border-green-500/30 text-green-400 text-xs font-bold rounded">
-                            {bill.status}
-                          </span>
-                        </div>
-                        <p className="text-sm text-muted-foreground mt-4 ml-12">
-                          Projeto de lei que estabelece novas diretrizes para a divulgação de
-                          dados orçamentários em tempo real por órgãos federais.
-                        </p>
-                        <button className="mt-4 ml-12 text-xs font-semibold text-primary hover:text-primary/80 transition flex items-center gap-2">
-                          VER DETALHES
-                          <svg
-                            className="w-3 h-3"
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24"
-                          >
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth={2}
-                              d="M9 5l7 7-7 7"
-                            />
-                          </svg>
-                        </button>
-                      </div>
-                    ))
-                  : null}
-
-                {/* Regions */}
-                {activeFilter === "TODOS" || activeFilter === "REGIÕES"
-                  ? regions.map((region) => (
-                      <div
-                        key={region.id}
-                        className="bg-card border border-border rounded-lg overflow-hidden hover:border-primary/50 transition group"
-                      >
-                        {/* Region Image Background */}
-                        <div className="h-32 bg-gradient-to-r from-slate-700 via-slate-600 to-slate-700 relative overflow-hidden group-hover:opacity-90 transition">
-                          <div className="absolute inset-0 opacity-20 bg-pattern" />
-                        </div>
-
-                        {/* Region Info */}
-                        <div className="p-6">
-                          <h4 className="text-xl font-bold text-foreground">
-                            {region.name}
-                          </h4>
-                          <p className="text-xs text-muted-foreground uppercase tracking-wide mt-1">
-                            {region.subtitle}
-                          </p>
-
-                          {/* Stats */}
-                          <div className="grid grid-cols-2 gap-4 mt-6">
-                            <div>
-                              <p className="text-muted-foreground text-xs uppercase">
-                                Políticos Ativos
-                              </p>
-                              <p className="text-2xl font-bold text-foreground mt-1">
-                                {region.politicians}
-                              </p>
-                            </div>
-                            <div>
-                              <p className="text-muted-foreground text-xs uppercase">
-                                Investimento 2024
-                              </p>
-                              <p className="text-2xl font-bold text-foreground mt-1">
-                                {region.investment}
-                              </p>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    ))
-                  : null}
-              </div>
-
-              {/* Sidebar */}
-              <div className="space-y-6">
-                {/* Popular Searches */}
-                <div className="bg-card border border-border rounded-lg p-6">
-                  <div className="flex items-center justify-between mb-4">
-                    <h4 className="font-bold text-foreground text-sm">🔥 BUSCAS POPULARES</h4>
-                  </div>
-
-                  <div className="space-y-3">
-                    {popularSearches.map((item) => (
-                      <button
-                        key={item.title}
-                        onClick={() => setSearchQuery(item.title)}
-                        className="w-full text-left p-3 rounded hover:bg-secondary transition group"
-                      >
-                        <p className="text-sm font-medium text-foreground group-hover:text-primary transition">
-                          {item.title}
-                        </p>
-                        <p className="text-xs text-muted-foreground">{item.count}</p>
-                      </button>
-                    ))}
-                  </div>
+        <section className="border-b border-border/50 bg-secondary/20">
+          <div className="mx-auto max-w-7xl px-4 py-10 md:px-6 md:py-14">
+            <div className="grid gap-8 xl:grid-cols-[1.12fr_0.88fr]">
+              <div className="space-y-5">
+                <div className="inline-flex items-center gap-2 rounded-full border border-border/70 bg-background/80 px-3 py-1 text-xs uppercase tracking-[0.22em] text-muted-foreground">
+                  <ShieldCheck className="h-3.5 w-3.5 text-primary" />
+                  Hub de descoberta cívica
                 </div>
 
-                {/* Recent History */}
-                <div className="bg-card border border-border rounded-lg p-6">
-                  <div className="flex items-center justify-between mb-4">
-                    <h4 className="font-bold text-foreground text-sm">⏱️ HISTÓRICO RECENTE</h4>
-                    <button className="text-xs text-primary hover:text-primary/80 transition">
-                      Limpar
-                    </button>
-                  </div>
-
-                  <div className="space-y-3">
-                    {recentHistory.map((item) => (
-                      <button
-                        key={item.title}
-                        onClick={() => setSearchQuery(item.title)}
-                        className="w-full text-left p-3 rounded hover:bg-secondary transition group"
-                      >
-                        <p className="text-sm text-foreground group-hover:text-primary transition">
-                          {item.title}
-                        </p>
-                        <p className="text-xs text-muted-foreground">{item.time}</p>
-                      </button>
-                    ))}
-                  </div>
+                <div className="space-y-3">
+                  <h1 className="max-w-4xl text-4xl font-semibold tracking-tight md:text-5xl">
+                    Explore pessoas, matérias, votações, regiões, partidos e órgãos públicos
+                  </h1>
+                  <p className="max-w-3xl text-base leading-7 text-muted-foreground">
+                    Busca unificada com dados públicos oficiais, agrupamento por entidade, filtros reais e navegação contextual para as áreas centrais da plataforma.
+                  </p>
                 </div>
 
-                {/* Search Tips */}
-                <div className="bg-blue-900/20 border border-blue-500/30 rounded-lg p-6">
-                  <div className="flex gap-3">
-                    <div className="flex-shrink-0 text-xl">💡</div>
-                    <div>
-                      <h4 className="font-bold text-foreground text-sm mb-2">
-                        Dica de Busca
-                      </h4>
-                      <p className="text-xs text-muted-foreground">
-                        Você pode usar filtros como: <code>votos:sim</code>, <code>estado:SP</code> ou <code>estado:SP</code> para refinar seus resultados instantaneamente.
-                      </p>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <Card className="border-border/70 bg-card/80 p-4">
+                    <div className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Resultados no recorte</div>
+                    <div className="mt-2 text-3xl font-semibold">{data?.total ?? "—"}</div>
+                  </Card>
+                  <Card className="border-border/70 bg-card/80 p-4">
+                    <div className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Fontes ativas</div>
+                    <div className="mt-2 text-3xl font-semibold">
+                      {data?.sync.sources.filter((source) => source.active).length ?? 0}
                     </div>
-                  </div>
+                  </Card>
+                  <Card className="border-border/70 bg-card/80 p-4">
+                    <div className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Última atualização</div>
+                    <div className="mt-2 text-sm font-medium">
+                      {data?.sync.updatedAt
+                        ? new Date(data.sync.updatedAt).toLocaleString("pt-BR")
+                        : "indisponível"}
+                    </div>
+                  </Card>
                 </div>
               </div>
+
+              <Card className="border-border/70 bg-card/80 p-5">
+                <div className="mb-4 flex items-center justify-between">
+                  <div>
+                    <div className="text-xs uppercase tracking-[0.22em] text-muted-foreground">Sincronização</div>
+                    <div className="mt-1 text-lg font-semibold">Fontes oficiais conectadas</div>
+                  </div>
+                  <Database className="h-5 w-5 text-primary" />
+                </div>
+
+                <div className="space-y-3">
+                  {(data?.sync.sources ?? []).map((source) => (
+                    <div key={source.id} className="rounded-2xl border border-border/70 bg-background/70 p-3">
+                      <div className="flex items-center justify-between gap-3">
+                        <div>
+                          <div className="font-medium">{source.label}</div>
+                          <div className="text-sm text-muted-foreground">{source.detail}</div>
+                        </div>
+                        <Badge
+                          variant="outline"
+                          className={
+                            source.active
+                              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-100"
+                              : "border-rose-500/30 bg-rose-500/10 text-rose-100"
+                          }
+                        >
+                          {source.active ? "Ativa" : "Indisponível"}
+                        </Badge>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </Card>
             </div>
+          </div>
+        </section>
+
+        <section className="sticky top-20 z-30 border-b border-border/50 bg-background/95 backdrop-blur">
+          <div className="mx-auto max-w-7xl px-4 py-4 md:px-6">
+            <div className="grid gap-4 xl:grid-cols-[1.25fr_0.75fr]">
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={draft}
+                  onChange={(event) => setDraft(event.target.value)}
+                  onFocus={() => setAutocompleteOpen(true)}
+                  placeholder="Buscar por político, partido, número de matéria, ementa, comissão, cidade, UF ou tema"
+                  className="h-12 rounded-2xl pl-12 pr-4 text-base"
+                  aria-label="Buscar na experiência Explorar"
+                />
+
+                {autocompleteOpen && draft.trim().length >= 2 ? (
+                  <div className="absolute left-0 right-0 top-[calc(100%+0.5rem)] rounded-2xl border border-border/70 bg-popover shadow-2xl">
+                    {suggestionsQuery.isLoading ? (
+                      <div className="space-y-3 p-4">
+                        {Array.from({ length: 4 }).map((_, index) => (
+                          <Skeleton key={index} className="h-10 w-full rounded-xl" />
+                        ))}
+                      </div>
+                    ) : suggestionsQuery.data?.suggestions.length ? (
+                      <div className="max-h-[26rem] overflow-auto p-2">
+                        {suggestionsQuery.data.suggestions.map((suggestion) => (
+                          <button
+                            key={suggestion.id}
+                            type="button"
+                            onClick={() => selectSuggestion(suggestion.label, suggestion.href)}
+                            className="flex w-full items-center justify-between rounded-xl px-3 py-3 text-left transition hover:bg-secondary"
+                          >
+                            <div>
+                              <div className="font-medium">{suggestion.label}</div>
+                              <div className="text-sm text-muted-foreground">
+                                {labelForType(suggestion.tipo)}{suggestion.subtitulo ? ` • ${suggestion.subtitulo}` : ""}
+                              </div>
+                            </div>
+                            <div className="text-xs text-muted-foreground">{suggestion.fonte.nome}</div>
+                          </button>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="p-4 text-sm text-muted-foreground">
+                        Sem sugestões oficiais para o termo atual.
+                      </div>
+                    )}
+                  </div>
+                ) : null}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <Button variant="outline" onClick={() => resultsQuery.refetch()}>
+                  <RefreshCw className="mr-2 h-4 w-4" />
+                  Atualizar
+                </Button>
+                <Button variant="outline" onClick={clearFilters}>
+                  Limpar
+                </Button>
+              </div>
+            </div>
+
+            <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-6">
+              <select
+                value={searchParams.get("entity") || "all"}
+                onChange={(event) => setParam("entity", event.target.value === "all" ? "" : event.target.value)}
+                className="h-11 rounded-xl border border-input bg-background px-3 text-sm"
+                aria-label="Filtrar por tipo de entidade"
+              >
+                <option value="all">Tudo</option>
+                {data?.facets.resultTypes.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={searchParams.get("house") || ""}
+                onChange={(event) => setParam("house", event.target.value)}
+                className="h-11 rounded-xl border border-input bg-background px-3 text-sm"
+                aria-label="Filtrar por casa legislativa"
+              >
+                <option value="">Todas as casas</option>
+                {data?.facets.houses.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={searchParams.get("party") || ""}
+                onChange={(event) => setParam("party", event.target.value)}
+                className="h-11 rounded-xl border border-input bg-background px-3 text-sm"
+                aria-label="Filtrar por partido"
+              >
+                <option value="">Todos os partidos</option>
+                {data?.facets.parties.slice(0, 80).map((party) => (
+                  <option key={party} value={party}>
+                    {party}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={searchParams.get("state") || ""}
+                onChange={(event) => setParam("state", event.target.value)}
+                className="h-11 rounded-xl border border-input bg-background px-3 text-sm"
+                aria-label="Filtrar por UF"
+              >
+                <option value="">Todas as UFs</option>
+                {data?.facets.states.map((state) => (
+                  <option key={state} value={state}>
+                    {state}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={searchParams.get("organ") || ""}
+                onChange={(event) => setParam("organ", event.target.value)}
+                className="h-11 rounded-xl border border-input bg-background px-3 text-sm"
+                aria-label="Filtrar por órgão"
+              >
+                <option value="">Todos os órgãos</option>
+                {data?.facets.organs.slice(0, 80).map((organ) => (
+                  <option key={organ} value={organ}>
+                    {organ}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={searchParams.get("sort") || "relevance"}
+                onChange={(event) => setParam("sort", event.target.value)}
+                className="h-11 rounded-xl border border-input bg-background px-3 text-sm"
+                aria-label="Ordenar resultados"
+              >
+                <option value="relevance">Relevância</option>
+                <option value="updated">Atualização</option>
+                <option value="activity">Atividade recente</option>
+              </select>
+            </div>
+          </div>
+        </section>
+
+        <section className="mx-auto max-w-7xl px-4 py-8 md:px-6 md:py-10">
+          <div className="grid gap-6 xl:grid-cols-[1.08fr_0.92fr]">
+            <div className="space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="text-sm text-muted-foreground">
+                    {query
+                      ? `Busca atual: "${query}"`
+                      : "Estado inicial com dados oficiais carregados para descoberta."}
+                  </div>
+                  <div className="mt-1 text-lg font-semibold">
+                    {resultsQuery.isLoading ? "Consultando fontes..." : `${data?.total ?? 0} resultado(s) neste recorte`}
+                  </div>
+                </div>
+
+                {filtersActive || query ? (
+                  <div className="flex flex-wrap gap-2">
+                    {["entity", "house", "party", "state", "organ"].map((key) =>
+                      searchParams.get(key) ? (
+                        <Badge key={key} variant="secondary" className="px-3 py-1.5">
+                          <Filter className="mr-2 h-3.5 w-3.5" />
+                          {key}: {searchParams.get(key)}
+                        </Badge>
+                      ) : null,
+                    )}
+                  </div>
+                ) : null}
+              </div>
+
+              <Card className="border-border/70 bg-card/80 p-5">
+                <div className="mb-4 flex items-center justify-between">
+                  <div>
+                    <div className="text-xs uppercase tracking-[0.22em] text-muted-foreground">Exploração rápida</div>
+                    <div className="mt-1 text-lg font-semibold">Navegue por categoria</div>
+                  </div>
+                </div>
+
+                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                  {(data?.shortcuts ?? []).map((shortcut) => (
+                    <button
+                      key={shortcut.id}
+                      type="button"
+                      onClick={() => setParam("entity", shortcut.id === "matter" ? "matter" : shortcut.id)}
+                      className="rounded-2xl border border-border/70 bg-background/70 p-4 text-left transition hover:border-primary/40"
+                    >
+                      <div className="font-medium">{shortcut.label}</div>
+                      <div className="mt-1 text-sm text-muted-foreground">{shortcut.description}</div>
+                      <div className="mt-3 text-xs text-muted-foreground">
+                        {shortcut.count !== null ? `${shortcut.count} no recorte atual` : "contagem indisponível"}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </Card>
+
+              {resultsQuery.isLoading ? (
+                <div className="grid gap-4">
+                  {Array.from({ length: 5 }).map((_, index) => (
+                    <Card key={index} className="border-border/70 bg-card/70 p-5">
+                      <Skeleton className="h-6 w-48" />
+                      <Skeleton className="mt-4 h-4 w-full" />
+                      <Skeleton className="mt-2 h-4 w-3/4" />
+                      <Skeleton className="mt-4 h-16 w-full" />
+                    </Card>
+                  ))}
+                </div>
+              ) : resultsQuery.isError ? (
+                <Card className="border-rose-500/30 bg-rose-500/10 p-6">
+                  <div className="text-lg font-semibold text-rose-100">Falha ao carregar a experiência Explorar</div>
+                  <p className="mt-2 text-sm text-rose-50/90">
+                    {(resultsQuery.error as Error).message}. Nenhum conteúdo fictício foi inserido para mascarar a indisponibilidade das fontes.
+                  </p>
+                </Card>
+              ) : !data?.groups.length ? (
+                <Card className="border-border/70 bg-card/80 p-6">
+                  <div className="text-lg font-semibold">Nenhum resultado oficial para o recorte atual</div>
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    Ajuste a busca, mude os filtros ou limpe o recorte para consultar outras entidades públicas.
+                  </p>
+                  <Button className="mt-4" variant="outline" onClick={clearFilters}>
+                    Limpar busca e filtros
+                  </Button>
+                </Card>
+              ) : (
+                <div className="space-y-6">
+                  {data.groups.map((group) => (
+                    <section key={group.tipo} className="space-y-4">
+                      <div className="flex items-center justify-between gap-3">
+                        <div>
+                          <h2 className="text-2xl font-semibold">{group.titulo}</h2>
+                          <p className="text-sm text-muted-foreground">{group.total} item(ns) nesta página</p>
+                        </div>
+                        <Button
+                          variant="outline"
+                          onClick={() => setParam("entity", group.tipo)}
+                        >
+                          Ver só {labelForType(group.tipo).toLowerCase()}
+                        </Button>
+                      </div>
+
+                      <div className="grid gap-4">
+                        {group.items.map((result) => (
+                          <ResultCard key={result.id} result={result} query={query} />
+                        ))}
+                      </div>
+                    </section>
+                  ))}
+                </div>
+              )}
+
+              {data ? (
+                <div className="flex items-center justify-between gap-3">
+                  <div className="text-sm text-muted-foreground">
+                    Página {data.page} de {data.totalPages}
+                  </div>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="outline"
+                      disabled={data.page <= 1}
+                      onClick={() => setParam("page", String(data.page - 1))}
+                    >
+                      Anterior
+                    </Button>
+                    <Button
+                      variant="outline"
+                      disabled={data.page >= data.totalPages}
+                      onClick={() => setParam("page", String(data.page + 1))}
+                    >
+                      Próxima
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+            </div>
+
+            <aside className="space-y-6">
+              {history.length > 0 ? (
+                <Card className="border-border/70 bg-card/80 p-5">
+                  <div className="text-xs uppercase tracking-[0.22em] text-muted-foreground">Sessão atual</div>
+                  <div className="mt-1 text-lg font-semibold">Buscas recentes</div>
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    {history.map((item) => (
+                      <button
+                        key={item}
+                        type="button"
+                        onClick={() => setDraft(item)}
+                        className="rounded-full border border-border/70 px-3 py-1.5 text-sm transition hover:border-primary/40 hover:text-primary"
+                      >
+                        {item}
+                      </button>
+                    ))}
+                  </div>
+                </Card>
+              ) : null}
+
+              <Card className="border-border/70 bg-card/80 p-5">
+                <div className="text-xs uppercase tracking-[0.22em] text-muted-foreground">Temas e filtros úteis</div>
+                <div className="mt-1 text-lg font-semibold">Sugestões derivadas do recorte atual</div>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {(data?.facets.topics.slice(0, 12) ?? []).map((topic) => (
+                    <button
+                      key={topic}
+                      type="button"
+                      onClick={() => setParam("topic", topic)}
+                      className="rounded-full border border-border/70 bg-background/70 px-3 py-1.5 text-sm transition hover:border-primary/40 hover:text-primary"
+                    >
+                      {topic}
+                    </button>
+                  ))}
+                </div>
+              </Card>
+
+              {(data?.highlights ?? []).map((section) => (
+                <Card key={section.id} className="border-border/70 bg-card/80 p-5">
+                  <div className="text-xs uppercase tracking-[0.22em] text-muted-foreground">Descoberta</div>
+                  <div className="mt-1 text-lg font-semibold">{section.titulo}</div>
+                  <p className="mt-2 text-sm leading-6 text-muted-foreground">{section.descricao}</p>
+
+                  <div className="mt-4 space-y-3">
+                    {section.items.map((item) => (
+                      <Link
+                        key={item.id}
+                        to={withExploreContext(item.href, query)}
+                        className="block rounded-2xl border border-border/70 bg-background/70 p-4 transition hover:border-primary/40"
+                      >
+                        <div className="font-medium">{item.titulo}</div>
+                        {item.subtitulo ? (
+                          <div className="mt-1 text-sm text-muted-foreground">{item.subtitulo}</div>
+                        ) : null}
+                        <div className="mt-3 text-xs text-muted-foreground">{item.fonte.nome}</div>
+                      </Link>
+                    ))}
+                  </div>
+                </Card>
+              ))}
+
+              <Card className="border-border/70 bg-card/80 p-5">
+                <div className="text-xs uppercase tracking-[0.22em] text-muted-foreground">Transparência</div>
+                <div className="mt-1 text-lg font-semibold">Como esta página funciona</div>
+                <p className="mt-3 text-sm leading-6 text-muted-foreground">
+                  A busca usa apenas dados oficiais ou derivações transparentes de dados oficiais já integrados no portal. Quando um campo não existe na origem, ele aparece como indisponível ou é omitido com clareza.
+                </p>
+                <div className="mt-4 space-y-3 text-sm text-muted-foreground">
+                  <div>Políticos: Câmara, Senado e TSE integrados no portal.</div>
+                  <div>Matérias e votações: Câmara dos Deputados e Senado Federal.</div>
+                  <div>Regiões: IBGE Localidades.</div>
+                  <div>Partidos e órgãos: derivados do conjunto oficial retornado.</div>
+                </div>
+              </Card>
+            </aside>
           </div>
         </section>
       </main>
