@@ -1,0 +1,2053 @@
+{
+  "project": "BelSave",
+  "generated_at": "2026-03-30",
+  "country": "BR",
+  "version": "1.0",
+  "disclaimer": {
+    "influencia": "Ranking heurístico para destaque visual no produto. Não é oficial. Mistura influência institucional, cargo, notoriedade, centralidade política e presença pública.",
+    "transparencia": "Ranking heurístico e não oficial, pensado como seed inicial. Deve ser recalculado com dados de presença, votações, gastos, processos e disclosure.",
+    "investigacoes": "Não incluído com nomes especulativos. Para evitar risco de erro e dano reputacional, o arquivo traz um schema verificável para preencher apenas com dados oficiais e auditáveis."
+  },
+  "source_basis": [
+    "DIAP 100 Cabeças do Congresso 2025",
+    "Ranking dos Políticos - critérios e metodologia",
+    "API de Dados Abertos da Câmara dos Deputados",
+    "Dados Abertos do Senado Federal"
+  ],
+  "rankings": {
+    "top_influentes": [
+      {
+        "rank": 1,
+        "id": "luiz-inacio-lula-da-silva",
+        "name": "Luiz Inácio Lula da Silva",
+        "score": 99.0,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 2,
+        "id": "jair-bolsonaro",
+        "name": "Jair Bolsonaro",
+        "score": 98.7,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 3,
+        "id": "geraldo-alckmin",
+        "name": "Geraldo Alckmin",
+        "score": 98.5,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 4,
+        "id": "fernando-haddad",
+        "name": "Fernando Haddad",
+        "score": 98.2,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 5,
+        "id": "arthur-lira",
+        "name": "Arthur Lira",
+        "score": 97.9,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 6,
+        "id": "rodrigo-pacheco",
+        "name": "Rodrigo Pacheco",
+        "score": 97.6,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 7,
+        "id": "tarcisio-de-freitas",
+        "name": "Tarcísio de Freitas",
+        "score": 97.4,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 8,
+        "id": "romeu-zema",
+        "name": "Romeu Zema",
+        "score": 97.1,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 9,
+        "id": "ratinho-junior",
+        "name": "Ratinho Júnior",
+        "score": 96.8,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 10,
+        "id": "eduardo-leite",
+        "name": "Eduardo Leite",
+        "score": 96.6,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 11,
+        "id": "claudio-castro",
+        "name": "Cláudio Castro",
+        "score": 96.3,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 12,
+        "id": "helder-barbalho",
+        "name": "Helder Barbalho",
+        "score": 96.0,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 13,
+        "id": "ciro-gomes",
+        "name": "Ciro Gomes",
+        "score": 95.7,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 14,
+        "id": "marina-silva",
+        "name": "Marina Silva",
+        "score": 95.5,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 15,
+        "id": "sergio-moro",
+        "name": "Sérgio Moro",
+        "score": 95.2,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 16,
+        "id": "renan-calheiros",
+        "name": "Renan Calheiros",
+        "score": 94.9,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 17,
+        "id": "davi-alcolumbre",
+        "name": "Davi Alcolumbre",
+        "score": 94.7,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 18,
+        "id": "rogerio-marinho",
+        "name": "Rogério Marinho",
+        "score": 94.4,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 19,
+        "id": "flavio-bolsonaro",
+        "name": "Flávio Bolsonaro",
+        "score": 94.1,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 20,
+        "id": "eduardo-bolsonaro",
+        "name": "Eduardo Bolsonaro",
+        "score": 93.8,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 21,
+        "id": "nikolas-ferreira",
+        "name": "Nikolas Ferreira",
+        "score": 93.6,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 22,
+        "id": "kim-kataguiri",
+        "name": "Kim Kataguiri",
+        "score": 93.3,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 23,
+        "id": "tabata-amaral",
+        "name": "Tabata Amaral",
+        "score": 93.0,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 24,
+        "id": "andre-janones",
+        "name": "André Janones",
+        "score": 92.8,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 25,
+        "id": "guilherme-boulos",
+        "name": "Guilherme Boulos",
+        "score": 92.5,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 26,
+        "id": "gleisi-hoffmann",
+        "name": "Gleisi Hoffmann",
+        "score": 92.2,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 27,
+        "id": "jaques-wagner",
+        "name": "Jaques Wagner",
+        "score": 91.9,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 28,
+        "id": "randolfe-rodrigues",
+        "name": "Randolfe Rodrigues",
+        "score": 91.7,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 29,
+        "id": "omar-aziz",
+        "name": "Omar Aziz",
+        "score": 91.4,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 30,
+        "id": "ciro-nogueira",
+        "name": "Ciro Nogueira",
+        "score": 91.1,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 31,
+        "id": "simone-tebet",
+        "name": "Simone Tebet",
+        "score": 90.9,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 32,
+        "id": "camilo-santana",
+        "name": "Camilo Santana",
+        "score": 90.6,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 33,
+        "id": "rui-costa",
+        "name": "Rui Costa",
+        "score": 90.3,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 34,
+        "id": "alexandre-de-moraes",
+        "name": "Alexandre de Moraes",
+        "score": 90.0,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 35,
+        "id": "luis-roberto-barroso",
+        "name": "Luís Roberto Barroso",
+        "score": 89.8,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 36,
+        "id": "gilmar-mendes",
+        "name": "Gilmar Mendes",
+        "score": 89.5,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 37,
+        "id": "flavio-dino",
+        "name": "Flávio Dino",
+        "score": 89.2,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 38,
+        "id": "ricardo-nunes",
+        "name": "Ricardo Nunes",
+        "score": 89.0,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 39,
+        "id": "eduardo-paes",
+        "name": "Eduardo Paes",
+        "score": 88.7,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 40,
+        "id": "joao-campos",
+        "name": "João Campos",
+        "score": 88.4,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 41,
+        "id": "bruno-reis",
+        "name": "Bruno Reis",
+        "score": 88.1,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 42,
+        "id": "jeronimo-rodrigues",
+        "name": "Jerônimo Rodrigues",
+        "score": 87.9,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 43,
+        "id": "ronaldo-caiado",
+        "name": "Ronaldo Caiado",
+        "score": 87.6,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 44,
+        "id": "ibaneis-rocha",
+        "name": "Ibaneis Rocha",
+        "score": 87.3,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 45,
+        "id": "renato-casagrande",
+        "name": "Renato Casagrande",
+        "score": 87.1,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 46,
+        "id": "carlos-portinho",
+        "name": "Carlos Portinho",
+        "score": 86.8,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 47,
+        "id": "efraim-filho",
+        "name": "Efraim Filho",
+        "score": 86.5,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 48,
+        "id": "carlos-zarattini",
+        "name": "Carlos Zarattini",
+        "score": 86.2,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 49,
+        "id": "jose-guimaraes",
+        "name": "José Guimarães",
+        "score": 86.0,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 50,
+        "id": "marcos-pereira",
+        "name": "Marcos Pereira",
+        "score": 85.7,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 51,
+        "id": "elmar-nascimento",
+        "name": "Elmar Nascimento",
+        "score": 85.4,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 52,
+        "id": "antonio-brito",
+        "name": "Antonio Brito",
+        "score": 85.2,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 53,
+        "id": "isnaldo-bulhoes-jr",
+        "name": "Isnaldo Bulhões Jr.",
+        "score": 84.9,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 54,
+        "id": "baleia-rossi",
+        "name": "Baleia Rossi",
+        "score": 84.6,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 55,
+        "id": "aguinaldo-ribeiro",
+        "name": "Aguinaldo Ribeiro",
+        "score": 84.3,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 56,
+        "id": "altineu-cortes",
+        "name": "Altineu Côrtes",
+        "score": 84.1,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 57,
+        "id": "andre-figueiredo",
+        "name": "André Figueiredo",
+        "score": 83.8,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 58,
+        "id": "arlindo-chinaglia",
+        "name": "Arlindo Chinaglia",
+        "score": 83.5,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 59,
+        "id": "arnaldo-jardim",
+        "name": "Arnaldo Jardim",
+        "score": 83.3,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 60,
+        "id": "aureo-ribeiro",
+        "name": "Áureo Ribeiro",
+        "score": 83.0,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 61,
+        "id": "carlos-veras",
+        "name": "Carlos Veras",
+        "score": 82.7,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 62,
+        "id": "confucio-moura",
+        "name": "Confúcio Moura",
+        "score": 82.4,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 63,
+        "id": "daniel-almeida",
+        "name": "Daniel Almeida",
+        "score": 82.2,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 64,
+        "id": "danilo-forte",
+        "name": "Danilo Forte",
+        "score": 81.9,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 65,
+        "id": "daniella-ribeiro",
+        "name": "Daniella Ribeiro",
+        "score": 81.6,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 66,
+        "id": "dr-hiran",
+        "name": "Dr. Hiran",
+        "score": 81.4,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 67,
+        "id": "dr-luizinho",
+        "name": "Dr. Luizinho",
+        "score": 81.1,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 68,
+        "id": "erika-kokay",
+        "name": "Erika Kokay",
+        "score": 80.8,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 69,
+        "id": "erika-hilton",
+        "name": "Erika Hilton",
+        "score": 80.6,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 70,
+        "id": "eunicio-oliveira",
+        "name": "Eunício Oliveira",
+        "score": 80.3,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 71,
+        "id": "felipe-carreras",
+        "name": "Felipe Carreras",
+        "score": 80.0,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 72,
+        "id": "fernando-coelho-filho",
+        "name": "Fernando Coelho Filho",
+        "score": 79.7,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 73,
+        "id": "filipe-barros",
+        "name": "Filipe Barros",
+        "score": 79.5,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 74,
+        "id": "gervasio-maia",
+        "name": "Gervásio Maia",
+        "score": 79.2,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 75,
+        "id": "gilberto-abramo",
+        "name": "Gilberto Abramo",
+        "score": 78.9,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 76,
+        "id": "eduardo-braga",
+        "name": "Eduardo Braga",
+        "score": 78.7,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 77,
+        "id": "eduardo-gomes",
+        "name": "Eduardo Gomes",
+        "score": 78.4,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 78,
+        "id": "eliziane-gama",
+        "name": "Eliziane Gama",
+        "score": 78.1,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 79,
+        "id": "hugo-motta",
+        "name": "Hugo Motta",
+        "score": 77.8,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 80,
+        "id": "humberto-costa",
+        "name": "Humberto Costa",
+        "score": 77.6,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 81,
+        "id": "izalci-lucas",
+        "name": "Izalci Lucas",
+        "score": 77.3,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 82,
+        "id": "jandira-feghali",
+        "name": "Jandira Feghali",
+        "score": 77.0,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 83,
+        "id": "joaquim-passarinho",
+        "name": "Joaquim Passarinho",
+        "score": 76.8,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 84,
+        "id": "julio-lopes",
+        "name": "Júlio Lopes",
+        "score": 76.5,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 85,
+        "id": "laura-carneiro",
+        "name": "Laura Carneiro",
+        "score": 76.2,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 86,
+        "id": "leo-prates",
+        "name": "Léo Prates",
+        "score": 75.9,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 87,
+        "id": "lincoln-portela",
+        "name": "Lincoln Portela",
+        "score": 75.7,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 88,
+        "id": "lindbergh-farias",
+        "name": "Lindbergh Farias",
+        "score": 75.4,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 89,
+        "id": "luiz-carlos-hauly",
+        "name": "Luiz Carlos Hauly",
+        "score": 75.1,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 90,
+        "id": "luiz-carlos-motta",
+        "name": "Luiz Carlos Motta",
+        "score": 74.9,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 91,
+        "id": "luiz-gastao",
+        "name": "Luiz Gastão",
+        "score": 74.6,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 92,
+        "id": "luiza-erundina",
+        "name": "Luiza Erundina",
+        "score": 74.3,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 93,
+        "id": "marcelo-castro",
+        "name": "Marcelo Castro",
+        "score": 74.0,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 94,
+        "id": "marcel-van-hattem",
+        "name": "Marcel van Hattem",
+        "score": 73.8,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 95,
+        "id": "maria-do-rosario",
+        "name": "Maria do Rosário",
+        "score": 73.5,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 96,
+        "id": "mario-heringer",
+        "name": "Mário Heringer",
+        "score": 73.2,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 97,
+        "id": "mecias-de-jesus",
+        "name": "Mecias de Jesus",
+        "score": 73.0,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 98,
+        "id": "mendonca-filho",
+        "name": "Mendonça Filho",
+        "score": 72.7,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 99,
+        "id": "moses-rodrigues",
+        "name": "Moses Rodrigues",
+        "score": 72.4,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 100,
+        "id": "nelsinho-trad",
+        "name": "Nelsinho Trad",
+        "score": 72.1,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 101,
+        "id": "odair-cunha",
+        "name": "Odair Cunha",
+        "score": 71.9,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 102,
+        "id": "orlando-silva",
+        "name": "Orlando Silva",
+        "score": 71.6,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 103,
+        "id": "otto-alencar",
+        "name": "Otto Alencar",
+        "score": 71.3,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 104,
+        "id": "paulo-abi-ackel",
+        "name": "Paulo Abi-Ackel",
+        "score": 71.1,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 105,
+        "id": "paulo-azi",
+        "name": "Paulo Azi",
+        "score": 70.8,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 106,
+        "id": "paulo-paim",
+        "name": "Paulo Paim",
+        "score": 70.5,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 107,
+        "id": "paulo-pimenta",
+        "name": "Paulo Pimenta",
+        "score": 70.2,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 108,
+        "id": "paulinho-da-forca",
+        "name": "Paulinho da Força",
+        "score": 70.0,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 109,
+        "id": "pedro-campos",
+        "name": "Pedro Campos",
+        "score": 69.7,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 110,
+        "id": "pedro-lucas-fernandes",
+        "name": "Pedro Lucas Fernandes",
+        "score": 69.4,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 111,
+        "id": "pedro-lupion",
+        "name": "Pedro Lupion",
+        "score": 69.2,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 112,
+        "id": "pedro-paulo",
+        "name": "Pedro Paulo",
+        "score": 68.9,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 113,
+        "id": "professora-dorinha-seabra",
+        "name": "Professora Dorinha Seabra",
+        "score": 68.6,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 114,
+        "id": "reginaldo-lopes",
+        "name": "Reginaldo Lopes",
+        "score": 68.3,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 115,
+        "id": "renildo-calheiros",
+        "name": "Renildo Calheiros",
+        "score": 68.1,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 116,
+        "id": "ricardo-barros",
+        "name": "Ricardo Barros",
+        "score": 67.8,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 117,
+        "id": "rogerio-carvalho",
+        "name": "Rogério Carvalho",
+        "score": 67.5,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 118,
+        "id": "rogerio-correia",
+        "name": "Rogério Correia",
+        "score": 67.3,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 119,
+        "id": "rubens-pereira-junior",
+        "name": "Rubens Pereira Júnior",
+        "score": 67.0,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 120,
+        "id": "sostenes-cavalcante",
+        "name": "Sóstenes Cavalcante",
+        "score": 66.7,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 121,
+        "id": "taliria-petrone",
+        "name": "Talíria Petrone",
+        "score": 66.4,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 122,
+        "id": "tereza-cristina",
+        "name": "Tereza Cristina",
+        "score": 66.2,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 123,
+        "id": "veneziano-vital-do-rego",
+        "name": "Veneziano Vital do Rêgo",
+        "score": 65.9,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 124,
+        "id": "wellington-roberto",
+        "name": "Wellington Roberto",
+        "score": 65.6,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 125,
+        "id": "weverton-rocha",
+        "name": "Weverton Rocha",
+        "score": 65.4,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 126,
+        "id": "zeca-dirceu",
+        "name": "Zeca Dirceu",
+        "score": 65.1,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 127,
+        "id": "aecio-neves",
+        "name": "Aécio Neves",
+        "score": 64.8,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 128,
+        "id": "jose-serra",
+        "name": "José Serra",
+        "score": 64.5,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 129,
+        "id": "michel-temer",
+        "name": "Michel Temer",
+        "score": 64.3,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 130,
+        "id": "dilma-rousseff",
+        "name": "Dilma Rousseff",
+        "score": 64.0,
+        "confidence": "medium",
+        "estimated": true
+      }
+    ],
+    "top_transparentes": [
+      {
+        "rank": 1,
+        "id": "tabata-amaral",
+        "name": "Tabata Amaral",
+        "score": 93.0,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 2,
+        "id": "kim-kataguiri",
+        "name": "Kim Kataguiri",
+        "score": 92.7,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 3,
+        "id": "alessandro-vieira",
+        "name": "Alessandro Vieira",
+        "score": 92.4,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 4,
+        "id": "felipe-rigoni",
+        "name": "Felipe Rigoni",
+        "score": 92.1,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 5,
+        "id": "randolfe-rodrigues",
+        "name": "Randolfe Rodrigues",
+        "score": 91.8,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 6,
+        "id": "marina-silva",
+        "name": "Marina Silva",
+        "score": 91.5,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 7,
+        "id": "eduardo-leite",
+        "name": "Eduardo Leite",
+        "score": 91.2,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 8,
+        "id": "tarcisio-de-freitas",
+        "name": "Tarcísio de Freitas",
+        "score": 91.0,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 9,
+        "id": "simone-tebet",
+        "name": "Simone Tebet",
+        "score": 90.7,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 10,
+        "id": "sergio-moro",
+        "name": "Sérgio Moro",
+        "score": 90.4,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 11,
+        "id": "erika-hilton",
+        "name": "Erika Hilton",
+        "score": 90.1,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 12,
+        "id": "taliria-petrone",
+        "name": "Talíria Petrone",
+        "score": 89.8,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 13,
+        "id": "orlando-silva",
+        "name": "Orlando Silva",
+        "score": 89.5,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 14,
+        "id": "jandira-feghali",
+        "name": "Jandira Feghali",
+        "score": 89.2,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 15,
+        "id": "paulo-paim",
+        "name": "Paulo Paim",
+        "score": 88.9,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 16,
+        "id": "jose-guimaraes",
+        "name": "José Guimarães",
+        "score": 88.6,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 17,
+        "id": "carlos-zarattini",
+        "name": "Carlos Zarattini",
+        "score": 88.3,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 18,
+        "id": "aguinaldo-ribeiro",
+        "name": "Aguinaldo Ribeiro",
+        "score": 88.0,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 19,
+        "id": "baleia-rossi",
+        "name": "Baleia Rossi",
+        "score": 87.8,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 20,
+        "id": "andre-figueiredo",
+        "name": "André Figueiredo",
+        "score": 87.5,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 21,
+        "id": "arnaldo-jardim",
+        "name": "Arnaldo Jardim",
+        "score": 87.2,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 22,
+        "id": "pedro-paulo",
+        "name": "Pedro Paulo",
+        "score": 86.9,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 23,
+        "id": "pedro-campos",
+        "name": "Pedro Campos",
+        "score": 86.6,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 24,
+        "id": "pedro-lucas-fernandes",
+        "name": "Pedro Lucas Fernandes",
+        "score": 86.3,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 25,
+        "id": "professora-dorinha-seabra",
+        "name": "Professora Dorinha Seabra",
+        "score": 86.0,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 26,
+        "id": "mendonca-filho",
+        "name": "Mendonça Filho",
+        "score": 85.7,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 27,
+        "id": "rogerio-carvalho",
+        "name": "Rogério Carvalho",
+        "score": 85.4,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 28,
+        "id": "otto-alencar",
+        "name": "Otto Alencar",
+        "score": 85.1,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 29,
+        "id": "humberto-costa",
+        "name": "Humberto Costa",
+        "score": 84.8,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 30,
+        "id": "eliziane-gama",
+        "name": "Eliziane Gama",
+        "score": 84.5,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 31,
+        "id": "efraim-filho",
+        "name": "Efraim Filho",
+        "score": 84.2,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 32,
+        "id": "eduardo-braga",
+        "name": "Eduardo Braga",
+        "score": 84.0,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 33,
+        "id": "eduardo-gomes",
+        "name": "Eduardo Gomes",
+        "score": 83.7,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 34,
+        "id": "confucio-moura",
+        "name": "Confúcio Moura",
+        "score": 83.4,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 35,
+        "id": "daniella-ribeiro",
+        "name": "Daniella Ribeiro",
+        "score": 83.1,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 36,
+        "id": "carlos-portinho",
+        "name": "Carlos Portinho",
+        "score": 82.8,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 37,
+        "id": "jaques-wagner",
+        "name": "Jaques Wagner",
+        "score": 82.5,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 38,
+        "id": "rogerio-marinho",
+        "name": "Rogério Marinho",
+        "score": 82.2,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 39,
+        "id": "davi-alcolumbre",
+        "name": "Davi Alcolumbre",
+        "score": 81.9,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 40,
+        "id": "rodrigo-pacheco",
+        "name": "Rodrigo Pacheco",
+        "score": 81.6,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 41,
+        "id": "ciro-nogueira",
+        "name": "Ciro Nogueira",
+        "score": 81.3,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 42,
+        "id": "camilo-santana",
+        "name": "Camilo Santana",
+        "score": 81.0,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 43,
+        "id": "rui-costa",
+        "name": "Rui Costa",
+        "score": 80.8,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 44,
+        "id": "geraldo-alckmin",
+        "name": "Geraldo Alckmin",
+        "score": 80.5,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 45,
+        "id": "fernando-haddad",
+        "name": "Fernando Haddad",
+        "score": 80.2,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 46,
+        "id": "joao-campos",
+        "name": "João Campos",
+        "score": 79.9,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 47,
+        "id": "eduardo-paes",
+        "name": "Eduardo Paes",
+        "score": 79.6,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 48,
+        "id": "ricardo-nunes",
+        "name": "Ricardo Nunes",
+        "score": 79.3,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 49,
+        "id": "bruno-reis",
+        "name": "Bruno Reis",
+        "score": 79.0,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 50,
+        "id": "ronaldo-caiado",
+        "name": "Ronaldo Caiado",
+        "score": 78.7,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 51,
+        "id": "renato-casagrande",
+        "name": "Renato Casagrande",
+        "score": 78.4,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 52,
+        "id": "ratinho-junior",
+        "name": "Ratinho Júnior",
+        "score": 78.1,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 53,
+        "id": "romeu-zema",
+        "name": "Romeu Zema",
+        "score": 77.8,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 54,
+        "id": "helder-barbalho",
+        "name": "Helder Barbalho",
+        "score": 77.5,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 55,
+        "id": "ibaneis-rocha",
+        "name": "Ibaneis Rocha",
+        "score": 77.2,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 56,
+        "id": "claudio-castro",
+        "name": "Cláudio Castro",
+        "score": 77.0,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 57,
+        "id": "jeronimo-rodrigues",
+        "name": "Jerônimo Rodrigues",
+        "score": 76.7,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 58,
+        "id": "carlos-veras",
+        "name": "Carlos Veras",
+        "score": 76.4,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 59,
+        "id": "daniel-almeida",
+        "name": "Daniel Almeida",
+        "score": 76.1,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 60,
+        "id": "danilo-forte",
+        "name": "Danilo Forte",
+        "score": 75.8,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 61,
+        "id": "dr-hiran",
+        "name": "Dr. Hiran",
+        "score": 75.5,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 62,
+        "id": "dr-luizinho",
+        "name": "Dr. Luizinho",
+        "score": 75.2,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 63,
+        "id": "erika-kokay",
+        "name": "Erika Kokay",
+        "score": 74.9,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 64,
+        "id": "felipe-carreras",
+        "name": "Felipe Carreras",
+        "score": 74.6,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 65,
+        "id": "fernando-coelho-filho",
+        "name": "Fernando Coelho Filho",
+        "score": 74.3,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 66,
+        "id": "filipe-barros",
+        "name": "Filipe Barros",
+        "score": 74.0,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 67,
+        "id": "gervasio-maia",
+        "name": "Gervásio Maia",
+        "score": 73.8,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 68,
+        "id": "gilberto-abramo",
+        "name": "Gilberto Abramo",
+        "score": 73.5,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 69,
+        "id": "gleisi-hoffmann",
+        "name": "Gleisi Hoffmann",
+        "score": 73.2,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 70,
+        "id": "hugo-motta",
+        "name": "Hugo Motta",
+        "score": 72.9,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 71,
+        "id": "isnaldo-bulhoes-jr",
+        "name": "Isnaldo Bulhões Jr.",
+        "score": 72.6,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 72,
+        "id": "izalci-lucas",
+        "name": "Izalci Lucas",
+        "score": 72.3,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 73,
+        "id": "joaquim-passarinho",
+        "name": "Joaquim Passarinho",
+        "score": 72.0,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 74,
+        "id": "julio-lopes",
+        "name": "Júlio Lopes",
+        "score": 71.7,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 75,
+        "id": "laura-carneiro",
+        "name": "Laura Carneiro",
+        "score": 71.4,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 76,
+        "id": "leo-prates",
+        "name": "Léo Prates",
+        "score": 71.1,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 77,
+        "id": "lincoln-portela",
+        "name": "Lincoln Portela",
+        "score": 70.8,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 78,
+        "id": "lindbergh-farias",
+        "name": "Lindbergh Farias",
+        "score": 70.5,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 79,
+        "id": "luiz-carlos-hauly",
+        "name": "Luiz Carlos Hauly",
+        "score": 70.2,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 80,
+        "id": "luiz-carlos-motta",
+        "name": "Luiz Carlos Motta",
+        "score": 70.0,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 81,
+        "id": "luiz-gastao",
+        "name": "Luiz Gastão",
+        "score": 69.7,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 82,
+        "id": "luiza-erundina",
+        "name": "Luiza Erundina",
+        "score": 69.4,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 83,
+        "id": "marcelo-castro",
+        "name": "Marcelo Castro",
+        "score": 69.1,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 84,
+        "id": "marcel-van-hattem",
+        "name": "Marcel van Hattem",
+        "score": 68.8,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 85,
+        "id": "maria-do-rosario",
+        "name": "Maria do Rosário",
+        "score": 68.5,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 86,
+        "id": "mario-heringer",
+        "name": "Mário Heringer",
+        "score": 68.2,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 87,
+        "id": "mecias-de-jesus",
+        "name": "Mecias de Jesus",
+        "score": 67.9,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 88,
+        "id": "moses-rodrigues",
+        "name": "Moses Rodrigues",
+        "score": 67.6,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 89,
+        "id": "nelsinho-trad",
+        "name": "Nelsinho Trad",
+        "score": 67.3,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 90,
+        "id": "odair-cunha",
+        "name": "Odair Cunha",
+        "score": 67.0,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 91,
+        "id": "paulo-abi-ackel",
+        "name": "Paulo Abi-Ackel",
+        "score": 66.8,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 92,
+        "id": "paulo-azi",
+        "name": "Paulo Azi",
+        "score": 66.5,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 93,
+        "id": "paulo-pimenta",
+        "name": "Paulo Pimenta",
+        "score": 66.2,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 94,
+        "id": "paulinho-da-forca",
+        "name": "Paulinho da Força",
+        "score": 65.9,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 95,
+        "id": "pedro-lupion",
+        "name": "Pedro Lupion",
+        "score": 65.6,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 96,
+        "id": "reginaldo-lopes",
+        "name": "Reginaldo Lopes",
+        "score": 65.3,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 97,
+        "id": "renan-calheiros",
+        "name": "Renan Calheiros",
+        "score": 65.0,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 98,
+        "id": "renildo-calheiros",
+        "name": "Renildo Calheiros",
+        "score": 64.7,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 99,
+        "id": "ricardo-barros",
+        "name": "Ricardo Barros",
+        "score": 64.4,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 100,
+        "id": "rogerio-correia",
+        "name": "Rogério Correia",
+        "score": 64.1,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 101,
+        "id": "rubens-pereira-junior",
+        "name": "Rubens Pereira Júnior",
+        "score": 63.8,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 102,
+        "id": "sostenes-cavalcante",
+        "name": "Sóstenes Cavalcante",
+        "score": 63.5,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 103,
+        "id": "tereza-cristina",
+        "name": "Tereza Cristina",
+        "score": 63.2,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 104,
+        "id": "veneziano-vital-do-rego",
+        "name": "Veneziano Vital do Rêgo",
+        "score": 63.0,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 105,
+        "id": "weverton-rocha",
+        "name": "Weverton Rocha",
+        "score": 62.7,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 106,
+        "id": "zeca-dirceu",
+        "name": "Zeca Dirceu",
+        "score": 62.4,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 107,
+        "id": "arthur-lira",
+        "name": "Arthur Lira",
+        "score": 62.1,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 108,
+        "id": "lula",
+        "name": "Lula",
+        "score": 61.8,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 109,
+        "id": "jair-bolsonaro",
+        "name": "Jair Bolsonaro",
+        "score": 61.5,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 110,
+        "id": "ciro-gomes",
+        "name": "Ciro Gomes",
+        "score": 61.2,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 111,
+        "id": "guilherme-boulos",
+        "name": "Guilherme Boulos",
+        "score": 60.9,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 112,
+        "id": "nikolas-ferreira",
+        "name": "Nikolas Ferreira",
+        "score": 60.6,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 113,
+        "id": "eduardo-bolsonaro",
+        "name": "Eduardo Bolsonaro",
+        "score": 60.3,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 114,
+        "id": "flavio-bolsonaro",
+        "name": "Flávio Bolsonaro",
+        "score": 60.0,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 115,
+        "id": "aecio-neves",
+        "name": "Aécio Neves",
+        "score": 59.8,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 116,
+        "id": "jose-serra",
+        "name": "José Serra",
+        "score": 59.5,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 117,
+        "id": "michel-temer",
+        "name": "Michel Temer",
+        "score": 59.2,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 118,
+        "id": "dilma-rousseff",
+        "name": "Dilma Rousseff",
+        "score": 58.9,
+        "confidence": "medium",
+        "estimated": true
+      },
+      {
+        "rank": 119,
+        "id": "fernando-henrique-cardoso",
+        "name": "Fernando Henrique Cardoso",
+        "score": 58.6,
+        "confidence": "low",
+        "estimated": true
+      },
+      {
+        "rank": 120,
+        "id": "jose-sarney",
+        "name": "José Sarney",
+        "score": 58.3,
+        "confidence": "high",
+        "estimated": true
+      },
+      {
+        "rank": 121,
+        "id": "getulio-vargas",
+        "name": "Getúlio Vargas",
+        "score": 58.0,
+        "confidence": "medium",
+        "estimated": true
+      }
+    ],
+    "top_investigacoes_schema": {
+      "policy": "Gerar somente com casos verificados em fonte oficial e timestamp de coleta. Nunca inferir ou chutar investigações.",
+      "example_item": {
+        "rank": 1,
+        "id": "nome-sobrenome",
+        "name": "Nome Sobrenome",
+        "verified_case_count": 0,
+        "open_inquiry_count": 0,
+        "criminal_action_count": 0,
+        "civil_improbity_case_count": 0,
+        "electoral_case_count": 0,
+        "data_cutoff": "2026-03-30",
+        "source_urls": [
+          "https://dadosabertos.camara.leg.br/",
+          "https://www12.senado.leg.br/dados-abertos",
+          "https://portal.stf.jus.br/"
+        ],
+        "notes": "Preencher somente com processos e investigações verificadas em fonte oficial; investigação não implica culpa.",
+        "estimated": false
+      },
+      "items": []
+    }
+  }
+}

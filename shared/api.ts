@@ -73,6 +73,28 @@ export interface PoliticianStructuredField {
   coletadoEm: string;
 }
 
+export interface PoliticianFieldAttempt {
+  campo: string;
+  consulta: string;
+  fonteNome: string;
+  fonteUrl: string | null;
+  metodo:
+    | "banco_local"
+    | "alias"
+    | "fuzzy"
+    | "fonte_oficial"
+    | "fonte_estruturada"
+    | "busca_web"
+    | "busca_dominio"
+    | "scraping"
+    | "extracao_semantica"
+    | "multifonte";
+  resultado: "preenchido" | "vazio" | "rejeitado" | "erro";
+  detalhe: string;
+  confidence: number;
+  coletadoEm: string;
+}
+
 export interface PoliticianDossierMeta {
   fontesObrigatorias: PoliticianSourceRegistryItem[];
   camposObrigatorios: string[];
@@ -80,6 +102,7 @@ export interface PoliticianDossierMeta {
   camposFaltantes: number;
   completudePercentual: number;
   observacaoColeta: string;
+  tentativasPorCampo?: Record<string, PoliticianFieldAttempt[]>;
 }
 
 export interface PoliticianMandate {
@@ -101,6 +124,8 @@ export interface PoliticianSection {
         value?: string | null;
         descricao?: string | null;
         url?: string | null;
+        origemDados?: string | null;
+        confiabilidade?: "alta" | "media" | "baixa";
       }
   >;
 }
@@ -198,6 +223,63 @@ export interface PoliticianDetailResponse extends PoliticianListItem {
   fonteUrl: string | null;
   atualizadoEm: string;
   detalhe: PoliticianProfileDetail;
+}
+
+export interface PoliticianEntityResolutionResponse {
+  query_original: string;
+  nome_encontrado: string | null;
+  aliases: string[];
+  cargo: string | null;
+  fonte_principal: string | null;
+  fontes_secundarias: string[];
+  confidence: number;
+  metodo: "exata" | "alias" | "google" | "fonte_oficial" | "multifonte";
+  slug: string | null;
+}
+
+export interface ElectedOfficeCoverageItem {
+  officeCode: string;
+  officeTitle: string;
+  officeScope: string;
+  officeLevel: string;
+  targetTotal: number;
+  coveredTotal: number;
+  missingTotal: number;
+  status: string;
+  sourceSummary: string;
+  notes: string | null;
+  updatedAt: string;
+}
+
+export interface ElectedOfficeCoverageResponse {
+  overview: {
+    targetPositions: number;
+    coveredPositions: number;
+    missingPositions: number;
+    coveredOfficeTypes: number;
+    totalOfficeTypes: number;
+  };
+  offices: ElectedOfficeCoverageItem[];
+}
+
+export interface CurrentElectedOfficeItem {
+  officeCode: string;
+  officeTitle: string;
+  officeScope: string;
+  officeLevel: string;
+  jurisdictionCode: string | null;
+  jurisdictionName: string | null;
+  state: string | null;
+  electionYear: number | null;
+  electionStatus: string;
+  slug: string;
+  nome: string;
+  nomeCompleto: string | null;
+  partido: string | null;
+  partidoNome: string | null;
+  casaOrigem: string;
+  fotoUrl: string | null;
+  statusAtual: string | null;
 }
 
 export type LegislativeHouse = "camara" | "senado";

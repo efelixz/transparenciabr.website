@@ -7,6 +7,8 @@ import path from "node:path";
 import {
   PoliticianDetailResponse,
   PoliticianDossierMeta,
+  PoliticianEntityResolutionResponse,
+  PoliticianFieldAttempt,
   PoliticianListItem,
   PoliticianMandate,
   PoliticianNewsItem,
@@ -26,6 +28,10 @@ const CAMARA_SALARY_URL =
 const SENADO_SALARY_URL =
   "https://www12.senado.leg.br/perguntas-frequentes/canais-de-atendimento/gestao-de-pessoas/quanto-ganha-um-senador";
 const POLITICIANS_REFRESH_MS = 12 * 60 * 60 * 1000;
+const POLITICIAN_LIST_CACHE_MS = 60 * 1000;
+const POLITICIAN_FACETS_CACHE_MS = 10 * 60 * 1000;
+const POLITICIAN_LIST_TOTAL_CACHE_MS = 60 * 1000;
+const POLITICIAN_LIST_CACHE_MAX_ENTRIES = 50;
 const TSE_CACHE_DIR = path.join(os.tmpdir(), "transbrasil-tse-cache");
 const TSE_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const TSE_CANDIDATE_YEARS = [2024, 2022, 2020, 2018];
@@ -37,6 +43,18 @@ const TSE_DATASETS = {
   prestacaoContas: (year: number) =>
     `https://cdn.tse.jus.br/estatistica/sead/odsele/prestacao_contas/prestacao_de_contas_eleitorais_candidatos_${year}.zip`,
 };
+const BELSAVE_RANKINGS_SEED_PATH = path.join(
+  process.cwd(),
+  "server",
+  "data",
+  "belsave_rankings_seed_2026.json",
+);
+const NOTABLE_PUBLIC_FIGURES_SEED_PATH = path.join(
+  process.cwd(),
+  "server",
+  "data",
+  "notable_public_figures_seed.json",
+);
 
 const REQUIRED_DOSSIER_FIELDS = [
   "id_publico",
@@ -234,6 +252,114 @@ const REQUIRED_DOSSIER_FIELDS = [
   "completude_percentual",
 ] as const;
 
+const COMMON_DOSSIER_FIELDS = [
+  "id_publico",
+  "slug",
+  "nome_exibicao",
+  "nome_completo",
+  "foto_url",
+  "cargo_principal",
+  "partido_sigla",
+  "partido_nome",
+  "estado_sigla",
+  "regiao",
+  "fonte_principal",
+  "status_dossie",
+  "data_nascimento",
+  "idade",
+  "naturalidade_municipio",
+  "naturalidade_estado",
+  "biografia_resumo",
+  "ideologia_estimada",
+  "ideologia_metodologia",
+  "base_eleitoral_resumo",
+  "carreira_politica_resumo",
+  "score_confiabilidade",
+  "nivel_confiabilidade",
+  "justificativa_score",
+  "alertas_publicos_count",
+  "lacunas_relevantes_count",
+  "risco_resumo",
+  "disclaimer_legal",
+  "site_oficial_url",
+  "instagram_url",
+  "facebook_url",
+  "x_twitter_url",
+  "youtube_url",
+  "status_disponibilidade",
+  "status_verificacao",
+  "fonte_nome",
+  "fonte_url",
+  "fonte_tipo",
+  "coletado_em",
+  "atualizado_em",
+  "tem_rede_social",
+  "tem_foto",
+] as const;
+
+const LEGISLATIVE_DOSSIER_FIELDS = [
+  "status_em_exercicio",
+  "casa_legislativa_atual",
+  "gabinete_atual",
+  "cargo_em_exercicio",
+  "primeiro_mandato_ano",
+  "mandato_id",
+  "cargo_mandato",
+  "casa_legislativa",
+  "uf_mandato",
+  "municipio_mandato",
+  "data_inicio",
+  "data_fim",
+  "status_mandato",
+  "titular_ou_suplente",
+  "projetos_apresentados",
+  "projetos_relatoria",
+  "votacoes_participadas",
+  "presenca_plenario_percentual",
+  "discursos_quantidade",
+  "historico_filiacoes",
+] as const;
+
+const ELECTORAL_DOSSIER_FIELDS = [
+  "tse_id",
+  "ano_eleicao_referencia",
+  "numero_candidatura",
+  "nome_urna",
+  "eleicao_ano",
+  "eleicao_turno",
+  "uf_eleicao",
+  "municipio_eleicao",
+  "cargo_disputado",
+  "partido_na_eleicao",
+  "federacao_coligacao",
+  "numero_urna",
+  "situacao_candidatura",
+  "situacao_turno",
+  "resultado_eleitoral",
+  "eleito",
+  "suplente",
+  "total_votos",
+  "percentual_votos",
+  "fonte_tse_url",
+  "patrimonio_total_declarado",
+  "patrimonio_ano_referencia",
+  "quantidade_bens",
+  "receita_total",
+  "despesa_total",
+  "status_prestacao_contas",
+] as const;
+
+const EXECUTIVE_DOSSIER_FIELDS = [
+  "status_em_exercicio",
+  "cargo_em_exercicio",
+  "historico_filiacoes",
+  "redes_verificadas",
+  "propostas_resumo",
+  "agendas_economicas_resumo",
+  "posicoes_temas_chave",
+  "tem_mandato_ativo",
+] as const;
+
 const REQUIRED_SOURCE_CATALOG: PoliticianSourceRegistryItem[] = [
   { chave: "portal_transparencia_cgu", nome: "Portal da Transparência do Governo Federal", url: "https://portaldatransparencia.gov.br/", tipo: "oficial", categoria: "federal", obrigatoria: true },
   { chave: "api_portal_transparencia_cgu", nome: "API do Portal da Transparência", url: "https://portaldatransparencia.gov.br/api-de-dados", tipo: "oficial", categoria: "federal", obrigatoria: true },
@@ -356,6 +482,139 @@ const TSE_PHOTO_ELECTION_CODES: Record<number, number[]> = {
 
 declare global {
   var __transBrasilPoliticiansSyncPromise: Promise<void> | undefined;
+  var __transBrasilPoliticianDossierRefreshPromise: Promise<void> | undefined;
+  var __transBrasilPoliticianDossierRefreshInterval: NodeJS.Timeout | undefined;
+}
+
+const politicianDetailRefreshPromises = new Map<string, Promise<void>>();
+const politicianDetailResponseCache = new Map<
+  string,
+  { expiresAt: number; updatedAt: string; value: PoliticianDetailResponse }
+>();
+const POLITICIAN_DETAIL_CACHE_MS = 5 * 60 * 1000;
+const politicianResolverCache = new Map<
+  string,
+  { expiresAt: number; value: PoliticianEntityResolutionResponse }
+>();
+const POLITICIAN_RESOLVER_CACHE_MS = 10 * 60 * 1000;
+const ENABLE_BACKGROUND_POLITICIAN_ENRICH = false;
+let politicianPrewarmStarted = false;
+const DEFAULT_DOSSIER_REFRESH_INTERVAL_MS = 24 * 60 * 60 * 1000;
+const DEFAULT_DOSSIER_REFRESH_STARTUP_DELAY_MS = 30 * 1000;
+const DEFAULT_DOSSIER_REFRESH_BATCH_LIMIT = 250;
+
+type PoliticianListFilters = {
+  search?: string;
+  party?: string;
+  state?: string;
+  house?: string;
+  activeOnly?: boolean;
+  page?: number;
+  pageSize?: number;
+};
+
+type PoliticianListResult = {
+  items: PoliticianListItem[];
+  meta: {
+    page: number;
+    pageSize: number;
+    total: number;
+    totalPages: number;
+  };
+};
+
+type PoliticianFacetsResult = {
+  parties: string[];
+  states: string[];
+};
+
+const politicianListCache = new Map<
+  string,
+  { expiresAt: number; value: PoliticianListResult }
+>();
+const politicianListTotalCache = new Map<string, { expiresAt: number; total: number }>();
+let politicianFacetsCache:
+  | { expiresAt: number; value: PoliticianFacetsResult }
+  | undefined;
+let requiredSourceCatalogEnsured = false;
+
+function buildPoliticianListCacheKey(filters: PoliticianListFilters) {
+  return JSON.stringify({
+    search: filters.search?.trim() ?? "",
+    party: filters.party ?? "",
+    state: filters.state ?? "",
+    house: filters.house ?? "",
+    activeOnly: Boolean(filters.activeOnly),
+    page: Math.max(1, filters.page ?? 1),
+    pageSize: Math.min(100, Math.max(12, filters.pageSize ?? 24)),
+  });
+}
+
+function buildPoliticianListTotalCacheKey(filters: PoliticianListFilters) {
+  return JSON.stringify({
+    search: filters.search?.trim() ?? "",
+    party: filters.party ?? "",
+    state: filters.state ?? "",
+    house: filters.house ?? "",
+    activeOnly: Boolean(filters.activeOnly),
+  });
+}
+
+function getCachedPoliticianList(key: string) {
+  const cached = politicianListCache.get(key);
+  if (!cached) return undefined;
+  if (cached.expiresAt <= Date.now()) {
+    politicianListCache.delete(key);
+    return undefined;
+  }
+  return cached.value;
+}
+
+function setCachedPoliticianList(key: string, value: PoliticianListResult) {
+  if (politicianListCache.size >= POLITICIAN_LIST_CACHE_MAX_ENTRIES) {
+    const oldestKey = politicianListCache.keys().next().value;
+    if (oldestKey) {
+      politicianListCache.delete(oldestKey);
+    }
+  }
+
+  politicianListCache.set(key, {
+    expiresAt: Date.now() + POLITICIAN_LIST_CACHE_MS,
+    value,
+  });
+}
+
+function getCachedPoliticianListTotal(key: string) {
+  const cached = politicianListTotalCache.get(key);
+  if (!cached) return undefined;
+  if (cached.expiresAt <= Date.now()) {
+    politicianListTotalCache.delete(key);
+    return undefined;
+  }
+  return cached.total;
+}
+
+function setCachedPoliticianListTotal(key: string, total: number) {
+  politicianListTotalCache.set(key, {
+    expiresAt: Date.now() + POLITICIAN_LIST_TOTAL_CACHE_MS,
+    total,
+  });
+}
+
+function getCachedPoliticianFacets() {
+  if (!politicianFacetsCache) return undefined;
+  if (politicianFacetsCache.expiresAt <= Date.now()) {
+    politicianFacetsCache = undefined;
+    return undefined;
+  }
+  return politicianFacetsCache.value;
+}
+
+function setCachedPoliticianFacets(value: PoliticianFacetsResult) {
+  politicianFacetsCache = {
+    expiresAt: Date.now() + POLITICIAN_FACETS_CACHE_MS,
+    value,
+  };
 }
 
 const PARTY_IDEOLOGY: Record<string, string> = {
@@ -431,6 +690,41 @@ function normalizeText(value: string | null | undefined) {
     .toLowerCase();
 }
 
+function levenshteinDistance(left: string, right: string) {
+  if (left === right) return 0;
+  if (!left.length) return right.length;
+  if (!right.length) return left.length;
+
+  const previous = Array.from({ length: right.length + 1 }, (_, index) => index);
+  const current = new Array<number>(right.length + 1).fill(0);
+
+  for (let leftIndex = 1; leftIndex <= left.length; leftIndex += 1) {
+    current[0] = leftIndex;
+    for (let rightIndex = 1; rightIndex <= right.length; rightIndex += 1) {
+      const substitutionCost = left[leftIndex - 1] === right[rightIndex - 1] ? 0 : 1;
+      current[rightIndex] = Math.min(
+        current[rightIndex - 1] + 1,
+        previous[rightIndex] + 1,
+        previous[rightIndex - 1] + substitutionCost,
+      );
+    }
+
+    for (let index = 0; index < current.length; index += 1) {
+      previous[index] = current[index];
+    }
+  }
+
+  return previous[right.length];
+}
+
+function similarityScore(left: string, right: string) {
+  if (!left || !right) return 0;
+  const distance = levenshteinDistance(left, right);
+  const length = Math.max(left.length, right.length);
+  if (length === 0) return 1;
+  return 1 - distance / length;
+}
+
 function stableHash(value: unknown) {
   return createHash("sha256").update(JSON.stringify(value ?? null)).digest("hex");
 }
@@ -438,6 +732,7 @@ function stableHash(value: unknown) {
 function inferPrimarySourceName(row: DbPoliticianRow) {
   if (row.source_house === "camara") return "Câmara dos Deputados";
   if (row.source_house === "senado") return "Senado Federal";
+  if (row.source_house === "seed") return "Seed editorial TransBrasil";
   return "Tribunal Superior Eleitoral";
 }
 
@@ -445,6 +740,7 @@ function inferPrimarySourceUrl(row: DbPoliticianRow) {
   if (row.source_url) return row.source_url;
   if (row.source_house === "camara") return "https://dadosabertos.camara.leg.br/";
   if (row.source_house === "senado") return "https://dadosabertos.senado.leg.br/";
+  if (row.source_house === "seed") return "https://www.gov.br/planalto/pt-br";
   return "https://www.tse.jus.br/eleicoes/estatisticas/repositorio-de-dados-eleitorais-1/repositorio-de-dados-eleitorais";
 }
 
@@ -1916,6 +2212,27 @@ function sectionHasStructuredData(sectionData: PoliticianSection) {
   return countMeaningfulSectionItems(sectionData) > 0;
 }
 
+function nonOfficialReliability(hasCorroboration: boolean) {
+  return hasCorroboration ? "media" : "baixa";
+}
+
+function buildAiFactFromHeadline(topic: string, title: string) {
+  const normalizedTitle = title.replace(/\s+/g, " ").trim();
+  const donationMatch = normalizedTitle.match(
+    /(doa[cç][aã]o|doou|recebeu doac[aã]o|arrecad[aã]o).*?(R\$\s?[\d\.,]+)/i,
+  );
+  if (donationMatch) {
+    return `Indicio extraido por IA: registro publico de ${donationMatch[1]} com valor citado de ${donationMatch[2]}.`;
+  }
+
+  const familyMatch = normalizedTitle.match(/(filh[oa]|conjuge|espos[ao]|irma[oa]|pai|mae)/i);
+  if (familyMatch) {
+    return `Indicio extraido por IA: mencao publica sobre relacao familiar (${familyMatch[1]}).`;
+  }
+
+  return `Indicio extraido por IA a partir de titulo publico sobre ${topic}: ${normalizedTitle}.`;
+}
+
 function buildNonOfficialTopicSection(
   label: string,
   topic: string,
@@ -1940,8 +2257,10 @@ function buildNonOfficialTopicSection(
       items.slice(0, 3).map((item) => ({
         label: `Contexto nao corroborado: ${item.source}`,
         value: "Fonte unica",
-        descricao: `${topic}: ${item.title}`,
+        descricao: buildAiFactFromHeadline(topic, item.title),
         url: item.link,
+        origemDados: "busca_web_google_news",
+        confiabilidade: "baixa",
       })),
     );
   }
@@ -1952,8 +2271,10 @@ function buildNonOfficialTopicSection(
     items.slice(0, 6).map((item) => ({
       label: `Fonte nao oficial: ${item.source}`,
       value: hasCorroboration ? `Confirmado em ${trustedSources.size} fontes` : "Fonte unica",
-      descricao: `${topic}: ${item.title}`,
+      descricao: buildAiFactFromHeadline(topic, item.title),
       url: item.link,
+      origemDados: "busca_web_google_news",
+      confiabilidade: nonOfficialReliability(hasCorroboration),
     })),
   );
 }
@@ -1989,18 +2310,24 @@ async function enrichDetailSectionsWithFallbacks(
         value: "Parentesco público",
         descricao: `Relação familiar pública identificada: ${name}.`,
         url: wikiContext?.pageUrl ?? null,
+        origemDados: "wikidata",
+        confiabilidade: "media" as const,
       })),
       ...spouse.map((name) => ({
         label: "Fonte nao oficial: Wikidata",
         value: "Cônjuge",
         descricao: `Relação conjugal pública identificada: ${name}.`,
         url: wikiContext?.pageUrl ?? null,
+        origemDados: "wikidata",
+        confiabilidade: "media" as const,
       })),
       ...children.map((name) => ({
         label: "Fonte nao oficial: Wikidata",
         value: "Filho(a)",
         descricao: `Relação filial pública identificada: ${name}.`,
         url: wikiContext?.pageUrl ?? null,
+        origemDados: "wikidata",
+        confiabilidade: "media" as const,
       })),
     ];
 
@@ -2024,6 +2351,8 @@ async function enrichDetailSectionsWithFallbacks(
           value: "Ocupação pública",
           descricao: occupation,
           url: wikiContext?.pageUrl ?? null,
+          origemDados: "wikidata",
+          confiabilidade: "media" as const,
         })),
       );
     }
@@ -2031,6 +2360,8 @@ async function enrichDetailSectionsWithFallbacks(
 
   const topicSections: Array<{
     key:
+      | "doacoesRecebidas"
+      | "familiaresLigados"
       | "contratosPublicos"
       | "licitacoes"
       | "movimentacoesSuspeitas"
@@ -2043,6 +2374,20 @@ async function enrichDetailSectionsWithFallbacks(
     sensitive: boolean;
     strictKeywords?: string[];
   }> = [
+    {
+      key: "doacoesRecebidas",
+      label: "Doações recebidas",
+      topic: "doacao campanha empresa doador",
+      sensitive: true,
+      strictKeywords: ["doa", "campanha", "empresa", "doador"],
+    },
+    {
+      key: "familiaresLigados",
+      label: "Familiares ligados",
+      topic: "familiares conjuge filhos parentes",
+      sensitive: true,
+      strictKeywords: ["familia", "conjuge", "filho", "parente"],
+    },
     {
       key: "contratosPublicos",
       label: "Contratos públicos ligados ao político",
@@ -2122,6 +2467,260 @@ async function enrichDetailSectionsWithFallbacks(
   }
 
   return detail;
+}
+
+async function runProgressiveFieldEnrichment(
+  row: DbPoliticianRow,
+  detail: PoliticianProfileDetail,
+  logger: ReturnType<typeof createFieldAttemptLogger>,
+) {
+  const referenceName = row.full_name ?? row.display_name;
+  const variants = buildResolutionVariants(referenceName).map((item) => item.term);
+  const primaryQuery = variants[0] ?? normalizeText(referenceName);
+
+  logger.pushAttempt({
+    campo: "dossie_pipeline",
+    consulta: primaryQuery,
+    fonteNome: "Banco local TransBrasil",
+    fonteUrl: null,
+    metodo: "banco_local",
+    resultado: "preenchido",
+    detalhe: "O enriquecimento iniciou a partir do registro persistido no banco local.",
+    confidence: 0.9,
+  });
+
+  const [wikiContext, googleNews] = await Promise.all([
+    withTimeout(fetchWikipediaContext(referenceName), 3000, null),
+    withTimeout(fetchGoogleNews(referenceName, row.office_title, row.state), 3000, [] as PoliticianNewsItem[]),
+  ]);
+  const wikidataEntity = wikiContext?.wikibaseItem
+    ? await withTimeout(fetchWikidataEntity(wikiContext.wikibaseItem), 2500, null)
+    : null;
+
+  const wikiUrl = wikiContext?.pageUrl ?? null;
+  const wikiSourceName = wikiContext?.title ? `Wikipedia (${wikiContext.title})` : "Wikipedia";
+
+  if (!detail.dataNascimento) {
+    const birthDate = wikidataEntity ? extractWikidataTime(wikidataEntity, "P569") : null;
+    logger.pushAttempt({
+      campo: "data_nascimento",
+      consulta: `${primaryQuery} data de nascimento`,
+      fonteNome: "Wikidata",
+      fonteUrl: wikiUrl,
+      metodo: "fonte_estruturada",
+      resultado: birthDate ? "preenchido" : "vazio",
+      detalhe: birthDate
+        ? `Data de nascimento encontrada em Wikidata: ${birthDate}.`
+        : "Nenhuma data de nascimento estruturada foi encontrada em Wikidata.",
+      confidence: birthDate ? 0.82 : 0.18,
+    });
+    if (birthDate) {
+      detail.dataNascimento = birthDate;
+      detail.idade = calculateAge(birthDate);
+    }
+  }
+
+  if (!detail.naturalidade || !detail.estadoNascimento) {
+    const birthPlaceId = wikidataEntity ? extractWikidataEntityId(wikidataEntity, "P19") : null;
+    const birthPlaceLabel = birthPlaceId
+      ? await withTimeout(fetchWikidataLabel(birthPlaceId), 2000, null)
+      : null;
+
+    logger.pushAttempt({
+      campo: "naturalidade",
+      consulta: `${primaryQuery} local de nascimento`,
+      fonteNome: "Wikidata",
+      fonteUrl: wikiUrl,
+      metodo: "fonte_estruturada",
+      resultado: birthPlaceLabel ? "preenchido" : "vazio",
+      detalhe: birthPlaceLabel
+        ? `Naturalidade inferida a partir de P19 em Wikidata: ${birthPlaceLabel}.`
+        : "Wikidata nao retornou local de nascimento estruturado.",
+      confidence: birthPlaceLabel ? 0.8 : 0.2,
+    });
+
+    if (birthPlaceLabel) {
+      if (!detail.naturalidade) {
+        detail.naturalidade = birthPlaceLabel;
+      }
+      if (!detail.estadoNascimento) {
+        detail.estadoNascimento = inferStateFromPlaceLabel(birthPlaceLabel);
+      }
+    }
+  }
+
+  if (
+    (!detail.carreiraPolitica || detail.carreiraPolitica.includes("Perfil rápido")) &&
+    (wikiContext?.extract || wikiContext?.description)
+  ) {
+    logger.pushAttempt({
+      campo: "carreira_politica_resumo",
+      consulta: `${primaryQuery} biografia politica`,
+      fonteNome: wikiSourceName,
+      fonteUrl: wikiUrl,
+      metodo: "busca_web",
+      resultado: "preenchido",
+      detalhe: "Resumo biografico complementado por extrato enciclopedico publico.",
+      confidence: 0.66,
+    });
+    detail.carreiraPolitica = wikiContext?.extract ?? wikiContext?.description ?? detail.carreiraPolitica;
+  } else {
+    logger.pushAttempt({
+      campo: "carreira_politica_resumo",
+      consulta: `${primaryQuery} biografia politica`,
+      fonteNome: wikiSourceName,
+      fonteUrl: wikiUrl,
+      metodo: "busca_web",
+      resultado: wikiContext ? "rejeitado" : "vazio",
+      detalhe: wikiContext
+        ? "A pagina publica existia, mas nao trouxe resumo melhor do que o ja persistido."
+        : "Nenhuma pagina enciclopedica adequada foi localizada para complementar a carreira politica.",
+      confidence: wikiContext ? 0.35 : 0.12,
+    });
+  }
+
+  if (!sectionHasStructuredData(detail.historicoDeTrabalho) && wikidataEntity) {
+    const occupations = await withTimeout(fetchWikidataRelationLabels(wikidataEntity, "P106", 5), 2500, [] as string[]);
+    logger.pushAttempt({
+      campo: "historico_de_trabalho",
+      consulta: `${primaryQuery} ocupacao carreira profissional`,
+      fonteNome: "Wikidata",
+      fonteUrl: wikiUrl,
+      metodo: "fonte_estruturada",
+      resultado: occupations.length > 0 ? "preenchido" : "vazio",
+      detalhe:
+        occupations.length > 0
+          ? `Ocupacoes publicas encontradas: ${occupations.join(", ")}.`
+          : "Nenhuma ocupacao publica estruturada foi localizada em Wikidata.",
+      confidence: occupations.length > 0 ? 0.7 : 0.2,
+    });
+    if (occupations.length > 0) {
+      detail.historicoDeTrabalho = section(
+        "partial",
+        "Historico de trabalho enriquecido por ocupacoes publicas identificadas em fonte estruturada.",
+        occupations.map((occupation) => ({
+          label: "Fonte estruturada: Wikidata",
+          descricao: occupation,
+          value: "Ocupacao publica",
+          url: wikiUrl,
+        })),
+      );
+    }
+  }
+
+  if (!sectionHasStructuredData(detail.familiaresLigados) && wikidataEntity) {
+    const [parents, spouses, children] = await Promise.all([
+      withTimeout(fetchWikidataRelationLabels(wikidataEntity, "P22", 2), 2000, [] as string[]),
+      withTimeout(fetchWikidataRelationLabels(wikidataEntity, "P26", 2), 2000, [] as string[]),
+      withTimeout(fetchWikidataRelationLabels(wikidataEntity, "P40", 3), 2000, [] as string[]),
+    ]);
+    const familyHits = [...parents, ...spouses, ...children];
+    logger.pushAttempt({
+      campo: "familiares_ligados",
+      consulta: `${primaryQuery} familiares conjuge filhos`,
+      fonteNome: "Wikidata",
+      fonteUrl: wikiUrl,
+      metodo: "fonte_estruturada",
+      resultado: familyHits.length > 0 ? "preenchido" : "vazio",
+      detalhe:
+        familyHits.length > 0
+          ? `Relacoes publicas encontradas: ${familyHits.join(", ")}.`
+          : "Nenhuma relacao familiar publica confiavel foi encontrada em Wikidata.",
+      confidence: familyHits.length > 0 ? 0.72 : 0.18,
+    });
+  }
+
+  if (detail.redesSociais.length === 0 && wikidataEntity) {
+    const socialCandidates = [
+      ["P856", "Site oficial", (value: string) => value],
+      ["P2002", "X / Twitter", (value: string) => `https://x.com/${value}`],
+      ["P2003", "Instagram", (value: string) => `https://www.instagram.com/${value}`],
+      ["P2013", "Facebook", (value: string) => `https://www.facebook.com/${value}`],
+      ["P2397", "YouTube", (value: string) => `https://www.youtube.com/channel/${value}`],
+    ] as const;
+
+    const socialProfiles = socialCandidates
+      .map(([property, label, formatter]) => {
+        const rawValue = extractWikidataString(wikidataEntity, property);
+        return rawValue ? { label, url: formatter(rawValue) } : null;
+      })
+      .filter((item) => Boolean(item)) as Array<{ label: string; url: string }>;
+
+    logger.pushAttempt({
+      campo: "redes_sociais",
+      consulta: `${primaryQuery} redes sociais oficiais`,
+      fonteNome: "Wikidata",
+      fonteUrl: wikiUrl,
+      metodo: "fonte_estruturada",
+      resultado: socialProfiles.length > 0 ? "preenchido" : "vazio",
+      detalhe:
+        socialProfiles.length > 0
+          ? `Perfis publicos identificados: ${socialProfiles.map((profile) => profile.label).join(", ")}.`
+          : "Nenhum identificador de rede social foi encontrado em Wikidata.",
+      confidence: socialProfiles.length > 0 ? 0.78 : 0.16,
+    });
+    if (socialProfiles.length > 0) {
+      detail.redesSociais = socialProfiles;
+    }
+  }
+
+  if (detail.ultimasNoticias.length === 0) {
+    logger.pushAttempt({
+      campo: "ultimas_noticias",
+      consulta: buildNewsSearchQuery(referenceName, row.office_title, row.state),
+      fonteNome: "Google News",
+      fonteUrl: "https://news.google.com/",
+      metodo: "busca_web",
+      resultado: googleNews.length > 0 ? "preenchido" : "vazio",
+      detalhe:
+        googleNews.length > 0
+          ? `Noticias recentes identificadas em ${googleNews[0].source}.`
+          : "Nenhuma noticia recente confiavel foi localizada para este perfil.",
+      confidence: googleNews.length > 0 ? 0.64 : 0.14,
+    });
+    if (googleNews.length > 0) {
+      detail.ultimasNoticias = googleNews.slice(0, 10);
+    }
+  }
+
+  const afterStructured = buildStructuredFields(row, detail);
+  const filledKeys = new Set(afterStructured.map((item) => item.campo));
+  const attemptedSourceSummary = [
+    "banco local",
+    "aliases e variantes",
+    wikiContext ? "Wikipedia" : null,
+    wikidataEntity ? "Wikidata" : null,
+    googleNews.length > 0 ? "Google News" : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
+
+  const applicableFields = getApplicableDossierFields(row, detail);
+  for (const missingField of applicableFields) {
+    if (filledKeys.has(missingField)) {
+      continue;
+    }
+    logger.pushAttempt({
+      campo: missingField,
+      consulta: primaryQuery,
+      fonteNome: "Pipeline multifonte TransBrasil",
+      fonteUrl: wikiUrl,
+      metodo: "multifonte",
+      resultado: "vazio",
+      detalhe: `Campo permaneceu sem preenchimento apos tentativas em ${attemptedSourceSummary || "fontes integradas"}.`,
+      confidence: 0.05,
+    });
+  }
+
+  const officialWebsite =
+    (wikidataEntity ? extractWikidataString(wikidataEntity, "P856") : null) ??
+    row.website ??
+    null;
+
+  return {
+    attempts: logger.getAttempts(),
+    website: officialWebsite,
+  };
 }
 
 function computeRiskScore({
@@ -2332,6 +2931,10 @@ function getSyncState(key: string) {
 }
 
 function ensureRequiredSourceCatalog(db: any) {
+  if (requiredSourceCatalogEnsured) {
+    return;
+  }
+
   const statement = db.prepare(
     `
       INSERT INTO politician_source_catalog (
@@ -2358,21 +2961,31 @@ function ensureRequiredSourceCatalog(db: any) {
         category = excluded.category,
         required = excluded.required,
         updated_at = excluded.updated_at
+      WHERE
+        politician_source_catalog.name IS NOT excluded.name
+        OR politician_source_catalog.source_url IS NOT excluded.source_url
+        OR politician_source_catalog.source_type IS NOT excluded.source_type
+        OR politician_source_catalog.category IS NOT excluded.category
+        OR politician_source_catalog.required IS NOT excluded.required
     `,
   );
 
   const timestamp = nowIso();
-  for (const source of REQUIRED_SOURCE_CATALOG) {
-    statement.run({
-      source_key: source.chave,
-      name: source.nome,
-      source_url: source.url,
-      source_type: source.tipo,
-      category: source.categoria,
-      required: source.obrigatoria ? 1 : 0,
-      updated_at: timestamp,
-    });
-  }
+  const runBatch = db.transaction(() => {
+    for (const source of REQUIRED_SOURCE_CATALOG) {
+      statement.run({
+        source_key: source.chave,
+        name: source.nome,
+        source_url: source.url,
+        source_type: source.tipo,
+        category: source.categoria,
+        required: source.obrigatoria ? 1 : 0,
+        updated_at: timestamp,
+      });
+    }
+  });
+  runBatch();
+  requiredSourceCatalogEnsured = true;
 }
 
 function buildStructuredFields(row: DbPoliticianRow, detail: PoliticianProfileDetail): PoliticianStructuredField[] {
@@ -2801,23 +3414,37 @@ function buildStructuredFields(row: DbPoliticianRow, detail: PoliticianProfileDe
     }));
 }
 
-function buildDossierMeta(row: DbPoliticianRow, detail: PoliticianProfileDetail): PoliticianDossierMeta {
+function buildDossierMeta(
+  row: DbPoliticianRow,
+  detail: PoliticianProfileDetail,
+  fieldAttempts?: Record<string, PoliticianFieldAttempt[]>,
+): PoliticianDossierMeta {
   const structuredFields = buildStructuredFields(row, detail);
   const filledKeys = new Set(structuredFields.map((item) => item.campo));
-  const completudePercentual = Math.round((filledKeys.size / REQUIRED_DOSSIER_FIELDS.length) * 100);
+  const applicableFields = getApplicableDossierFields(row, detail);
+  const applicableFilled = applicableFields.filter((field) => filledKeys.has(field));
+  const completudePercentual =
+    applicableFields.length > 0
+      ? Math.round((applicableFilled.length / applicableFields.length) * 100)
+      : 0;
 
   return {
     fontesObrigatorias: REQUIRED_SOURCE_CATALOG,
-    camposObrigatorios: [...REQUIRED_DOSSIER_FIELDS],
-    camposPreenchidos: filledKeys.size,
-    camposFaltantes: Math.max(REQUIRED_DOSSIER_FIELDS.length - filledKeys.size, 0),
+    camposObrigatorios: applicableFields,
+    camposPreenchidos: applicableFilled.length,
+    camposFaltantes: Math.max(applicableFields.length - applicableFilled.length, 0),
     completudePercentual,
     observacaoColeta:
-      "As fontes oficiais listadas acima devem ser priorizadas. Quando um campo ainda nao existir em fonte oficial integrada, o preenchimento complementar deve ser sinalizado como nao oficial e corroborado.",
+      "A completude e calculada de forma contextual por tipo de perfil. Campos eleitorais, legislativos e executivos so entram na conta quando fazem sentido para esta entidade.",
+    tentativasPorCampo: fieldAttempts,
   };
 }
 
-function attachDossierMetadata(row: DbPoliticianRow, detail: PoliticianProfileDetail) {
+function attachDossierMetadata(
+  row: DbPoliticianRow,
+  detail: PoliticianProfileDetail,
+  fieldAttempts?: Record<string, PoliticianFieldAttempt[]>,
+) {
   const camposEstruturados = buildStructuredFields(row, detail);
   return {
     ...detail,
@@ -2826,8 +3453,71 @@ function attachDossierMetadata(row: DbPoliticianRow, detail: PoliticianProfileDe
       ...detail,
       camposEstruturados,
       dossieMeta: detail.dossieMeta,
-    } as PoliticianProfileDetail),
+    } as PoliticianProfileDetail, fieldAttempts),
   } as PoliticianProfileDetail;
+}
+
+function getApplicableDossierFields(row: DbPoliticianRow, detail: PoliticianProfileDetail) {
+  const office = normalizeText(row.office_title);
+  const currentStatus = normalizeText(row.current_status);
+  const fields = new Set<string>(COMMON_DOSSIER_FIELDS);
+
+  const isLegislativeProfile =
+    row.source_house === "camara" ||
+    row.source_house === "senado" ||
+    office.includes("deputad") ||
+    office.includes("senador");
+  const isElectoralProfile =
+    row.source_house === "tse" ||
+    Boolean(detail.identificadoresPublicos.idNoTse) ||
+    office.includes("prefeit") ||
+    office.includes("governador") ||
+    office.includes("presidente") ||
+    office.includes("vice");
+  const isExecutiveProfile =
+    office.includes("presidente") ||
+    office.includes("governador") ||
+    office.includes("prefeit") ||
+    office.includes("primeira dama") ||
+    office.includes("vice");
+  const isHistoricalPublicFigure =
+    row.source_house === "seed" &&
+    (currentStatus.includes("figura") ||
+      currentStatus.includes("ex-presidente") ||
+      currentStatus.includes("ex-governador") ||
+      currentStatus.includes("ex-prefeito"));
+
+  if (isLegislativeProfile) {
+    for (const field of LEGISLATIVE_DOSSIER_FIELDS) {
+      fields.add(field);
+    }
+  }
+
+  if (isElectoralProfile) {
+    for (const field of ELECTORAL_DOSSIER_FIELDS) {
+      fields.add(field);
+    }
+  }
+
+  if (isExecutiveProfile || isHistoricalPublicFigure) {
+    for (const field of EXECUTIVE_DOSSIER_FIELDS) {
+      fields.add(field);
+    }
+  }
+
+  if (detail.ultimasNoticias.length > 0) {
+    fields.add("noticia_id");
+    fields.add("titulo");
+    fields.add("veiculo");
+    fields.add("url");
+    fields.add("data_publicacao");
+  }
+
+  if (detail.redesSociais.length > 0) {
+    fields.add("redes_verificadas");
+  }
+
+  return [...fields];
 }
 
 function persistStructuredFields(db: any, slug: string, fields: PoliticianStructuredField[]) {
@@ -2879,12 +3569,151 @@ function persistStructuredFields(db: any, slug: string, fields: PoliticianStruct
   }
 }
 
+function extractWikidataString(entity: any, property: string) {
+  const value = entity?.claims?.[property]?.[0]?.mainsnak?.datavalue?.value;
+  return typeof value === "string" ? value : null;
+}
+
+function extractWikidataExternalId(entity: any, property: string, baseUrl: string) {
+  const value = extractWikidataString(entity, property);
+  return value ? `${baseUrl}${encodeURIComponent(value)}` : null;
+}
+
+function persistFieldAttempts(db: any, slug: string, attempts: PoliticianFieldAttempt[]) {
+  db.prepare("DELETE FROM politician_field_attempts WHERE politician_slug = ?").run(slug);
+  if (attempts.length === 0) {
+    return;
+  }
+
+  const insert = db.prepare(
+    `
+      INSERT INTO politician_field_attempts (
+        politician_slug,
+        field_key,
+        query_text,
+        source_name,
+        source_url,
+        method,
+        result_status,
+        detail,
+        confidence,
+        collected_at
+      ) VALUES (
+        @politician_slug,
+        @field_key,
+        @query_text,
+        @source_name,
+        @source_url,
+        @method,
+        @result_status,
+        @detail,
+        @confidence,
+        @collected_at
+      )
+    `,
+  );
+
+  for (const attempt of attempts) {
+    insert.run({
+      politician_slug: slug,
+      field_key: attempt.campo,
+      query_text: attempt.consulta,
+      source_name: attempt.fonteNome,
+      source_url: attempt.fonteUrl,
+      method: attempt.metodo,
+      result_status: attempt.resultado,
+      detail: attempt.detalhe,
+      confidence: attempt.confidence,
+      collected_at: attempt.coletadoEm,
+    });
+  }
+}
+
+function loadPersistedFieldAttempts(slug: string) {
+  const db = openDb();
+  try {
+    const rows = db.prepare(
+      `
+        SELECT
+          field_key as campo,
+          query_text as consulta,
+          source_name as fonteNome,
+          source_url as fonteUrl,
+          method as metodo,
+          result_status as resultado,
+          detail as detalhe,
+          confidence,
+          collected_at as coletadoEm
+        FROM politician_field_attempts
+        WHERE politician_slug = ?
+        ORDER BY field_key ASC, collected_at DESC
+      `,
+    ).all(slug) as PoliticianFieldAttempt[];
+
+    return rows.reduce<Record<string, PoliticianFieldAttempt[]>>((accumulator, row) => {
+      const entries = accumulator[row.campo] ?? [];
+      entries.push(row);
+      accumulator[row.campo] = entries;
+      return accumulator;
+    }, {});
+  } finally {
+    db.close();
+  }
+}
+
+function createFieldAttemptLogger() {
+  const attempts: PoliticianFieldAttempt[] = [];
+
+  return {
+    pushAttempt(attempt: Omit<PoliticianFieldAttempt, "coletadoEm">) {
+      attempts.push({
+        ...attempt,
+        coletadoEm: nowIso(),
+      });
+    },
+    getAttempts() {
+      return [...attempts];
+    },
+  };
+}
+
+function groupFieldAttempts(attempts: PoliticianFieldAttempt[]) {
+  return attempts.reduce<Record<string, PoliticianFieldAttempt[]>>((accumulator, attempt) => {
+    const entries = accumulator[attempt.campo] ?? [];
+    entries.push(attempt);
+    accumulator[attempt.campo] = entries;
+    return accumulator;
+  }, {});
+}
+
 function indexNeedsRefresh() {
   const state = getSyncState("politicians:index");
-  if (!state?.updated_at) return true;
+  if (!state?.updated_at) {
+    const db = openDb();
+    const total = (db.prepare("SELECT COUNT(*) as total FROM politicians").get() as {
+      total: number;
+    }).total;
+    db.close();
+
+    if (total > 0) {
+      saveSyncState("politicians:index", "seeded");
+      return false;
+    }
+
+    return true;
+  }
   const updatedAt = Date.parse(state.updated_at);
   if (!Number.isFinite(updatedAt)) return true;
   return Date.now() - updatedAt > POLITICIANS_REFRESH_MS;
+}
+
+function hasSeededPoliticiansData() {
+  const db = openDb();
+  const total = (db.prepare("SELECT COUNT(*) as total FROM politicians").get() as {
+    total: number;
+  }).total;
+  db.close();
+  return total > 0;
 }
 
 function ensurePoliticiansSearchIndex(db: any) {
@@ -2931,11 +3760,414 @@ function buildListOfficePrioritySql(alias: string) {
   `;
 }
 
-function getPreferredSearchTarget(search: string) {
+const PREFERRED_POLITICIAN_SEARCH_TERMS: Record<string, string[]> = {
+  bolsonaro: ["jair bolsonaro", "flavio bolsonaro", "carlos bolsonaro", "eduardo bolsonaro"],
+  lula: ["luiz inacio lula da silva", "lula", "lula da fonte"],
+  janja: ["rosangela lula da silva", "janja da silva", "janja", "rosangela da silva"],
+  kim: ["kim kataguiri"],
+  kataguiri: ["kim kataguiri"],
+  renan: ["renan calheiros", "renan filho"],
+  nikolas: ["nikolas ferreira"],
+  zema: ["romeu zema"],
+  tarcisio: ["tarcisio de freitas"],
+  "tarcisio de freitas": ["tarcisio de freitas"],
+  "joao azevedo": ["joao azevedo", "joao azevedo lins", "joao azevedo filhho"],
+  "joao azevedo lins": ["joao azevedo", "joao azevedo lins"],
+  "marcos rocha": ["coronel marcos rocha", "marcos jose rocha dos santos", "marcos rocha"],
+  "coronel marcos rocha": ["coronel marcos rocha", "marcos jose rocha dos santos", "marcos rocha"],
+  alckmin: ["geraldo alckmin"],
+};
+
+type SearchRankingSeed = {
+  orderedNames: string[];
+  normalizedNames: string[];
+};
+
+type NotablePublicFigureSeedItem = {
+  id: string;
+  displayName: string;
+  fullName?: string | null;
+  officeTitle: string;
+  partyAcronym?: string | null;
+  partyName?: string | null;
+  currentStatus?: string | null;
+  state?: string | null;
+  region?: string | null;
+  summary?: string | null;
+  sourceUrl?: string | null;
+};
+
+let cachedSearchRankingSeed: SearchRankingSeed | null | undefined;
+let cachedSearchAliasMap: Map<string, string[]> | undefined;
+let cachedNotablePublicFigures: NotablePublicFigureSeedItem[] | undefined;
+let cachedNotableAliasMap: Map<string, string[]> | undefined;
+let notablePublicFiguresSeeded = false;
+
+const SEARCH_ALIAS_STOPWORDS = new Set([
+  "de",
+  "da",
+  "do",
+  "das",
+  "dos",
+  "e",
+  "junior",
+  "filho",
+  "neto",
+  "dr",
+  "dra",
+  "professor",
+  "professora",
+  "delegado",
+  "delegada",
+  "cabo",
+  "coronel",
+  "tenente",
+  "major",
+  "capitao",
+]);
+
+function loadSearchRankingSeed() {
+  if (cachedSearchRankingSeed !== undefined) {
+    return cachedSearchRankingSeed;
+  }
+
+  try {
+    const raw = fs.readFileSync(BELSAVE_RANKINGS_SEED_PATH, "utf8");
+    const parsed = JSON.parse(raw) as {
+      rankings?: {
+        top_influentes?: Array<{ name?: string }>;
+        top_transparentes?: Array<{ name?: string }>;
+      };
+    };
+    const orderedNames: string[] = [];
+    const seen = new Set<string>();
+
+    for (const group of [
+      parsed.rankings?.top_influentes ?? [],
+      parsed.rankings?.top_transparentes ?? [],
+    ]) {
+      for (const item of group) {
+        const normalizedName = normalizeText(item.name);
+        if (!normalizedName || seen.has(normalizedName)) {
+          continue;
+        }
+        seen.add(normalizedName);
+        orderedNames.push(normalizedName);
+      }
+    }
+
+    cachedSearchRankingSeed = {
+      orderedNames,
+      normalizedNames: orderedNames,
+    };
+  } catch (error) {
+    console.error("Erro ao carregar seed de ranking BelSave:", error);
+    cachedSearchRankingSeed = null;
+  }
+
+  return cachedSearchRankingSeed;
+}
+
+function loadNotablePublicFigureSeed() {
+  if (cachedNotablePublicFigures !== undefined) {
+    return cachedNotablePublicFigures;
+  }
+
+  try {
+    const raw = fs.readFileSync(NOTABLE_PUBLIC_FIGURES_SEED_PATH, "utf8");
+    const parsed = JSON.parse(raw) as NotablePublicFigureSeedItem[];
+    cachedNotablePublicFigures = Array.isArray(parsed) ? parsed : [];
+  } catch (error) {
+    console.error("Erro ao carregar seed editorial de figuras publicas:", error);
+    cachedNotablePublicFigures = [];
+  }
+
+  return cachedNotablePublicFigures;
+}
+
+function getRankedSearchTargets(search: string) {
+  const normalizedSearch = normalizeText(search);
+  if (normalizedSearch.length < 3) {
+    return [];
+  }
+
+  const seed = loadSearchRankingSeed();
+  if (!seed) {
+    return [];
+  }
+
+  const exact: string[] = [];
+  const tokenMatches: string[] = [];
+  const prefixMatches: string[] = [];
+  const containsMatches: string[] = [];
+
+  for (const normalizedName of seed.normalizedNames) {
+    if (normalizedName === normalizedSearch) {
+      exact.push(normalizedName);
+      continue;
+    }
+
+    const tokens = normalizedName.split(" ");
+    if (tokens.includes(normalizedSearch)) {
+      tokenMatches.push(normalizedName);
+      continue;
+    }
+
+    if (normalizedSearch.length >= 4 && tokens.some((token) => token.startsWith(normalizedSearch))) {
+      prefixMatches.push(normalizedName);
+      continue;
+    }
+
+    if (normalizedSearch.length >= 5 && normalizedName.includes(normalizedSearch)) {
+      containsMatches.push(normalizedName);
+    }
+  }
+
+  return [...exact, ...tokenMatches, ...prefixMatches, ...containsMatches].slice(0, 8);
+}
+
+function buildRankedAliasMap() {
+  if (cachedSearchAliasMap) {
+    return cachedSearchAliasMap;
+  }
+
+  const seed = loadSearchRankingSeed();
+  const aliasMap = new Map<string, string[]>();
+
+  if (!seed) {
+    cachedSearchAliasMap = aliasMap;
+    return aliasMap;
+  }
+
+  const tokenFrequency = new Map<string, number>();
+  for (const normalizedName of seed.normalizedNames) {
+    const tokens = normalizedName
+      .split(" ")
+      .filter((token) => token.length >= 4 && !SEARCH_ALIAS_STOPWORDS.has(token));
+
+    for (const token of new Set(tokens)) {
+      tokenFrequency.set(token, (tokenFrequency.get(token) ?? 0) + 1);
+    }
+  }
+
+  const addAlias = (alias: string, target: string) => {
+    const normalizedAlias = normalizeText(alias);
+    if (!normalizedAlias || normalizedAlias.length < 3) {
+      return;
+    }
+
+    const current = aliasMap.get(normalizedAlias) ?? [];
+    if (!current.includes(target)) {
+      current.push(target);
+      aliasMap.set(normalizedAlias, current.slice(0, 4));
+    }
+  };
+
+  for (const normalizedName of seed.normalizedNames) {
+    const tokens = normalizedName.split(" ").filter(Boolean);
+    const significantTokens = tokens.filter(
+      (token) => token.length >= 4 && !SEARCH_ALIAS_STOPWORDS.has(token),
+    );
+
+    addAlias(normalizedName, normalizedName);
+
+    const firstToken = significantTokens[0];
+    if (firstToken && tokenFrequency.get(firstToken) === 1) {
+      addAlias(firstToken, normalizedName);
+    }
+
+    const lastToken = significantTokens[significantTokens.length - 1];
+    if (lastToken && tokenFrequency.get(lastToken) === 1) {
+      addAlias(lastToken, normalizedName);
+    }
+
+    if (significantTokens.length >= 2) {
+      addAlias(`${significantTokens[0]} ${significantTokens[1]}`, normalizedName);
+      addAlias(
+        `${significantTokens[0]} ${significantTokens[significantTokens.length - 1]}`,
+        normalizedName,
+      );
+    }
+  }
+
+  cachedSearchAliasMap = aliasMap;
+  return aliasMap;
+}
+
+function buildNotableAliasMap() {
+  if (cachedNotableAliasMap) {
+    return cachedNotableAliasMap;
+  }
+
+  const aliasMap = new Map<string, string[]>();
+  const items = loadNotablePublicFigureSeed();
+
+  const addAlias = (alias: string, target: string) => {
+    const normalizedAlias = normalizeText(alias);
+    if (!normalizedAlias || normalizedAlias.length < 3) {
+      return;
+    }
+
+    const current = aliasMap.get(normalizedAlias) ?? [];
+    if (!current.includes(target)) {
+      current.push(target);
+      aliasMap.set(normalizedAlias, current.slice(0, 4));
+    }
+  };
+
+  for (const item of items) {
+    const primary = normalizeText(item.displayName);
+    const secondary = normalizeText(item.fullName ?? item.displayName);
+
+    addAlias(item.displayName, primary);
+    addAlias(item.fullName ?? item.displayName, primary);
+
+    const candidateNames = [primary, secondary];
+    for (const candidateName of candidateNames) {
+      const tokens = candidateName
+        .split(" ")
+        .filter((token) => token.length >= 4 && !SEARCH_ALIAS_STOPWORDS.has(token));
+      if (tokens.length === 0) {
+        continue;
+      }
+
+      addAlias(tokens[0], primary);
+      addAlias(tokens[tokens.length - 1], primary);
+      if (tokens.length >= 2) {
+        addAlias(`${tokens[0]} ${tokens[tokens.length - 1]}`, primary);
+        addAlias(`${tokens[0]} ${tokens[1]}`, primary);
+      }
+    }
+  }
+
+  cachedNotableAliasMap = aliasMap;
+  return aliasMap;
+}
+
+function getPreferredSearchTargets(search: string) {
   const normalized = normalizeText(search);
-  if (normalized === "bolsonaro") return "jair bolsonaro";
-  if (normalized === "lula") return "lula";
-  return null;
+  const explicitTargets = PREFERRED_POLITICIAN_SEARCH_TERMS[normalized] ?? [];
+  const notableTargets = buildNotableAliasMap().get(normalized) ?? [];
+  const aliasTargets = buildRankedAliasMap().get(normalized) ?? [];
+  const rankedTargets = getRankedSearchTargets(search);
+  return [...new Set([...explicitTargets, ...notableTargets, ...aliasTargets, ...rankedTargets])].slice(0, 4);
+}
+
+function seedNotablePublicFigures() {
+  if (notablePublicFiguresSeeded) {
+    return;
+  }
+
+  const items = loadNotablePublicFigureSeed();
+  if (!Array.isArray(items) || items.length === 0) {
+    return;
+  }
+
+  const db = openDb();
+  ensureRequiredSourceCatalog(db);
+  const timestamp = nowIso();
+
+  const upsert = db.prepare(`
+    INSERT INTO politicians (
+      slug, source, external_id, source_house, display_name, full_name, office_title,
+      party_acronym, party_name, state, region, electoral_state, photo_url, email, website,
+      current_status, ideologia_estimada, ideology_basis, score_risco, nivel_risco, resumo,
+      source_url, detail_status, detail_json, updated_at
+    ) VALUES (
+      @slug, 'seed-public-figures', @externalId, 'seed', @displayName, @fullName, @officeTitle,
+      @partyAcronym, @partyName, @state, @region, @state, NULL, NULL, NULL,
+      @currentStatus, NULL, 'seed-public-figures', 50, 'medio', @summary,
+      @sourceUrl, 'seeded', NULL, @updatedAt
+    )
+    ON CONFLICT(source, external_id) DO UPDATE SET
+      slug = excluded.slug,
+      display_name = excluded.display_name,
+      full_name = COALESCE(excluded.full_name, politicians.full_name),
+      office_title = excluded.office_title,
+      party_acronym = COALESCE(excluded.party_acronym, politicians.party_acronym),
+      party_name = COALESCE(excluded.party_name, politicians.party_name),
+      state = COALESCE(excluded.state, politicians.state),
+      region = COALESCE(excluded.region, politicians.region),
+      electoral_state = COALESCE(excluded.electoral_state, politicians.electoral_state),
+      current_status = COALESCE(excluded.current_status, politicians.current_status),
+      resumo = COALESCE(excluded.resumo, politicians.resumo),
+      source_url = COALESCE(excluded.source_url, politicians.source_url),
+      updated_at = excluded.updated_at
+  `);
+
+  const selectPersisted = db.prepare(`
+    SELECT id, slug, display_name, full_name, office_title, party_acronym, state
+    FROM politicians
+    WHERE source = 'seed-public-figures' AND external_id = ?
+  `);
+
+  const upsertFts = db.prepare(`
+    INSERT INTO politicians_fts (
+      rowid, slug, display_name, full_name, office_title, party_acronym, state
+    ) VALUES (?, ?, ?, ?, ?, ?, ?)
+  `);
+
+  const removeFts = db.prepare("DELETE FROM politicians_fts WHERE rowid = ?");
+
+  const runBatch = db.transaction((batch: NotablePublicFigureSeedItem[]) => {
+    for (const item of batch) {
+      const displayName = item.displayName.trim();
+      const externalId = `manual:${item.id}`;
+      upsert.run({
+        slug: slugify(`${displayName}-seed-${item.id}`),
+        externalId,
+        displayName,
+        fullName: item.fullName ?? displayName,
+        officeTitle: item.officeTitle,
+        partyAcronym: item.partyAcronym ?? null,
+        partyName: item.partyName ?? null,
+        state: item.state ?? "BR",
+        region: item.region ?? "Nacional",
+        currentStatus: item.currentStatus ?? "Figura pública",
+        summary:
+          item.summary ??
+          `${displayName} foi semeado manualmente para garantir presença na busca nacional.`,
+        sourceUrl: item.sourceUrl ?? "https://www.gov.br/planalto/pt-br",
+        updatedAt: timestamp,
+      });
+
+      const persisted = selectPersisted.get(externalId) as
+        | {
+            id: number;
+            slug: string;
+            display_name: string;
+            full_name: string | null;
+            office_title: string;
+            party_acronym: string | null;
+            state: string | null;
+          }
+        | undefined;
+
+      if (!persisted) {
+        continue;
+      }
+
+      removeFts.run(persisted.id);
+      upsertFts.run(
+        persisted.id,
+        persisted.slug,
+        persisted.display_name,
+        persisted.full_name ?? persisted.display_name,
+        persisted.office_title,
+        persisted.party_acronym ?? "",
+        persisted.state ?? "",
+      );
+    }
+  });
+
+  try {
+    for (let index = 0; index < items.length; index += 50) {
+      runBatch(items.slice(index, index + 50));
+    }
+    notablePublicFiguresSeeded = true;
+  } finally {
+    db.close();
+  }
 }
 
 function upsertParty(
@@ -3286,6 +4518,15 @@ export async function syncPoliticiansIndexIfNeeded(force = false) {
   const catalogDb = openDb();
   ensureRequiredSourceCatalog(catalogDb);
   catalogDb.close();
+  seedNotablePublicFigures();
+
+  if (!force && hasSeededPoliticiansData()) {
+    const state = getSyncState("politicians:index");
+    if (!state?.updated_at) {
+      saveSyncState("politicians:index", "seeded");
+    }
+    return;
+  }
 
   if (!force && !indexNeedsRefresh()) {
     return;
@@ -3352,7 +4593,9 @@ function mapListItem(row: DbPoliticianRow): PoliticianListItem {
         ? "Câmara dos Deputados"
         : row.source_house === "senado"
           ? "Senado Federal"
-          : "TSE / histórico eleitoral",
+          : row.source_house === "seed"
+            ? "Figura pública / seed"
+            : "TSE / histórico eleitoral",
     fotoUrl: row.photo_url,
     statusAtual: row.current_status,
     scoreRisco: Math.round(row.score_risco ?? 0),
@@ -3362,15 +4605,428 @@ function mapListItem(row: DbPoliticianRow): PoliticianListItem {
   };
 }
 
-export async function listPoliticians(filters: {
-  search?: string;
-  party?: string;
-  state?: string;
-  house?: string;
-  page?: number;
-  pageSize?: number;
-}) {
-  await syncPoliticiansIndexIfNeeded();
+type ResolutionVariant = {
+  term: string;
+  strategy: "exata" | "alias" | "fuzzy";
+  similarity: number;
+};
+
+type ResolutionCandidate = {
+  row: DbPoliticianRow;
+  score: number;
+  strategy: "exata" | "alias" | "fuzzy" | "fonte_oficial" | "google" | "multifonte";
+  matchedTerm: string;
+  sourceUrls: string[];
+};
+
+function getOfficeSearchPriority(officeTitle: string | null | undefined) {
+  const normalized = normalizeText(officeTitle);
+  if (normalized.includes("presidente")) return 1;
+  if (normalized.includes("primeira-dama")) return 2;
+  if (normalized.includes("governador")) return 3;
+  if (normalized.includes("vice-presidente")) return 4;
+  if (normalized.includes("vice-governador")) return 5;
+  if (normalized.includes("senador")) return 6;
+  if (normalized.includes("deputado federal")) return 7;
+  if (normalized.includes("prefeito")) return 8;
+  if (normalized.includes("ministra") || normalized.includes("ministro")) return 9;
+  if (normalized.includes("deputado")) return 10;
+  if (normalized.includes("vereador")) return 11;
+  return 12;
+}
+
+function getRowSourcePriority(row: DbPoliticianRow) {
+  if (row.source_house === "seed") return 1;
+  if (row.source_house === "camara") return 2;
+  if (row.source_house === "senado") return 3;
+  return 4;
+}
+
+function getAllAliasTargets() {
+  const aliasMap = new Map<string, string[]>();
+
+  const pushAliasTargets = (key: string, targets: string[]) => {
+    const normalizedKey = normalizeText(key);
+    if (!normalizedKey) return;
+    const current = aliasMap.get(normalizedKey) ?? [];
+    for (const target of targets) {
+      const normalizedTarget = normalizeText(target);
+      if (normalizedTarget && !current.includes(normalizedTarget)) {
+        current.push(normalizedTarget);
+      }
+    }
+    aliasMap.set(normalizedKey, current.slice(0, 6));
+  };
+
+  for (const [key, value] of Object.entries(PREFERRED_POLITICIAN_SEARCH_TERMS)) {
+    pushAliasTargets(key, value);
+  }
+
+  for (const [key, value] of buildNotableAliasMap()) {
+    pushAliasTargets(key, value);
+  }
+
+  for (const [key, value] of buildRankedAliasMap()) {
+    pushAliasTargets(key, value);
+  }
+
+  return aliasMap;
+}
+
+function buildResolutionVariants(query: string) {
+  const normalizedQuery = normalizeText(query);
+  const variants = new Map<string, ResolutionVariant>();
+
+  const addVariant = (
+    term: string,
+    strategy: ResolutionVariant["strategy"],
+    similarity = 1,
+  ) => {
+    const normalizedTerm = normalizeText(term);
+    if (!normalizedTerm || normalizedTerm.length < 2) {
+      return;
+    }
+
+    const existing = variants.get(normalizedTerm);
+    if (!existing || similarity > existing.similarity) {
+      variants.set(normalizedTerm, {
+        term: normalizedTerm,
+        strategy,
+        similarity,
+      });
+    }
+  };
+
+  addVariant(query, "exata", 1);
+  addVariant(normalizedQuery, "exata", 1);
+
+  const tokens = normalizedQuery.split(" ").filter(Boolean);
+  if (tokens.length >= 2) {
+    addVariant(`${tokens[0]} ${tokens[tokens.length - 1]}`, "alias", 0.95);
+    addVariant(tokens.slice().reverse().join(" "), "alias", 0.88);
+  }
+
+  const aliasTargets = getAllAliasTargets();
+  for (const target of getPreferredSearchTargets(query)) {
+    addVariant(target, "alias", 0.96);
+  }
+
+  for (const [alias, targets] of aliasTargets) {
+    if (alias === normalizedQuery) {
+      for (const target of targets) {
+        addVariant(target, "alias", 0.97);
+      }
+      continue;
+    }
+
+    if (
+      normalizedQuery.length >= 4 &&
+      (alias.includes(normalizedQuery) || normalizedQuery.includes(alias))
+    ) {
+      for (const target of targets) {
+        addVariant(target, "alias", 0.9);
+      }
+      continue;
+    }
+
+    const similarity = similarityScore(alias, normalizedQuery);
+    const minimum = normalizedQuery.length <= 4 ? 0.72 : 0.68;
+    if (similarity >= minimum) {
+      for (const target of targets) {
+        addVariant(target, "fuzzy", similarity);
+      }
+    }
+  }
+
+  return [...variants.values()]
+    .sort((left, right) => right.similarity - left.similarity)
+    .slice(0, 8);
+}
+
+function fetchInternalResolutionRows(variants: ResolutionVariant[]) {
+  if (variants.length === 0) {
+    return [];
+  }
+
+  const db = openDb();
+  try {
+    const rows = new Map<string, DbPoliticianRow>();
+
+    for (const variant of variants.slice(0, 3)) {
+      const slugTerm = slugify(variant.term);
+      const exactItems = db.prepare(
+        `
+          SELECT *
+          FROM politicians
+          WHERE
+            lower(display_name) = @exact
+            OR lower(COALESCE(full_name, '')) = @exact
+            OR slug = @slug
+            OR slug LIKE @slugPrefix
+          ORDER BY
+            CASE
+              WHEN lower(display_name) = @exact THEN 0
+              WHEN lower(COALESCE(full_name, '')) = @exact THEN 1
+              WHEN slug = @slug THEN 2
+              WHEN slug LIKE @slugPrefix THEN 3
+              ELSE 4
+            END,
+            updated_at DESC
+          LIMIT 12
+        `,
+      ).all({
+        exact: variant.term,
+        slug: slugTerm,
+        slugPrefix: `${slugTerm}-%`,
+      }) as DbPoliticianRow[];
+
+      const expandedItems =
+        exactItems.length === 0 && variant.term.length >= 5
+          ? (db.prepare(
+              `
+                SELECT *
+                FROM politicians
+                WHERE
+                  slug LIKE @slugContains
+                  OR lower(display_name) LIKE @contains
+                  OR lower(COALESCE(full_name, '')) LIKE @contains
+                ORDER BY updated_at DESC
+                LIMIT 8
+              `,
+            ).all({
+              slugContains: `%${slugTerm}%`,
+              contains: `%${variant.term}%`,
+            }) as DbPoliticianRow[])
+          : [];
+
+      for (const item of [...exactItems, ...expandedItems]) {
+        if (!rows.has(item.slug)) {
+          rows.set(item.slug, item);
+        }
+      }
+    }
+
+    return [...rows.values()];
+  } finally {
+    db.close();
+  }
+}
+
+function scoreResolutionCandidate(
+  row: DbPoliticianRow,
+  query: string,
+  variants: ResolutionVariant[],
+) {
+  const normalizedQuery = normalizeText(query);
+  const normalizedDisplay = normalizeText(row.display_name);
+  const normalizedFull = normalizeText(row.full_name ?? row.display_name);
+  const rowAliases = new Set<string>([
+    normalizedDisplay,
+    normalizedFull,
+    slugify(row.display_name).replace(/-/g, " "),
+    slugify(row.full_name ?? row.display_name).replace(/-/g, " "),
+  ]);
+
+  let bestVariant: ResolutionVariant | null = null;
+  let bestNameScore = 0;
+
+  for (const variant of variants) {
+    const exactMatch =
+      normalizedDisplay === variant.term ||
+      normalizedFull === variant.term ||
+      slugify(variant.term) === slugify(row.display_name) ||
+      slugify(variant.term) === slugify(row.full_name ?? row.display_name);
+
+    const containsMatch =
+      normalizedDisplay.includes(variant.term) ||
+      normalizedFull.includes(variant.term) ||
+      variant.term.includes(normalizedDisplay) ||
+      variant.term.includes(normalizedFull);
+
+    const fuzzyMatch = Math.max(
+      similarityScore(normalizedDisplay, variant.term),
+      similarityScore(normalizedFull, variant.term),
+    );
+
+    const score =
+      (exactMatch ? 1 : containsMatch ? 0.84 : fuzzyMatch) * 0.78 +
+      variant.similarity * 0.22;
+
+    if (score > bestNameScore) {
+      bestNameScore = score;
+      bestVariant = variant;
+    }
+  }
+
+  const officeBonus = Math.max(0, 0.14 - getOfficeSearchPriority(row.office_title) * 0.01);
+  const sourceBonus = row.source_house === "seed" ? 0.08 : row.source_house === "camara" || row.source_house === "senado" ? 0.05 : 0.03;
+  const statusBonus =
+    normalizeText(row.current_status).includes("em exercicio") ||
+    normalizeText(row.current_status).includes("ex-presidente") ||
+    normalizeText(row.current_status).includes("figura publica")
+      ? 0.03
+      : 0;
+  const preferredTargets = getPreferredSearchTargets(query).map((item) => normalizeText(item));
+  const matchesPreferredTarget = preferredTargets.some(
+    (target) =>
+      target === normalizedDisplay ||
+      target === normalizedFull ||
+      slugify(target) === slugify(row.display_name) ||
+      slugify(target) === slugify(row.full_name ?? row.display_name),
+  );
+  const editorialBonus = matchesPreferredTarget ? 0.18 : 0;
+
+  const totalScore = bestNameScore + officeBonus + sourceBonus + statusBonus + editorialBonus;
+  const strategy = bestVariant?.strategy ?? "fuzzy";
+
+  return {
+    score: totalScore,
+    strategy,
+    matchedTerm: bestVariant?.term ?? normalizedQuery,
+    aliases: [...rowAliases],
+  };
+}
+
+function collectAliasesForCandidate(row: DbPoliticianRow) {
+  const normalizedTargetNames = new Set([
+    normalizeText(row.display_name),
+    normalizeText(row.full_name ?? row.display_name),
+  ]);
+  const aliases = new Set<string>([row.display_name, row.full_name ?? row.display_name]);
+
+  const aliasMaps = [getAllAliasTargets()];
+  for (const aliasMap of aliasMaps) {
+    for (const [alias, targets] of aliasMap) {
+      if (targets.some((target) => normalizedTargetNames.has(normalizeText(target)))) {
+        aliases.add(alias);
+      }
+    }
+  }
+
+  return [...aliases].filter(Boolean).slice(0, 10);
+}
+
+async function withTimeout<T>(promise: Promise<T>, timeoutMs: number, fallback: T): Promise<T> {
+  let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<T>((resolve) => {
+        timeoutHandle = setTimeout(() => resolve(fallback), timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timeoutHandle) {
+      clearTimeout(timeoutHandle);
+    }
+  }
+}
+
+async function buildExternalResolutionContext(query: string, candidate: DbPoliticianRow | null) {
+  const referenceName = candidate?.full_name ?? candidate?.display_name ?? query;
+  const officeTitle = candidate?.office_title ?? "";
+  const state = candidate?.state ?? null;
+
+  const [wikiContext, googleNews] = await Promise.all([
+    withTimeout(fetchWikipediaContext(referenceName), 2500, null),
+    withTimeout(fetchGoogleNews(referenceName, officeTitle, state), 2500, [] as PoliticianNewsItem[]),
+  ]);
+  const wikidataEntity = wikiContext?.wikibaseItem
+    ? await withTimeout(fetchWikidataEntity(wikiContext.wikibaseItem), 2000, null)
+    : null;
+
+  const sources = new Set<string>();
+  if (candidate?.source_url) {
+    sources.add(candidate.source_url);
+  }
+  if (wikiContext?.pageUrl) {
+    sources.add(wikiContext.pageUrl);
+  }
+  if (googleNews.length > 0) {
+    sources.add(googleNews[0].link);
+  }
+
+  const officialWebsite =
+    wikidataEntity?.claims?.P856?.[0]?.mainsnak?.datavalue?.value ?? null;
+  if (typeof officialWebsite === "string" && officialWebsite) {
+    sources.add(officialWebsite);
+  }
+
+  return {
+    wikiContext,
+    googleNews,
+    officialWebsite: typeof officialWebsite === "string" ? officialWebsite : null,
+    sources: [...sources],
+  };
+}
+
+function buildResolutionResponseFromCandidate(
+  query: string,
+  candidate: ResolutionCandidate | null,
+  externalContext: Awaited<ReturnType<typeof buildExternalResolutionContext>> | null,
+): PoliticianEntityResolutionResponse {
+  if (!candidate) {
+    return {
+      query_original: query,
+      nome_encontrado: null,
+      aliases: [],
+      cargo: null,
+      fonte_principal: externalContext?.officialWebsite ?? externalContext?.wikiContext?.pageUrl ?? null,
+      fontes_secundarias: externalContext?.sources ?? [],
+      confidence: 0,
+      metodo:
+        externalContext?.officialWebsite || externalContext?.wikiContext?.pageUrl
+          ? "fonte_oficial"
+          : "google",
+      slug: null,
+    };
+  }
+
+  const aliases = collectAliasesForCandidate(candidate.row);
+  const secondarySources = new Set<string>(candidate.sourceUrls);
+  if (externalContext?.wikiContext?.pageUrl) {
+    secondarySources.add(externalContext.wikiContext.pageUrl);
+  }
+  if (externalContext?.officialWebsite) {
+    secondarySources.add(externalContext.officialWebsite);
+  }
+  for (const source of externalContext?.googleNews.map((item) => item.link) ?? []) {
+    secondarySources.add(source);
+  }
+
+  let method: PoliticianEntityResolutionResponse["metodo"] = "alias";
+  if (candidate.strategy === "exata") {
+    method = secondarySources.size > candidate.sourceUrls.length ? "multifonte" : "exata";
+  } else if (externalContext?.officialWebsite || externalContext?.wikiContext?.pageUrl) {
+    method = candidate.strategy === "alias" || candidate.strategy === "fuzzy" ? "multifonte" : "fonte_oficial";
+  } else if ((externalContext?.googleNews.length ?? 0) > 0) {
+    method = "google";
+  }
+
+  return {
+    query_original: query,
+    nome_encontrado: candidate.row.display_name,
+    aliases,
+    cargo: candidate.row.office_title,
+    fonte_principal:
+      candidate.row.source_url ??
+      externalContext?.officialWebsite ??
+      externalContext?.wikiContext?.pageUrl ??
+      null,
+    fontes_secundarias: [...secondarySources].filter(Boolean).slice(0, 8),
+    confidence: Number(Math.max(0, Math.min(0.99, candidate.score)).toFixed(2)),
+    metodo: method,
+    slug: candidate.row.slug,
+  };
+}
+
+export async function listPoliticians(filters: PoliticianListFilters) {
+  const cacheKey = buildPoliticianListCacheKey(filters);
+  const totalCacheKey = buildPoliticianListTotalCacheKey(filters);
+  const cached = getCachedPoliticianList(cacheKey);
+  if (cached) {
+    return cached;
+  }
 
   const db = openDb();
   ensurePoliticiansSearchIndex(db);
@@ -3386,7 +5042,7 @@ export async function listPoliticians(filters: {
 
   if (hasSearch) {
     const normalizedSearch = normalizeText(searchText);
-    const preferredTarget = getPreferredSearchTarget(searchText);
+    const preferredTargets = getPreferredSearchTargets(searchText);
     const searchTokens = normalizedSearch
       .split(" ")
       .filter((token) => token.length >= 2);
@@ -3402,7 +5058,14 @@ export async function listPoliticians(filters: {
     params.searchExact = searchText.toLowerCase();
     params.searchPrefix = `${searchText.toLowerCase()}%`;
     params.searchContains = `%${searchText.toLowerCase()}%`;
-    params.preferredTarget = preferredTarget;
+    params.preferredTarget1 = preferredTargets[0] ?? null;
+    params.preferredTarget2 = preferredTargets[1] ?? null;
+    params.preferredTarget3 = preferredTargets[2] ?? null;
+    params.preferredTarget4 = preferredTargets[3] ?? null;
+    params.preferredSlug1 = preferredTargets[0] ? slugify(preferredTargets[0]) : null;
+    params.preferredSlug2 = preferredTargets[1] ? slugify(preferredTargets[1]) : null;
+    params.preferredSlug3 = preferredTargets[2] ? slugify(preferredTargets[2]) : null;
+    params.preferredSlug4 = preferredTargets[3] ? slugify(preferredTargets[3]) : null;
   }
   if (filters.party) {
     conditions.push("p.party_acronym = @party");
@@ -3416,14 +5079,43 @@ export async function listPoliticians(filters: {
     conditions.push("p.source_house = @house");
     params.house = filters.house;
   }
+  if (filters.activeOnly) {
+    conditions.push("p.current_status = @currentStatus");
+    params.currentStatus = "Em exercício";
+  }
 
   const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
   const orderClause = hasSearch
     ? `
       ORDER BY
         CASE
-          WHEN @preferredTarget IS NOT NULL AND lower(p.display_name) = @preferredTarget THEN -2
-          WHEN @preferredTarget IS NOT NULL AND lower(COALESCE(p.full_name, '')) LIKE '%' || @preferredTarget || '%' THEN -1
+          WHEN @preferredTarget1 IS NOT NULL AND p.source_house = 'seed' AND lower(p.display_name) = @preferredTarget1 THEN -9.8
+          WHEN @preferredTarget1 IS NOT NULL AND p.source_house = 'seed' AND lower(COALESCE(p.full_name, '')) = @preferredTarget1 THEN -9.7
+          WHEN @preferredSlug1 IS NOT NULL AND (p.slug = @preferredSlug1 OR p.slug LIKE @preferredSlug1 || '-%') THEN -9
+          WHEN @preferredTarget1 IS NOT NULL AND lower(p.display_name) = @preferredTarget1 THEN -8
+          WHEN @preferredTarget1 IS NOT NULL AND lower(COALESCE(p.full_name, '')) = @preferredTarget1 THEN -7
+          WHEN @preferredTarget1 IS NOT NULL AND lower(p.display_name) LIKE '%' || @preferredTarget1 || '%' THEN -6
+          WHEN @preferredTarget1 IS NOT NULL AND lower(COALESCE(p.full_name, '')) LIKE '%' || @preferredTarget1 || '%' THEN -5
+          WHEN @preferredTarget2 IS NOT NULL AND p.source_house = 'seed' AND lower(p.display_name) = @preferredTarget2 THEN -4.7
+          WHEN @preferredTarget2 IS NOT NULL AND p.source_house = 'seed' AND lower(COALESCE(p.full_name, '')) = @preferredTarget2 THEN -4.6
+          WHEN @preferredSlug2 IS NOT NULL AND (p.slug = @preferredSlug2 OR p.slug LIKE @preferredSlug2 || '-%') THEN -4.5
+          WHEN @preferredTarget2 IS NOT NULL AND lower(p.display_name) = @preferredTarget2 THEN -4
+          WHEN @preferredTarget2 IS NOT NULL AND lower(COALESCE(p.full_name, '')) = @preferredTarget2 THEN -3
+          WHEN @preferredTarget2 IS NOT NULL AND lower(p.display_name) LIKE '%' || @preferredTarget2 || '%' THEN -2
+          WHEN @preferredTarget2 IS NOT NULL AND lower(COALESCE(p.full_name, '')) LIKE '%' || @preferredTarget2 || '%' THEN -1
+          WHEN @preferredTarget3 IS NOT NULL AND p.source_house = 'seed' AND lower(p.display_name) = @preferredTarget3 THEN -0.95
+          WHEN @preferredSlug3 IS NOT NULL AND (p.slug = @preferredSlug3 OR p.slug LIKE @preferredSlug3 || '-%') THEN -0.9
+          WHEN @preferredTarget3 IS NOT NULL AND lower(p.display_name) = @preferredTarget3 THEN -0.8
+          WHEN @preferredTarget3 IS NOT NULL AND lower(COALESCE(p.full_name, '')) = @preferredTarget3 THEN -0.7
+          WHEN @preferredTarget3 IS NOT NULL AND lower(p.display_name) LIKE '%' || @preferredTarget3 || '%' THEN -0.6
+          WHEN @preferredTarget3 IS NOT NULL AND lower(COALESCE(p.full_name, '')) LIKE '%' || @preferredTarget3 || '%' THEN -0.5
+          WHEN @preferredTarget4 IS NOT NULL AND p.source_house = 'seed' AND lower(p.display_name) = @preferredTarget4 THEN -0.48
+          WHEN @preferredSlug4 IS NOT NULL AND (p.slug = @preferredSlug4 OR p.slug LIKE @preferredSlug4 || '-%') THEN -0.45
+          WHEN @preferredTarget4 IS NOT NULL AND lower(p.display_name) = @preferredTarget4 THEN -0.4
+          WHEN @preferredTarget4 IS NOT NULL AND lower(COALESCE(p.full_name, '')) = @preferredTarget4 THEN -0.3
+          WHEN @preferredTarget4 IS NOT NULL AND lower(p.display_name) LIKE '%' || @preferredTarget4 || '%' THEN -0.2
+          WHEN @preferredTarget4 IS NOT NULL AND lower(COALESCE(p.full_name, '')) LIKE '%' || @preferredTarget4 || '%' THEN -0.1
+          WHEN @preferredTarget1 IS NOT NULL AND p.source_house IN ('camara', 'senado') THEN -0.05
           WHEN lower(p.display_name) = @searchExact THEN 0
           WHEN lower(COALESCE(p.full_name, '')) = @searchExact THEN 1
           WHEN lower(p.display_name) LIKE @searchPrefix THEN 2
@@ -3437,9 +5129,15 @@ export async function listPoliticians(filters: {
         p.display_name ASC
     `
     : "ORDER BY p.display_name ASC";
-  const total = (db
-    .prepare(`SELECT COUNT(*) as total ${fromClause} ${whereClause}`)
-    .get(params) as { total: number }).total;
+  const cachedTotal = getCachedPoliticianListTotal(totalCacheKey);
+  const total =
+    cachedTotal ??
+    ((db.prepare(`SELECT COUNT(*) as total ${fromClause} ${whereClause}`).get(params) as {
+      total: number;
+    }).total ?? 0);
+  if (cachedTotal === undefined) {
+    setCachedPoliticianListTotal(totalCacheKey, total);
+  }
   const rows = db
     .prepare(
       `SELECT p.* ${fromClause} ${whereClause} ${orderClause} LIMIT @limit OFFSET @offset`,
@@ -3451,7 +5149,7 @@ export async function listPoliticians(filters: {
     }) as DbPoliticianRow[];
   db.close();
 
-  return {
+  const result = {
     items: rows.map(mapListItem),
     meta: {
       page,
@@ -3460,6 +5158,97 @@ export async function listPoliticians(filters: {
       totalPages: Math.max(1, Math.ceil(total / pageSize)),
     },
   };
+
+  setCachedPoliticianList(cacheKey, result);
+  return result;
+}
+
+export async function getPoliticianEntityResolution(
+  query: string,
+): Promise<PoliticianEntityResolutionResponse> {
+  const normalizedQuery = normalizeText(query);
+  const cached = politicianResolverCache.get(normalizedQuery);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.value;
+  }
+
+  if (!normalizedQuery) {
+    return {
+      query_original: query,
+      nome_encontrado: null,
+      aliases: [],
+      cargo: null,
+      fonte_principal: null,
+      fontes_secundarias: [],
+      confidence: 0,
+      metodo: "google",
+      slug: null,
+    };
+  }
+
+  await syncPoliticiansIndexIfNeeded();
+
+  const variants = buildResolutionVariants(query);
+  const rows = fetchInternalResolutionRows(variants);
+  const scoredCandidates: ResolutionCandidate[] = rows
+    .map((row) => {
+      const scored = scoreResolutionCandidate(row, query, variants);
+      return {
+        row,
+        score:
+          scored.score -
+          getOfficeSearchPriority(row.office_title) * 0.002 -
+          getRowSourcePriority(row) * 0.001,
+        strategy: scored.strategy,
+        matchedTerm: scored.matchedTerm,
+        sourceUrls: row.source_url ? [row.source_url] : [],
+      };
+    })
+    .sort((left, right) => right.score - left.score)
+    .slice(0, 5);
+
+  const bestCandidate = scoredCandidates[0] ?? null;
+  const shouldUseExternal =
+    !bestCandidate || bestCandidate.score < 0.88;
+  const externalContext = shouldUseExternal
+    ? await buildExternalResolutionContext(query, bestCandidate?.row ?? null)
+    : null;
+
+  let finalCandidate = bestCandidate;
+  if (
+    finalCandidate &&
+    externalContext &&
+    (externalContext.wikiContext?.title || externalContext.officialWebsite || externalContext.googleNews.length > 0)
+  ) {
+    finalCandidate = {
+      ...finalCandidate,
+      score: Math.min(
+        0.99,
+        finalCandidate.score +
+          (externalContext.officialWebsite ? 0.06 : 0) +
+          (externalContext.wikiContext?.pageUrl ? 0.04 : 0) +
+          (externalContext.googleNews.length > 0 ? 0.03 : 0),
+      ),
+      strategy:
+        externalContext.officialWebsite || externalContext.wikiContext?.pageUrl
+          ? "multifonte"
+          : finalCandidate.strategy,
+      sourceUrls: [
+        ...new Set([
+          ...finalCandidate.sourceUrls,
+          ...(externalContext.officialWebsite ? [externalContext.officialWebsite] : []),
+          ...(externalContext.wikiContext?.pageUrl ? [externalContext.wikiContext.pageUrl] : []),
+        ]),
+      ],
+    };
+  }
+
+  const response = buildResolutionResponseFromCandidate(query, finalCandidate, externalContext);
+  politicianResolverCache.set(normalizedQuery, {
+    expiresAt: Date.now() + POLITICIAN_RESOLVER_CACHE_MS,
+    value: response,
+  });
+  return response;
 }
 
 async function fetchDeputyExpensesData(id: string) {
@@ -4359,11 +6148,12 @@ async function buildSenatorDetail(row: DbPoliticianRow): Promise<PoliticianProfi
       "STF Corte Aberta",
       "STJ Dados Abertos",
     ]),
-    usoDeVerbaPublica: section(
-      "partial",
-      "A integração automatizada de uso de verba pública do Senado ainda não foi conectada nesta versão.",
-      [],
-    ),
+    usoDeVerbaPublica: searchedButEmptySection("Uso de verba pública", [
+      "Senado Federal",
+      "Dados abertos do Senado",
+      "Portal da Transparência",
+      "Bases parlamentares públicas",
+    ]),
     privilegiosERegalias,
     presencaPlenario: presenceSection,
     deteccaoProxyEmpresaFachada: searchedButEmptySection(
@@ -4713,13 +6503,19 @@ async function buildTseCandidateDetail(row: DbPoliticianRow): Promise<Politician
 }
 
 async function enrichPoliticianDetail(row: DbPoliticianRow) {
+  const attemptLogger = createFieldAttemptLogger();
   const baseDetail =
-    row.source_house === "camara"
+    row.source_house === "seed"
+      ? await buildSeedPublicFigureDetail(row)
+      : row.source_house === "camara"
       ? await buildDeputyDetail(row)
       : row.source_house === "senado"
         ? await buildSenatorDetail(row)
         : await buildTseCandidateDetail(row);
-  await enrichDetailSectionsWithFallbacks(row, baseDetail);
+  if (row.source_house !== "seed") {
+    await enrichDetailSectionsWithFallbacks(row, baseDetail);
+  }
+  const progressiveEnrichment = await runProgressiveFieldEnrichment(row, baseDetail, attemptLogger);
 
   const recalculatedRisk = computeRiskFromDetail(baseDetail, {
     sourceHouse: row.source_house,
@@ -4727,7 +6523,8 @@ async function enrichPoliticianDetail(row: DbPoliticianRow) {
     negativeNewsCount: analyzeNewsSignals(baseDetail.ultimasNoticias).negativeCount,
   });
   baseDetail.scoreDeRisco = recalculatedRisk;
-  const detail = attachDossierMetadata(row, baseDetail);
+  const groupedAttempts = groupFieldAttempts(progressiveEnrichment.attempts);
+  const detail = attachDossierMetadata(row, baseDetail, groupedAttempts);
 
   const risk = recalculatedRisk;
   const news = detail.ultimasNoticias;
@@ -4737,6 +6534,7 @@ async function enrichPoliticianDetail(row: DbPoliticianRow) {
   const db = openDb();
   ensureRequiredSourceCatalog(db);
   persistStructuredFields(db, row.slug, structuredFields);
+  persistFieldAttempts(db, row.slug, progressiveEnrichment.attempts);
   db.prepare(
     `
       UPDATE politicians
@@ -4744,6 +6542,7 @@ async function enrichPoliticianDetail(row: DbPoliticianRow) {
         score_risco = @scoreRisco,
         nivel_risco = @nivelRisco,
         resumo = @resumo,
+        website = COALESCE(@website, website),
         detail_json = @detailJson,
         social_profiles_json = @socialJson,
         latest_news_json = @newsJson,
@@ -4756,6 +6555,7 @@ async function enrichPoliticianDetail(row: DbPoliticianRow) {
     scoreRisco: risk.score,
     nivelRisco: risk.nivel,
     resumo: detail.sumarioIA,
+    website: progressiveEnrichment.website,
     detailJson: JSON.stringify(detail),
     socialJson: JSON.stringify(socials),
     newsJson: JSON.stringify(news),
@@ -4895,7 +6695,347 @@ function detailNeedsRefresh(row: DbPoliticianRow) {
   return Date.now() - updatedAt > POLITICIANS_REFRESH_MS;
 }
 
-export async function getPoliticianBySlug(slug: string): Promise<PoliticianDetailResponse | null> {
+function shouldServeFastDetail(row: DbPoliticianRow) {
+  if (detailNeedsRefresh(row)) {
+    return true;
+  }
+
+  return (row.detail_json?.length ?? 0) > 250_000;
+}
+
+function buildFastPoliticianDetail(row: DbPoliticianRow): PoliticianProfileDetail {
+  const seed =
+    row.source_house === "tse" && row.detail_json ? JSON.parse(row.detail_json) : null;
+  const candidate = seed?.candidate ?? {};
+  const electionYear = Number(seed?.year ?? row.external_id.split(":")[0] ?? 0) || null;
+
+  const mandates: PoliticianMandate[] = [
+    {
+      titulo: row.office_title,
+      casa: mapListItem(row).casa,
+      estado: row.state,
+      inicio: candidate.DT_ELEICAO ?? null,
+      fim: null,
+      status: row.current_status ?? normalizeElectoralStatus(candidate.DS_SIT_TOT_TURNO) ?? "Em exercício",
+    },
+  ];
+
+  const basicSection = (title: string) =>
+    searchedButEmptySection(title, [
+      row.source_house === "camara"
+        ? "Camara dos Deputados"
+        : row.source_house === "senado"
+          ? "Senado Federal"
+          : row.source_house === "seed"
+            ? "Seed editorial TransBrasil"
+          : "TSE Dados Abertos",
+    ]);
+
+  const fastDetail: PoliticianProfileDetail = {
+    idade: calculateAge(candidate.DT_NASCIMENTO),
+    dataNascimento: candidate.DT_NASCIMENTO ?? null,
+    estadoNascimento: candidate.SG_UF_NASCIMENTO ?? null,
+    naturalidade: candidate.NM_MUNICIPIO_NASCIMENTO ?? null,
+    cpf: normalizeCpf(candidate.NR_CPF_CANDIDATO),
+    identificadoresPublicos: {
+      idNoTse: candidate.SQ_CANDIDATO ?? (row.source_house === "tse" ? row.external_id : null),
+      numeroCandidatura: candidate.NR_CANDIDATO ?? null,
+      situacaoEleitoral: normalizeElectoralStatus(
+        candidate.DS_SITUACAO_CANDIDATURA ?? candidate.DS_SIT_TOT_TURNO ?? row.current_status ?? "N/D",
+      ),
+      referenciasSituacao: ["Leitura rápida a partir da base local"],
+      idPublico: row.external_id,
+    },
+    mandatos: mandates,
+    carreiraPolitica:
+      row.current_status === "Em exercício"
+        ? "Perfil rápido montado a partir da base local já sincronizada. O dossiê completo é enriquecido em segundo plano."
+        : "Perfil rápido montado a partir da base eleitoral já indexada. O dossiê completo é enriquecido em segundo plano.",
+    sumarioIA:
+      row.resumo ||
+      `${row.display_name} aparece na base sincronizada como ${row.office_title}${row.state ? ` por ${row.state}` : ""}.`,
+    patrimonioDeclarado: basicSection("Patrimônio declarado ao TSE"),
+    historico: section(
+      "partial",
+      "Versão rápida do histórico carregada do banco local para evitar espera no perfil.",
+      [
+        `Cargo atual/base: ${row.office_title}`,
+        `Status atual: ${row.current_status ?? "não informado"}`,
+        ...(row.party_acronym ? [`Partido: ${row.party_acronym}${row.party_name ? ` - ${row.party_name}` : ""}`] : []),
+        ...(electionYear ? [`Ano eleitoral de referência: ${electionYear}`] : []),
+      ],
+    ),
+    empresasLigadas: basicSection("Empresas ligadas ao político"),
+    doacoesRecebidas: basicSection("Doações recebidas"),
+    familiaresLigados: basicSection("Familiares ligados ao político"),
+    contratosPublicos: basicSection("Contratos públicos ligados ao político"),
+    licitacoes: basicSection("Licitações ligadas ao político"),
+    movimentacoesSuspeitas: basicSection("Movimentações financeiras suspeitas"),
+    votacoesEComportamento: basicSection("Votações e comportamento político"),
+    historicoProcessosEInvestigacoes: basicSection("Histórico de processos e investigações"),
+    processos: basicSection("Processos"),
+    usoDeVerbaPublica: basicSection("Uso de verba pública"),
+    privilegiosERegalias: basicSection("Privilégios e regalias políticas"),
+    presencaPlenario: basicSection("Presença em plenário"),
+    deteccaoProxyEmpresaFachada: basicSection("Detecção proxy de empresa de fachada"),
+    analiseNoticiasEscandalos: basicSection("Análise de notícias e escândalos"),
+    scoreDeRisco: {
+      score: Math.round(row.score_risco ?? 0),
+      nivel: row.nivel_risco || "medio",
+      explicacao:
+        "Leitura rápida baseada na informação já persistida no banco. O cálculo completo é refeito em segundo plano.",
+    },
+    ideologiaEstimada: {
+      classificacao: row.ideologia_estimada ?? ideologyForParty(row.party_acronym),
+      baseadoEmPartido: row.party_acronym
+        ? `Estimativa preliminar baseada no partido ${row.party_acronym}.`
+        : "Partido não informado.",
+      baseadoEmVotacoes: "A leitura rápida não recalcula votações em tempo real.",
+      baseadoEmDiscursos: "A leitura rápida não recalcula discursos em tempo real.",
+    },
+    cargosPoliticos: section(
+      "available",
+      "Cargo principal carregado imediatamente da base local.",
+      mandates.map((mandate) => `${mandate.titulo} - ${mandate.casa}`),
+    ),
+    historicoDeTrabalho: basicSection("Histórico de trabalho"),
+    filiacao: section(
+      row.party_acronym ? "available" : "partial",
+      row.party_acronym ? "Filiação carregada da base local." : "Filiação ainda não integrada nesta leitura rápida.",
+      row.party_acronym ? [`${row.party_acronym}${row.party_name ? ` - ${row.party_name}` : ""}`] : [],
+    ),
+    estado: row.state,
+    regiao: row.region,
+    baseEleitoral: row.state
+      ? `Base eleitoral principal associada ao estado ${row.state}.`
+      : "Base eleitoral não inferida.",
+    desempenhoEleitoral: section(
+      electionYear || candidate.DS_CARGO ? "partial" : "unavailable",
+      electionYear
+        ? "Resumo eleitoral básico carregado da base local."
+        : "Dados eleitorais detalhados ainda não carregados nesta leitura rápida.",
+      [
+        ...(candidate.DS_CARGO ? [`Cargo: ${candidate.DS_CARGO}`] : []),
+        ...(candidate.DS_SIT_TOT_TURNO ? [`Resultado no turno: ${normalizeElectoralStatus(candidate.DS_SIT_TOT_TURNO)}`] : []),
+        ...(candidate.NR_CANDIDATO ? [`Número de candidatura: ${candidate.NR_CANDIDATO}`] : []),
+      ],
+    ),
+    agendasEconomicas: basicSection("Agendas econômicas"),
+    redesSociais: row.social_profiles_json ? JSON.parse(row.social_profiles_json) : [],
+    ultimasNoticias: row.latest_news_json ? JSON.parse(row.latest_news_json) : [],
+  };
+
+  return attachDossierMetadata(row, fastDetail);
+}
+
+async function buildSeedPublicFigureDetail(row: DbPoliticianRow) {
+  const detail = buildFastPoliticianDetail(row);
+  const [wikiContext, news] = await Promise.all([
+    withTimeout(fetchWikipediaContext(row.full_name ?? row.display_name), 2500, null),
+    withTimeout(fetchGoogleNews(row.display_name, row.office_title, row.state), 2500, [] as PoliticianNewsItem[]),
+  ]);
+
+  if (wikiContext?.extract) {
+    detail.carreiraPolitica = wikiContext.extract;
+    detail.sumarioIA = detail.sumarioIA || wikiContext.extract;
+    detail.historico = section("partial", "Historico complementado por fonte publica aberta.", [
+      wikiContext.extract,
+    ]);
+  }
+
+  if (news.length > 0) {
+    detail.ultimasNoticias = news.slice(0, 10);
+  }
+
+  return detail;
+}
+
+function queuePoliticianDetailRefresh(row: DbPoliticianRow) {
+  if (!ENABLE_BACKGROUND_POLITICIAN_ENRICH) {
+    return;
+  }
+
+  if (politicianDetailRefreshPromises.has(row.slug)) {
+    return;
+  }
+
+  const refreshPromise = new Promise<void>((resolve) => {
+    setTimeout(() => {
+      void enrichPoliticianDetail(row)
+        .then(() => undefined)
+        .catch((error) => {
+          console.error(`Erro ao enriquecer dossie de ${row.slug}:`, error);
+        })
+        .finally(() => {
+          politicianDetailRefreshPromises.delete(row.slug);
+          resolve();
+        });
+    }, 4000);
+  });
+
+  politicianDetailRefreshPromises.set(row.slug, refreshPromise);
+}
+
+function cachePoliticianDetailResponse(row: DbPoliticianRow, detail: PoliticianProfileDetail) {
+  const response: PoliticianDetailResponse = {
+    ...mapListItem(row),
+    nomeCompleto: row.full_name,
+    email: row.email,
+    site: row.website,
+    fonteUrl: row.source_url,
+    atualizadoEm: row.updated_at,
+    scoreRisco: detail.scoreDeRisco.score,
+    nivelRisco: detail.scoreDeRisco.nivel,
+    resumo: detail.sumarioIA,
+    detalhe: detail,
+  };
+
+  politicianDetailResponseCache.set(row.slug, {
+    expiresAt: Date.now() + POLITICIAN_DETAIL_CACHE_MS,
+    updatedAt: row.updated_at,
+    value: response,
+  });
+
+  return response;
+}
+
+async function findPoliticianRowsForPrewarm() {
+  const preferredTerms = [
+    "kim kataguiri",
+    "nikolas ferreira",
+    "renan calheiros",
+    "lula da fonte",
+    "romeu zema",
+    "geraldo alckmin",
+    "ricardo nunes",
+    "eduardo paes",
+  ];
+
+  const db = openDb();
+  const rows: DbPoliticianRow[] = [];
+  const seen = new Set<string>();
+
+  const addRows = (items: DbPoliticianRow[]) => {
+    for (const item of items) {
+      if (seen.has(item.slug)) continue;
+      seen.add(item.slug);
+      rows.push(item);
+    }
+  };
+
+  for (const term of preferredTerms) {
+    const items = db.prepare(
+      `
+        SELECT *
+        FROM politicians
+        WHERE current_status = 'Em exercício'
+          AND (
+            lower(display_name) LIKE @search
+            OR lower(COALESCE(full_name, '')) LIKE @search
+          )
+        ORDER BY
+          CASE
+            WHEN lower(display_name) = @exact THEN 0
+            WHEN lower(COALESCE(full_name, '')) = @exact THEN 1
+            WHEN source_house IN ('camara', 'senado') THEN 2
+            ELSE 3
+          END,
+          display_name ASC
+        LIMIT 1
+      `,
+    ).all({
+      exact: term.toLowerCase(),
+      search: `%${term.toLowerCase()}%`,
+    }) as DbPoliticianRow[];
+    addRows(items);
+  }
+
+  const officePriorityRows = db.prepare(
+    `
+      SELECT *
+      FROM politicians
+      WHERE current_status = 'Em exercício'
+        AND office_title IN (
+          'PRESIDENTE',
+          'VICE-PRESIDENTE',
+          'GOVERNADOR',
+          'Senador',
+          'Deputado Federal'
+        )
+      ORDER BY
+        CASE office_title
+          WHEN 'PRESIDENTE' THEN 0
+          WHEN 'VICE-PRESIDENTE' THEN 1
+          WHEN 'GOVERNADOR' THEN 2
+          WHEN 'Senador' THEN 3
+          ELSE 4
+        END,
+        display_name ASC
+      LIMIT 16
+    `,
+  ).all() as DbPoliticianRow[];
+  addRows(officePriorityRows);
+
+  db.close();
+  return rows.slice(0, 24);
+}
+
+export async function prewarmPoliticianDetails() {
+  if (!ENABLE_BACKGROUND_POLITICIAN_ENRICH) {
+    return;
+  }
+
+  if (politicianPrewarmStarted) {
+    return;
+  }
+  politicianPrewarmStarted = true;
+
+  try {
+    const rows = await findPoliticianRowsForPrewarm();
+    for (const row of rows) {
+      const fieldAttempts = loadPersistedFieldAttempts(row.slug);
+      const detail = detailNeedsRefresh(row)
+        ? buildFastPoliticianDetail(row)
+        : attachDossierMetadata(
+            row,
+            JSON.parse(row.detail_json ?? "{}") as PoliticianProfileDetail,
+            fieldAttempts,
+          );
+      cachePoliticianDetailResponse(row, detail);
+    }
+  } catch (error) {
+    console.error("Erro ao preaquecer dossies politicos:", error);
+  }
+}
+
+function hasFieldAttemptCoverage(fieldAttempts: Record<string, PoliticianFieldAttempt[]> | undefined) {
+  return Boolean(fieldAttempts && Object.keys(fieldAttempts).length > 0);
+}
+
+function needsAggressiveDossierEnrichment(
+  row: DbPoliticianRow,
+  fieldAttempts: Record<string, PoliticianFieldAttempt[]> | undefined,
+) {
+  if (detailNeedsRefresh(row)) {
+    return true;
+  }
+
+  if (!hasFieldAttemptCoverage(fieldAttempts)) {
+    return true;
+  }
+
+  try {
+    const parsed = JSON.parse(row.detail_json ?? "{}") as PoliticianProfileDetail;
+    return !parsed.dossieMeta?.tentativasPorCampo;
+  } catch (_error) {
+    return true;
+  }
+}
+
+export async function getPoliticianBySlug(
+  slug: string,
+  options?: { enrich?: "default" | "full" },
+): Promise<PoliticianDetailResponse | null> {
   await syncPoliticiansIndexIfNeeded();
 
   const db = openDb();
@@ -4908,28 +7048,36 @@ export async function getPoliticianBySlug(slug: string): Promise<PoliticianDetai
     return null;
   }
 
+  const persistedFieldAttempts = loadPersistedFieldAttempts(row.slug);
+  const forceFullEnrichment = options?.enrich === "full";
+  const cached = politicianDetailResponseCache.get(slug);
+  if (
+    !forceFullEnrichment &&
+    cached &&
+    cached.expiresAt > Date.now() &&
+    cached.updatedAt === row.updated_at
+  ) {
+    return cached.value;
+  }
+
   let detail: PoliticianProfileDetail;
-  if (detailNeedsRefresh(row)) {
+  if (forceFullEnrichment) {
     detail = await enrichPoliticianDetail(row);
+  } else if (detailNeedsRefresh(row)) {
+    // Default path should deliver an already hydrated dossier instead of a stale fast snapshot.
+    detail = await enrichPoliticianDetail(row);
+  } else if (shouldServeFastDetail(row)) {
+    detail = attachDossierMetadata(row, buildFastPoliticianDetail(row), persistedFieldAttempts);
+    queuePoliticianDetailRefresh(row);
   } else {
     detail = attachDossierMetadata(
       row,
       JSON.parse(row.detail_json ?? "{}") as PoliticianProfileDetail,
+      persistedFieldAttempts,
     );
   }
 
-  return {
-    ...mapListItem(row),
-    nomeCompleto: row.full_name,
-    email: row.email,
-    site: row.website,
-    fonteUrl: row.source_url,
-    atualizadoEm: row.updated_at,
-    scoreRisco: detail.scoreDeRisco.score,
-    nivelRisco: detail.scoreDeRisco.nivel,
-    resumo: detail.sumarioIA,
-    detalhe: detail,
-  };
+  return cachePoliticianDetailResponse(row, detail);
 }
 
 async function resolvePhotoUrlForRow(row: DbPoliticianRow) {
@@ -5015,6 +7163,10 @@ export async function getPoliticianPhotoUrlBySlug(slug: string): Promise<string 
 }
 
 export async function getPoliticianFacets() {
+  const cached = getCachedPoliticianFacets();
+  if (cached) {
+    return cached;
+  }
   await syncPoliticiansIndexIfNeeded();
   const db = openDb();
   const parties = db
@@ -5029,6 +7181,127 @@ export async function getPoliticianFacets() {
     .map((row: any) => row.state);
   db.close();
 
-  return { parties, states };
+  const result = { parties, states };
+  setCachedPoliticianFacets(result);
+  return result;
+}
+
+function parsePositiveInt(value: string | undefined, fallback: number) {
+  if (!value) {
+    return fallback;
+  }
+
+  const parsed = Number.parseInt(value, 10);
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    return fallback;
+  }
+
+  return parsed;
+}
+
+async function runDailyPoliticianDossierRefreshCycle() {
+  await syncPoliticiansIndexIfNeeded();
+
+  const batchLimit = parsePositiveInt(
+    process.env.POLITICIAN_DOSSIER_REFRESH_BATCH_LIMIT,
+    DEFAULT_DOSSIER_REFRESH_BATCH_LIMIT,
+  );
+
+  const db = openDb();
+  const rows = db
+    .prepare(
+      `
+        SELECT *
+        FROM politicians
+        WHERE current_status = 'Em exercício'
+          AND source_house IN ('camara', 'senado', 'tse')
+        ORDER BY
+          CASE source_house
+            WHEN 'camara' THEN 0
+            WHEN 'senado' THEN 1
+            ELSE 2
+          END,
+          updated_at ASC
+        LIMIT @batchLimit
+      `,
+    )
+    .all({ batchLimit }) as DbPoliticianRow[];
+  db.close();
+
+  let processed = 0;
+  let enriched = 0;
+  let skipped = 0;
+  let failed = 0;
+
+  for (const row of rows) {
+    processed += 1;
+
+    if (!detailNeedsRefresh(row)) {
+      skipped += 1;
+      continue;
+    }
+
+    try {
+      await enrichPoliticianDetail(row);
+      enriched += 1;
+    } catch (error) {
+      failed += 1;
+      console.error(`[politicians-dossier-refresh] erro ao enriquecer ${row.slug}:`, error);
+    }
+  }
+
+  console.info("[politicians-dossier-refresh] ciclo concluido", {
+    processed,
+    enriched,
+    skipped,
+    failed,
+    batch_limit: batchLimit,
+  });
+}
+
+function queueDailyPoliticianDossierRefreshCycle() {
+  if (!globalThis.__transBrasilPoliticianDossierRefreshPromise) {
+    globalThis.__transBrasilPoliticianDossierRefreshPromise = runDailyPoliticianDossierRefreshCycle()
+      .catch((error) => {
+        console.error("[politicians-dossier-refresh] falha no ciclo", error);
+      })
+      .finally(() => {
+        globalThis.__transBrasilPoliticianDossierRefreshPromise = undefined;
+      });
+  }
+
+  return globalThis.__transBrasilPoliticianDossierRefreshPromise;
+}
+
+export function scheduleDailyPoliticianDossierRefresh() {
+  if (globalThis.__transBrasilPoliticianDossierRefreshInterval) {
+    return;
+  }
+
+  const intervalMs = parsePositiveInt(
+    process.env.POLITICIAN_DOSSIER_REFRESH_INTERVAL_MS,
+    DEFAULT_DOSSIER_REFRESH_INTERVAL_MS,
+  );
+  const startupDelayMs = parsePositiveInt(
+    process.env.POLITICIAN_DOSSIER_REFRESH_STARTUP_DELAY_MS,
+    DEFAULT_DOSSIER_REFRESH_STARTUP_DELAY_MS,
+  );
+  const runOnStartup = process.env.POLITICIAN_DOSSIER_REFRESH_RUN_ON_STARTUP !== "false";
+
+  if (runOnStartup) {
+    setTimeout(() => {
+      void queueDailyPoliticianDossierRefreshCycle();
+    }, startupDelayMs);
+  }
+
+  globalThis.__transBrasilPoliticianDossierRefreshInterval = setInterval(() => {
+    void queueDailyPoliticianDossierRefreshCycle();
+  }, intervalMs);
+
+  console.info("[politicians-dossier-refresh] agendado", {
+    interval_ms: intervalMs,
+    startup_delay_ms: runOnStartup ? startupDelayMs : null,
+    run_on_startup: runOnStartup,
+  });
 }
 

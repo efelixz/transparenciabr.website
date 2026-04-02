@@ -5,7 +5,23 @@ import { handleDemo } from "./routes/demo";
 import { getExploreResults, getExploreSuggestions } from "./routes/explore";
 import { getIndicadores } from "./routes/indicadores";
 import { getLegislativeAgenda, getLegislativeItems, getLegislativeMatter } from "./routes/legislative";
-import { getPoliticianDetail, getPoliticianPhoto, getPoliticians } from "./routes/politicians";
+import {
+  getPoliticianDetail,
+  getPoliticianPhoto,
+  getPoliticianResolver,
+  getPoliticians,
+} from "./routes/politicians";
+import { getCurrentElectedOffices, getElectedOfficeCoverage } from "./routes/electedOffices";
+import {
+  enrichSinglePolitician,
+  enrichBatchPoliticians,
+  enrichAllPoliticians,
+  getFieldFillingStatus,
+  getEnrichmentAttempts,
+} from "./routes/dossier";
+import { registerScoringRoutes } from "./scoring/scoring-routes";
+import { scheduleScoringMaintenance } from "./scoring/scoring-maintenance";
+import { prewarmPoliticianDetails, scheduleDailyPoliticianDossierRefresh } from "./politicians";
 import { scheduleIndicatorRefresh } from "./updateIndicadores";
 
 export function createServer() {
@@ -28,10 +44,28 @@ export function createServer() {
   app.get("/api/legislativo/agenda", getLegislativeAgenda);
   app.get("/api/legislativo/materias/:id", getLegislativeMatter);
   app.get("/api/politicos", getPoliticians);
+  app.get("/api/politicos/resolver", getPoliticianResolver);
+  app.get("/api/politicos/cargos-em-exercicio", getCurrentElectedOffices);
+  app.get("/api/politicos/cobertura-exercicio", getElectedOfficeCoverage);
   app.get("/api/politicos/:slug/foto", getPoliticianPhoto);
   app.get("/api/politicos/:slug", getPoliticianDetail);
 
+  // Rotas de enriquecimento de dossiês
+  app.post("/api/dossier/enrich/:slug", enrichSinglePolitician);
+  app.post("/api/dossier/enrich-batch", enrichBatchPoliticians);
+  app.post("/api/dossier/enrich-all", enrichAllPoliticians);
+  app.get("/api/dossier/field-status", getFieldFillingStatus);
+  app.get("/api/dossier/attempts/:slug", getEnrichmentAttempts);
+
+  // Rotas de scoring de confiabilidade
+  registerScoringRoutes(app);
+
   scheduleIndicatorRefresh();
+  scheduleScoringMaintenance();
+  scheduleDailyPoliticianDossierRefresh();
+  setTimeout(() => {
+    void prewarmPoliticianDetails();
+  }, 2000);
 
   return app;
 }

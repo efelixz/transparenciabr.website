@@ -91,9 +91,57 @@ CREATE TABLE IF NOT EXISTS politician_field_values (
   UNIQUE(politician_slug, field_key, source_name, source_url)
 );
 
+CREATE TABLE IF NOT EXISTS politician_field_attempts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  politician_slug TEXT NOT NULL,
+  field_key TEXT NOT NULL,
+  query_text TEXT NOT NULL,
+  source_name TEXT NOT NULL,
+  source_url TEXT,
+  method TEXT NOT NULL,
+  result_status TEXT NOT NULL,
+  detail TEXT NOT NULL,
+  confidence REAL NOT NULL DEFAULT 0,
+  collected_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS sync_state (
   key TEXT PRIMARY KEY,
   value TEXT,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS elected_offices_current (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  politician_slug TEXT NOT NULL,
+  politician_id INTEGER,
+  source_house TEXT NOT NULL,
+  source TEXT NOT NULL,
+  office_code TEXT NOT NULL,
+  office_title TEXT NOT NULL,
+  office_scope TEXT NOT NULL,
+  office_level TEXT NOT NULL,
+  jurisdiction_code TEXT,
+  jurisdiction_name TEXT,
+  state TEXT,
+  election_year INTEGER,
+  election_status TEXT NOT NULL,
+  is_active INTEGER NOT NULL DEFAULT 1,
+  updated_at TEXT NOT NULL,
+  UNIQUE(politician_slug, office_code, jurisdiction_code)
+);
+
+CREATE TABLE IF NOT EXISTS elected_office_coverage (
+  office_code TEXT PRIMARY KEY,
+  office_title TEXT NOT NULL,
+  office_scope TEXT NOT NULL,
+  office_level TEXT NOT NULL,
+  target_total INTEGER NOT NULL,
+  covered_total INTEGER NOT NULL DEFAULT 0,
+  missing_total INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL,
+  source_summary TEXT NOT NULL,
+  notes TEXT,
   updated_at TEXT NOT NULL
 );
 
@@ -102,6 +150,11 @@ CREATE INDEX IF NOT EXISTS idx_politicians_party ON politicians(party_acronym);
 CREATE INDEX IF NOT EXISTS idx_politicians_state ON politicians(state);
 CREATE INDEX IF NOT EXISTS idx_politician_field_values_slug ON politician_field_values(politician_slug);
 CREATE INDEX IF NOT EXISTS idx_politician_field_values_field_key ON politician_field_values(field_key);
+CREATE INDEX IF NOT EXISTS idx_politician_field_attempts_slug ON politician_field_attempts(politician_slug);
+CREATE INDEX IF NOT EXISTS idx_politician_field_attempts_field_key ON politician_field_attempts(field_key);
+CREATE INDEX IF NOT EXISTS idx_elected_offices_current_office_code ON elected_offices_current(office_code);
+CREATE INDEX IF NOT EXISTS idx_elected_offices_current_scope ON elected_offices_current(office_scope);
+CREATE INDEX IF NOT EXISTS idx_elected_offices_current_active ON elected_offices_current(is_active);
 
 CREATE VIRTUAL TABLE IF NOT EXISTS politicians_fts USING fts5(
   slug UNINDEXED,

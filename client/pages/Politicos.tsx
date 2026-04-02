@@ -2,7 +2,16 @@ import Header from "@/components/Header";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Search, Star } from "lucide-react";
-import { PoliticianListItem, PoliticianListMeta } from "@shared/api";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ElectedOfficeCoverageResponse, PoliticianListItem, PoliticianListMeta } from "@shared/api";
+import {
+  fetchCoverage,
+  fetchPoliticiansList,
+  PoliticianListResponse,
+  prefetchPoliticianDetail,
+  prefetchPoliticianPhoto,
+  prefetchPoliticiansList,
+} from "@/lib/politicians-client";
 import {
   Pagination,
   PaginationContent,
@@ -31,14 +40,7 @@ function politicianPlaceholder(name: string) {
 
 type SortBy = "nome" | "risco" | "cargo";
 
-type PoliticianListResponse = {
-  items: PoliticianListItem[];
-  meta: PoliticianListMeta;
-  facets: {
-    parties: string[];
-    states: string[];
-  };
-};
+type CoverageState = ElectedOfficeCoverageResponse["overview"] | null;
 
 function buildPages(current: number, total: number) {
   if (total <= 7) {
@@ -57,6 +59,7 @@ export default function Politicos() {
   const [selectedParty, setSelectedParty] = useState<string | null>(null);
   const [selectedState, setSelectedState] = useState<string | null>(null);
   const [selectedHouse, setSelectedHouse] = useState<string | null>(null);
+  const [activeOnly, setActiveOnly] = useState(false);
   const [sortBy, setSortBy] = useState<SortBy>("nome");
   const [viewType, setViewType] = useState<"list" | "grid">("list");
   const [page, setPage] = useState(1);
@@ -72,11 +75,36 @@ export default function Politicos() {
     states: [],
   });
   const [loading, setLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [coverage, setCoverage] = useState<CoverageState>(null);
+
+  function buildCurrentParams(targetPage = page) {
+    const params = new URLSearchParams();
+    if (debouncedSearchQuery) params.set("search", debouncedSearchQuery);
+    if (selectedParty) params.set("party", selectedParty);
+    if (selectedState) params.set("state", selectedState);
+    if (selectedHouse) params.set("house", selectedHouse);
+    if (activeOnly) params.set("activeOnly", "true");
+    params.set("page", String(targetPage));
+    params.set("pageSize", "24");
+    return params;
+  }
+
+  function buildFallbackAllParams(targetPage = page) {
+    const params = buildCurrentParams(targetPage);
+    params.delete("activeOnly");
+    return params;
+  }
+
+  function prefetchPoliticianCard(politician: PoliticianListItem) {
+    prefetchPoliticianPhoto(politician.slug, politician.fotoUrl);
+    prefetchPoliticianDetail(politician.slug);
+  }
 
   useEffect(() => {
     setPage(1);
-  }, [debouncedSearchQuery, selectedParty, selectedState, selectedHouse]);
+  }, [debouncedSearchQuery, selectedParty, selectedState, selectedHouse, activeOnly]);
 
   useEffect(() => {
     const timeout = window.setTimeout(() => {
@@ -88,24 +116,21 @@ export default function Politicos() {
 
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
 
     async function load() {
       try {
-        setLoading(true);
-        const params = new URLSearchParams();
-        if (debouncedSearchQuery) params.set("search", debouncedSearchQuery);
-        if (selectedParty) params.set("party", selectedParty);
-        if (selectedState) params.set("state", selectedState);
-        if (selectedHouse) params.set("house", selectedHouse);
-        params.set("page", String(page));
-        params.set("pageSize", "24");
-
-        const response = await fetch(`/api/politicos?${params.toString()}`);
-        if (!response.ok) {
-          throw new Error("Falha ao carregar politicos.");
+        const hasVisibleItems = items.length > 0;
+        setLoading(!hasVisibleItems);
+        setIsRefreshing(hasVisibleItems);
+        let data = await fetchPoliticiansList(buildCurrentParams(), controller.signal);
+        if (
+          activeOnly &&
+          debouncedSearchQuery.trim().length >= 2 &&
+          (data.items?.length ?? 0) === 0
+        ) {
+          data = await fetchPoliticiansList(buildFallbackAllParams(), controller.signal);
         }
-
-        const data = (await response.json()) as PoliticianListResponse;
         if (active) {
           setItems(data.items ?? []);
           setMeta(
@@ -120,14 +145,13 @@ export default function Politicos() {
           setError(null);
         }
       } catch (_error) {
-        if (active) {
-          setItems([]);
-          setMeta({ page: 1, pageSize: 24, total: 0, totalPages: 1 });
+        if (active && !controller.signal.aborted) {
           setError("Nao foi possivel carregar os politicos agora.");
         }
       } finally {
         if (active) {
           setLoading(false);
+          setIsRefreshing(false);
         }
       }
     }
@@ -135,8 +159,45 @@ export default function Politicos() {
     void load();
     return () => {
       active = false;
+      controller.abort();
     };
-  }, [page, debouncedSearchQuery, selectedParty, selectedState, selectedHouse]);
+  }, [page, debouncedSearchQuery, selectedParty, selectedState, selectedHouse, activeOnly]);
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadCoverage() {
+      try {
+        const data = await fetchCoverage();
+        if (active) {
+          setCoverage(data.overview);
+        }
+      } catch {
+        if (active) {
+          setCoverage(null);
+        }
+      }
+    }
+
+    void loadCoverage();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (items.length === 0) {
+      return;
+    }
+
+    if (meta.page < meta.totalPages) {
+      prefetchPoliticiansList(buildCurrentParams(meta.page + 1));
+    }
+
+    for (const politician of items.slice(0, 8)) {
+      prefetchPoliticianCard(politician);
+    }
+  }, [items, meta.page, meta.totalPages]);
 
   const sortedPoliticians = [...items].sort((a, b) => {
     switch (sortBy) {
@@ -151,6 +212,7 @@ export default function Politicos() {
   });
 
   const pages = buildPages(meta.page, meta.totalPages);
+  const showInitialSkeleton = loading && items.length === 0;
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -164,6 +226,35 @@ export default function Politicos() {
               Indice com dados publicos sincronizados da Camara, Senado e TSE. A listagem agora
               suporta base muito maior com paginacao real.
             </p>
+
+            {coverage ? (
+              <div className="mb-8 grid gap-3 md:grid-cols-3">
+                <div className="rounded-lg border border-border bg-card p-4">
+                  <div className="text-xs uppercase tracking-wide text-muted-foreground">
+                    Cargos-alvo no Brasil
+                  </div>
+                  <div className="mt-2 text-2xl font-bold text-foreground">
+                    {coverage.targetPositions.toLocaleString("pt-BR")}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-border bg-card p-4">
+                  <div className="text-xs uppercase tracking-wide text-muted-foreground">
+                    Cargos cobertos hoje
+                  </div>
+                  <div className="mt-2 text-2xl font-bold text-foreground">
+                    {coverage.coveredPositions.toLocaleString("pt-BR")}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-border bg-card p-4">
+                  <div className="text-xs uppercase tracking-wide text-muted-foreground">
+                    Tipos de cargo cobertos
+                  </div>
+                  <div className="mt-2 text-2xl font-bold text-foreground">
+                    {coverage.coveredOfficeTypes}/{coverage.totalOfficeTypes}
+                  </div>
+                </div>
+              </div>
+            ) : null}
 
             <div className="relative max-w-2xl">
               <Search className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
@@ -180,7 +271,7 @@ export default function Politicos() {
 
         <section className="sticky top-24 z-40 border-b border-border/30 bg-background py-6 md:top-28">
           <div className="mx-auto max-w-7xl px-4 md:px-6">
-            <div className="mb-4 grid gap-4 md:grid-cols-5">
+            <div className="mb-4 grid gap-4 md:grid-cols-6">
               <div>
                 <label className="mb-2 block text-sm font-semibold text-muted-foreground">
                   Partido
@@ -235,6 +326,20 @@ export default function Politicos() {
 
               <div>
                 <label className="mb-2 block text-sm font-semibold text-muted-foreground">
+                  Mandato
+                </label>
+                <select
+                  value={activeOnly ? "ativos" : "todos"}
+                  onChange={(e) => setActiveOnly(e.target.value === "ativos")}
+                  className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                >
+                  <option value="todos">Todos</option>
+                  <option value="ativos">Somente em exercicio</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-2 block text-sm font-semibold text-muted-foreground">
                   Ordenar por
                 </label>
                 <select
@@ -277,8 +382,17 @@ export default function Politicos() {
               </div>
             </div>
 
-            <div className="text-sm text-muted-foreground">
-              {loading ? "Carregando..." : `${meta.total.toLocaleString("pt-BR")} politico(s) encontrados`}
+            <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+              <span>
+                {showInitialSkeleton
+                  ? "Carregando..."
+                  : `${meta.total.toLocaleString("pt-BR")} politico(s) encontrados`}
+              </span>
+              {isRefreshing ? (
+                <span className="rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
+                  Atualizando resultados...
+                </span>
+              ) : null}
             </div>
           </div>
         </section>
@@ -291,19 +405,78 @@ export default function Politicos() {
               </div>
             ) : null}
 
-            {!loading && sortedPoliticians.length === 0 ? (
+            {!showInitialSkeleton && sortedPoliticians.length === 0 ? (
               <div className="py-12 text-center">
                 <p className="text-lg text-muted-foreground">Nenhum politico encontrado.</p>
               </div>
             ) : null}
 
-            {viewType === "list" ? (
+            {showInitialSkeleton ? (
+              viewType === "list" ? (
+                <div className="space-y-4">
+                  {Array.from({ length: 6 }, (_, index) => (
+                    <div
+                      key={`politician-list-skeleton-${index}`}
+                      className="rounded-lg border border-border bg-card p-6"
+                    >
+                      <div className="flex gap-6">
+                        <Skeleton className="h-20 w-20 rounded-lg md:h-24 md:w-24" />
+                        <div className="min-w-0 flex-1 space-y-4">
+                          <div className="flex items-start justify-between gap-4">
+                            <div className="space-y-2">
+                              <Skeleton className="h-3 w-28" />
+                              <Skeleton className="h-7 w-56" />
+                              <div className="flex gap-2">
+                                <Skeleton className="h-6 w-16 rounded-full" />
+                                <Skeleton className="h-6 w-12 rounded-full" />
+                                <Skeleton className="h-6 w-20 rounded-full" />
+                              </div>
+                            </div>
+                            <Skeleton className="h-8 w-24 rounded-full" />
+                          </div>
+                          <Skeleton className="h-4 w-full" />
+                          <Skeleton className="h-4 w-10/12" />
+                          <div className="grid grid-cols-3 gap-4 md:gap-6">
+                            <Skeleton className="h-16 w-full rounded-lg" />
+                            <Skeleton className="h-16 w-full rounded-lg" />
+                            <Skeleton className="h-16 w-full rounded-lg" />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                  {Array.from({ length: 6 }, (_, index) => (
+                    <div
+                      key={`politician-grid-skeleton-${index}`}
+                      className="rounded-lg border border-border bg-card p-6"
+                    >
+                      <div className="mb-4 flex items-start justify-between">
+                        <Skeleton className="h-16 w-16 rounded-lg" />
+                        <Skeleton className="h-6 w-12 rounded-full" />
+                      </div>
+                      <Skeleton className="h-3 w-24" />
+                      <Skeleton className="mt-2 h-7 w-40" />
+                      <Skeleton className="mt-3 h-4 w-11/12" />
+                      <div className="mt-6 grid grid-cols-2 gap-4 border-t border-border/40 pt-4">
+                        <Skeleton className="h-16 w-full rounded-lg" />
+                        <Skeleton className="h-16 w-full rounded-lg" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )
+            ) : viewType === "list" ? (
               <div className="space-y-4">
                 {sortedPoliticians.map((politician) => (
                   <Link
                     key={politician.id}
                     to={`/politicos/${politician.slug}`}
                     className="group block rounded-lg border border-border bg-card p-6 transition hover:border-primary/50"
+                    onMouseEnter={() => prefetchPoliticianCard(politician)}
+                    onFocus={() => prefetchPoliticianCard(politician)}
                   >
                     <div className="flex gap-6">
                       <div className="flex-shrink-0">
@@ -396,12 +569,14 @@ export default function Politicos() {
                 ))}
               </div>
             ) : (
-              <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+              <div className={`grid gap-6 md:grid-cols-2 lg:grid-cols-3 ${isRefreshing ? "opacity-75" : ""}`}>
                 {sortedPoliticians.map((politician) => (
                   <Link
                     key={politician.id}
                     to={`/politicos/${politician.slug}`}
                     className="group rounded-lg border border-border bg-card p-6 transition hover:border-primary/50"
+                    onMouseEnter={() => prefetchPoliticianCard(politician)}
+                    onFocus={() => prefetchPoliticianCard(politician)}
                   >
                     <div className="mb-4 flex items-start justify-between">
                       {politician.fotoUrl || politician.slug ? (

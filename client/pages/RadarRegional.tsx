@@ -111,7 +111,7 @@ const radarData: Record<string, RadarState> = {
   SP: {
     nome: "Sao Paulo",
     sigla: "SP",
-    latLong: "23.5505° S, 46.6333° W",
+    latLong: "23.5505Â° S, 46.6333Â° W",
     dataExtracao: "30 mar 2026, 00:44",
     municipioPadrao: "Sao Paulo",
     heroTitle: "Radar Regional de Sao Paulo",
@@ -286,7 +286,7 @@ const radarData: Record<string, RadarState> = {
   RJ: {
     nome: "Rio de Janeiro",
     sigla: "RJ",
-    latLong: "22.9068° S, 43.1729° W",
+    latLong: "22.9068Â° S, 43.1729Â° W",
     dataExtracao: "30 mar 2026, 00:44",
     municipioPadrao: "Rio de Janeiro",
     heroTitle: "Radar Regional do Rio de Janeiro",
@@ -1001,7 +1001,7 @@ export default function RadarRegional() {
                               </Badge>
                             </div>
                             <div className="text-sm text-slate-300">{work.orgao}</div>
-                            <div className="text-xs text-slate-500">{work.municipio} • Fonte base: {work.fonte}</div>
+                            <div className="text-xs text-slate-500">{work.municipio} â€¢ Fonte base: {work.fonte}</div>
                           </div>
 
                           <div className="grid gap-2 text-right">
@@ -1165,7 +1165,7 @@ export default function RadarRegional() {
                       <Users className="h-4 w-4 text-cyan-200" />
                     </div>
                     <div className="text-lg font-semibold text-white">{person.nome}</div>
-                    <div className="mt-1 text-sm text-slate-300">{person.cargo} • {person.partido}</div>
+                    <div className="mt-1 text-sm text-slate-300">{person.cargo} â€¢ {person.partido}</div>
                     <div className="mt-4 flex gap-2">
                       <Button asChild size="sm" className="rounded-full bg-white text-slate-950 hover:bg-slate-100">
                         <Link to={person.perfil}>Ver dossie</Link>
@@ -1298,7 +1298,7 @@ export default function RadarRegional() {
 
       <footer className="border-t border-slate-800/80 bg-slate-950/80 py-10 text-center text-xs text-slate-500">
         <div className="mx-auto max-w-7xl px-4 md:px-6">
-          Radar Regional • dado oficial, leitura explicada e caminhos de auditoria para cidadania e jornalismo.
+          Radar Regional â€¢ dado oficial, leitura explicada e caminhos de auditoria para cidadania e jornalismo.
         </div>
       </footer>
     </div>

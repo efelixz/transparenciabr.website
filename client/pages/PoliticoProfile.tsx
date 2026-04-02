@@ -1,10 +1,12 @@
 import Header from "@/components/Header";
+import ScoringCard from "@/components/ScoringCard";
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { AlertCircle, ExternalLink, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { fetchPoliticianDetail, prefetchPoliticianPhoto } from "@/lib/politicians-client";
 import {
   Dialog,
   DialogContent,
@@ -12,14 +14,27 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { PoliticianDetailResponse, PoliticianSection } from "@shared/api";
+import { PoliticianDetailResponse, PoliticianFieldAttempt, PoliticianSection } from "@shared/api";
 
-type TabType = "visao-geral" | "relacoes" | "integridade" | "noticias";
+type TabType = "visao-geral" | "relacoes" | "integridade" | "noticias" | "coleta";
 
 type SectionItem = PoliticianSection["itens"][number];
+type AttemptEntry = {
+  fieldKey: string;
+  attempts: PoliticianFieldAttempt[];
+  latest: PoliticianFieldAttempt;
+};
 
 function politicianImageSrc(slug: string | undefined, fotoUrl: string | null) {
   return fotoUrl ?? (slug ? `/api/politicos/${slug}/foto` : null);
+}
+
+function sectionLooksSparse(section: PoliticianSection | undefined) {
+  if (!section || !Array.isArray(section.itens) || section.itens.length === 0) {
+    return true;
+  }
+
+  return section.itens.every((item) => typeof item === "string");
 }
 
 function politicianPlaceholder(name: string) {
@@ -50,6 +65,11 @@ function renderSectionItem(item: SectionItem, key: string, dense = false) {
           <p className="font-medium text-foreground">{item.label}</p>
           {item.descricao ? (
             <p className="mt-1 text-sm leading-6 text-muted-foreground">{item.descricao}</p>
+          ) : null}
+          {item.origemDados || item.confiabilidade ? (
+            <p className="mt-2 text-xs leading-5 text-muted-foreground">
+              Origem: {item.origemDados ?? "nao informada"} • Confiabilidade: {item.confiabilidade ?? "nao informada"}
+            </p>
           ) : null}
         </div>
         {item.value ? <span className="text-sm font-semibold text-foreground">{item.value}</span> : null}
@@ -154,33 +174,186 @@ function riskLegend(level: string) {
   return "Alta confiabilidade significa que, nesta leitura, houve menos sinais publicos negativos relevantes nas bases oficiais e nas fontes jornalisticas filtradas.";
 }
 
+function shouldRequestFullEnrichment(data: PoliticianDetailResponse) {
+  const attemptGroups = data.detalhe.dossieMeta?.tentativasPorCampo ?? {};
+  if (Object.keys(attemptGroups).length === 0) {
+    return true;
+  }
+
+  const detail = data.detalhe;
+  if (
+    !detail.dataNascimento ||
+    !detail.estadoNascimento ||
+    !detail.naturalidade ||
+    !detail.cpf ||
+    !detail.identificadoresPublicos?.idNoTse ||
+    detail.identificadoresPublicos?.situacaoEleitoral === "N/D"
+  ) {
+    return true;
+  }
+
+  return [
+    detail.patrimonioDeclarado,
+    detail.historicoDeTrabalho,
+    detail.familiaresLigados,
+    detail.contratosPublicos,
+    detail.licitacoes,
+    detail.movimentacoesSuspeitas,
+    detail.historicoProcessosEInvestigacoes,
+    detail.processos,
+    detail.usoDeVerbaPublica,
+    detail.privilegiosERegalias,
+    detail.presencaPlenario,
+    detail.deteccaoProxyEmpresaFachada,
+    detail.analiseNoticiasEscandalos,
+  ].some(sectionLooksSparse);
+}
+
+function humanizeFieldKey(fieldKey: string) {
+  return fieldKey
+    .replace(/_/g, " ")
+    .replace(/\b\w/g, (char) => char.toUpperCase());
+}
+
+function attemptBadgeVariant(result: PoliticianFieldAttempt["resultado"]): "secondary" | "outline" {
+  return result === "preenchido" ? "secondary" : "outline";
+}
+
+function attemptMethodLabel(method: PoliticianFieldAttempt["metodo"]) {
+  return method.replace(/_/g, " ");
+}
+
+function FieldAttemptCard({ entry }: { entry: AttemptEntry }) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className="w-full text-left">
+        <Card className="h-full p-5 transition hover:border-primary/40 hover:bg-secondary/20">
+          <div className="mb-3 flex items-start justify-between gap-3">
+            <div>
+              <h4 className="text-base font-semibold">{humanizeFieldKey(entry.fieldKey)}</h4>
+              <p className="mt-1 text-sm text-muted-foreground">{entry.latest.fonteNome}</p>
+            </div>
+            <Badge variant={attemptBadgeVariant(entry.latest.resultado)}>{entry.latest.resultado}</Badge>
+          </div>
+          <p className="text-sm leading-6 text-muted-foreground">{entry.latest.detalhe}</p>
+          <div className="mt-4 flex flex-wrap gap-2 text-xs text-muted-foreground">
+            <Badge variant="outline">{entry.attempts.length} tentativa(s)</Badge>
+            <Badge variant="outline">{attemptMethodLabel(entry.latest.metodo)}</Badge>
+            <Badge variant="outline">Conf. {Math.round(entry.latest.confidence * 100)}%</Badge>
+          </div>
+        </Card>
+      </button>
+
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-h-[85vh] max-w-4xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{humanizeFieldKey(entry.fieldKey)}</DialogTitle>
+            <DialogDescription>
+              Historico completo de tentativas para este campo.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            {entry.attempts.map((attempt, index) => (
+              <div
+                key={`${entry.fieldKey}-${attempt.coletadoEm}-${index}`}
+                className="rounded-lg border border-border/40 p-4"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant={attemptBadgeVariant(attempt.resultado)}>{attempt.resultado}</Badge>
+                  <Badge variant="outline">{attemptMethodLabel(attempt.metodo)}</Badge>
+                  <Badge variant="outline">Conf. {Math.round(attempt.confidence * 100)}%</Badge>
+                </div>
+                <p className="mt-3 text-sm font-medium text-foreground">{attempt.fonteNome}</p>
+                <p className="mt-1 text-sm text-muted-foreground">{attempt.consulta}</p>
+                <p className="mt-2 text-sm leading-6 text-muted-foreground">{attempt.detalhe}</p>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Coletado em {new Date(attempt.coletadoEm).toLocaleString("pt-BR")}
+                </p>
+                {attempt.fonteUrl ? (
+                  <a
+                    href={attempt.fonteUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-3 inline-flex items-center gap-2 text-sm text-primary"
+                  >
+                    <ExternalLink className="h-4 w-4" />
+                    Abrir fonte
+                  </a>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
 export default function PoliticoProfile() {
   const { id } = useParams();
   const [activeTab, setActiveTab] = useState<TabType>("visao-geral");
   const [politician, setPolitician] = useState<PoliticianDetailResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [enriching, setEnriching] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
 
     async function load() {
       try {
         setLoading(true);
-        const response = await fetch(`/api/politicos/${id}`);
-        if (!response.ok) {
-          throw new Error("Falha ao carregar dossie.");
+        const timeout = window.setTimeout(() => controller.abort(), 20000);
+        let data: PoliticianDetailResponse;
+        try {
+          data = await fetchPoliticianDetail(id!, {
+            signal: controller.signal,
+            enrich: "default",
+          });
+        } catch (error) {
+          if (controller.signal.aborted) {
+            throw error;
+          }
+          await new Promise((resolve) => window.setTimeout(resolve, 400));
+          data = await fetchPoliticianDetail(id!, {
+            signal: controller.signal,
+            enrich: "default",
+          });
         }
-
-        const data = (await response.json()) as PoliticianDetailResponse;
+        window.clearTimeout(timeout);
         if (active) {
           setPolitician(data);
           setError(null);
         }
+
+        if (active && shouldRequestFullEnrichment(data)) {
+          setEnriching(true);
+          try {
+            const enrichedData = await fetchPoliticianDetail(id!, {
+              signal: controller.signal,
+              enrich: "full",
+            });
+            if (active) {
+              setPolitician(enrichedData);
+            }
+          } catch (_error) {
+            // keep the fast dossier on screen if aggressive enrichment fails or times out
+          } finally {
+            if (active) {
+              setEnriching(false);
+            }
+          }
+        } else if (active) {
+          setEnriching(false);
+        }
       } catch (_error) {
-        if (active) {
+        if (active && !controller.signal.aborted) {
           setPolitician(null);
           setError("Nao foi possivel carregar este politico.");
+          setEnriching(false);
         }
       } finally {
         if (active) {
@@ -195,8 +368,17 @@ export default function PoliticoProfile() {
 
     return () => {
       active = false;
+      controller.abort();
     };
   }, [id]);
+
+  useEffect(() => {
+    if (!politician) {
+      return;
+    }
+
+    prefetchPoliticianPhoto(politician.slug, politician.fotoUrl);
+  }, [politician]);
 
   const tabs = useMemo(
     () => [
@@ -204,6 +386,7 @@ export default function PoliticoProfile() {
       { id: "relacoes" as const, label: "Relacoes" },
       { id: "integridade" as const, label: "Integridade" },
       { id: "noticias" as const, label: "Noticias" },
+      { id: "coleta" as const, label: "Coleta" },
     ],
     [],
   );
@@ -223,6 +406,28 @@ export default function PoliticoProfile() {
       })
       .slice(0, 10);
   }, [politician]);
+  const attemptEntries = useMemo(() => {
+    const groups = politician?.detalhe.dossieMeta?.tentativasPorCampo ?? {};
+    return Object.entries(groups)
+      .map(([fieldKey, attempts]) => ({
+        fieldKey,
+        attempts,
+        latest: attempts[attempts.length - 1],
+      }))
+      .filter((entry) => Boolean(entry.latest))
+      .sort((left, right) => {
+        const leftMissing = left.latest.resultado === "preenchido" ? 1 : 0;
+        const rightMissing = right.latest.resultado === "preenchido" ? 1 : 0;
+        if (leftMissing !== rightMissing) {
+          return leftMissing - rightMissing;
+        }
+        return left.fieldKey.localeCompare(right.fieldKey, "pt-BR");
+      });
+  }, [politician]);
+  const unresolvedAttemptEntries = useMemo(
+    () => attemptEntries.filter((entry) => entry.latest.resultado !== "preenchido"),
+    [attemptEntries],
+  );
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -236,6 +441,14 @@ export default function PoliticoProfile() {
         {error ? (
           <div className="mx-auto max-w-7xl px-4 py-16 md:px-6">
             <Card className="border-destructive/40 p-6 text-destructive">{error}</Card>
+          </div>
+        ) : null}
+
+        {enriching && politician ? (
+          <div className="mx-auto max-w-7xl px-4 pt-4 md:px-6">
+            <Card className="border-primary/30 bg-primary/5 p-4 text-sm text-muted-foreground">
+              Enriquecendo campos faltantes em segundo plano com fontes externas confiaveis.
+            </Card>
           </div>
         ) : null}
 
@@ -368,6 +581,58 @@ export default function PoliticoProfile() {
                       consultadas para aquele bloco, em vez de parecer que tudo veio de uma base só.
                     </p>
                   </Card>
+
+                  <Card className="mb-8 p-5">
+                    <div className="mb-4 flex items-center justify-between gap-3">
+                      <div>
+                        <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                          Auditoria de coleta
+                        </p>
+                        <p className="mt-1 text-lg font-semibold text-foreground">
+                          Campos auditados e lacunas restantes
+                        </p>
+                      </div>
+                      <Badge variant="outline">{attemptEntries.length} campos</Badge>
+                    </div>
+                    <div className="grid gap-4 md:grid-cols-4">
+                      <div className="rounded-lg border border-border/40 p-4">
+                        <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                          Completude
+                        </p>
+                        <p className="mt-2 text-2xl font-bold">
+                          {politician.detalhe.dossieMeta?.completudePercentual ?? 0}%
+                        </p>
+                      </div>
+                      <div className="rounded-lg border border-border/40 p-4">
+                        <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                          Preenchidos
+                        </p>
+                        <p className="mt-2 text-2xl font-bold">
+                          {politician.detalhe.dossieMeta?.camposPreenchidos ?? 0}
+                        </p>
+                      </div>
+                      <div className="rounded-lg border border-border/40 p-4">
+                        <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                          Faltantes
+                        </p>
+                        <p className="mt-2 text-2xl font-bold">
+                          {politician.detalhe.dossieMeta?.camposFaltantes ?? 0}
+                        </p>
+                      </div>
+                      <div className="rounded-lg border border-border/40 p-4">
+                        <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                          Em aberto
+                        </p>
+                        <p className="mt-2 text-2xl font-bold">{unresolvedAttemptEntries.length}</p>
+                      </div>
+                    </div>
+                    <p className="mt-4 text-sm leading-6 text-muted-foreground">
+                      Cada campo passa por banco local, aliases, busca aproximada e fontes externas
+                      antes de permanecer vazio. O historico completo fica na aba Coleta.
+                    </p>
+                  </Card>
+
+                  <ScoringCard slug={politician.slug} />
 
                   <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
                     <Card className="p-4">
@@ -686,6 +951,31 @@ export default function PoliticoProfile() {
                         </p>
                       )}
                     </Card>
+                  </div>
+                ) : null}
+
+                {activeTab === "coleta" ? (
+                  <div className="space-y-6">
+                    <Card className="p-6">
+                      <h3 className="mb-3 text-lg font-bold">Rastro de coleta por campo</h3>
+                      <p className="text-sm leading-6 text-muted-foreground">
+                        Esta trilha mostra o que o sistema tentou em cada campo, qual consulta foi
+                        usada, qual fonte respondeu e por que o valor foi aceito, rejeitado ou
+                        permaneceu vazio.
+                      </p>
+                    </Card>
+
+                    {attemptEntries.length > 0 ? (
+                      <div className="grid gap-6 lg:grid-cols-2">
+                        {attemptEntries.map((entry) => (
+                          <FieldAttemptCard key={entry.fieldKey} entry={entry} />
+                        ))}
+                      </div>
+                    ) : (
+                      <Card className="p-6 text-sm text-muted-foreground">
+                        Nenhuma tentativa por campo foi registrada neste dossie ainda.
+                      </Card>
+                    )}
                   </div>
                 ) : null}
               </div>
