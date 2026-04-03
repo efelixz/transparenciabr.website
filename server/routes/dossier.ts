@@ -4,8 +4,17 @@
 
 import { RequestHandler } from "express";
 import { PoliticianDossierEnricher } from "../dossier/dossier-enricher";
+import { getPgPool } from "../postgres/client";
 
 const enricher = new PoliticianDossierEnricher();
+
+function usePostgresProvider() {
+  return (process.env.DB_PROVIDER || "sqlite") === "postgres";
+}
+
+function usePostgresOnlyMode() {
+  return usePostgresProvider() && (process.env.ALLOW_SQLITE_FALLBACK || "false") !== "true";
+}
 
 /**
  * POST /api/dossier/enrich/:slug
@@ -133,7 +142,13 @@ export const enrichAllPoliticians: RequestHandler = async (req, res) => {
  */
 export const getFieldFillingStatus: RequestHandler = async (req, res) => {
   try {
-    const db = require("../db").openDb();
+    if (!usePostgresProvider()) {
+      res.status(501).json({
+        success: false,
+        error: "Endpoint disponível apenas em DB_PROVIDER=postgres.",
+      });
+      return;
+    }
 
     const fields = [
       "full_name",
@@ -156,19 +171,26 @@ export const getFieldFillingStatus: RequestHandler = async (req, res) => {
 
     const status = [];
 
+    const pool = getPgPool();
+
     for (const field of fields) {
       try {
-        const result = db
-          .prepare(
-            `SELECT 
-            COUNT(*) as total,
-            SUM(CASE WHEN ${field} IS NOT NULL AND ${field} != '' THEN 1 ELSE 0 END) as filled
-          FROM politicians`
+        const result = (
+          await pool.query<{
+            total: string;
+            filled: string;
+          }>(
+            `
+              SELECT
+                COUNT(*)::text as total,
+                SUM(CASE WHEN ${field} IS NOT NULL AND ${field}::text <> '' THEN 1 ELSE 0 END)::text as filled
+              FROM politicians
+            `,
           )
-          .get() as any;
+        ).rows[0];
 
-        const total = result.total || 0;
-        const filled = result.filled || 0;
+        const total = Number(result?.total || 0);
+        const filled = Number(result?.filled || 0);
         const percentage = total > 0 ? ((filled / total) * 100).toFixed(2) : "0.00";
 
         status.push({
@@ -218,18 +240,38 @@ export const getFieldFillingStatus: RequestHandler = async (req, res) => {
  */
 export const getEnrichmentAttempts: RequestHandler = async (req, res) => {
   try {
-    const slug = Array.isArray(req.params.slug) ? req.params.slug[0] : req.params.slug;
-    const db = require("../db").openDb();
+    if (!usePostgresProvider()) {
+      res.status(501).json({
+        success: false,
+        error: "Endpoint disponível apenas em DB_PROVIDER=postgres.",
+      });
+      return;
+    }
 
-    const attempts = db
-      .prepare(
-        `
-        SELECT * FROM politician_field_attempts 
-        WHERE politician_slug = ?
-        ORDER BY collected_at DESC
+    const slug = Array.isArray(req.params.slug) ? req.params.slug[0] : req.params.slug;
+
+    const pool = getPgPool();
+    const result = await pool.query(
       `
-      )
-      .all(slug);
+        SELECT
+          p.slug as politician_slug,
+          pfa.field_key,
+          null::text as query_text,
+          pfa.source_name,
+          pfa.source_url,
+          null::text as method,
+          pfa.attempt_status as result_status,
+          pfa.error_message as detail,
+          0::double precision as confidence,
+          pfa.attempted_at as collected_at
+        FROM politician_field_attempts pfa
+        JOIN politicians p ON p.id = pfa.politician_id
+        WHERE p.slug = $1
+        ORDER BY pfa.attempted_at DESC
+      `,
+      [slug],
+    );
+    const attempts = result.rows as any[];
 
     res.json({
       success: true,

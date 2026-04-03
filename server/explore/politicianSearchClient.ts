@@ -1,5 +1,5 @@
 import type { PoliticianListItem } from "@shared/api";
-import { getPoliticianFacets, listPoliticians } from "../politicians";
+import { getPoliticianFacets, listPoliticians } from "../postgres/politiciansReadAdapter";
 
 export interface PoliticianSearchParams {
   query?: string;

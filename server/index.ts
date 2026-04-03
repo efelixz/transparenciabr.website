@@ -19,10 +19,54 @@ import {
   getFieldFillingStatus,
   getEnrichmentAttempts,
 } from "./routes/dossier";
+import {
+  getCacheNamespaceVersionRoute,
+  getInfraStatus,
+  getCacheMetrics,
+  getMissingRequiredFields,
+  postBumpCacheNamespaceVersionRoute,
+  postEnqueueMissingRequiredFields,
+  postResetCacheMetrics,
+  postRefreshProfileCache,
+  postRunEnrichmentWorker,
+} from "./routes/infra";
 import { registerScoringRoutes } from "./scoring/scoring-routes";
 import { scheduleScoringMaintenance } from "./scoring/scoring-maintenance";
-import { prewarmPoliticianDetails, scheduleDailyPoliticianDossierRefresh } from "./politicians";
 import { scheduleIndicatorRefresh } from "./updateIndicadores";
+import { processQueuedEnrichmentJobs } from "./postgres/enrichment";
+
+function usePostgresOnlyMode() {
+  return (process.env.DB_PROVIDER || "sqlite") === "postgres" && (process.env.ALLOW_SQLITE_FALLBACK || "false") !== "true";
+}
+
+function setupPostgresEnrichmentWorker() {
+  const provider = process.env.DB_PROVIDER || "sqlite";
+  const enabled = (process.env.ENRICHMENT_WORKER_ENABLED || "false") === "true";
+
+  if (provider !== "postgres" || !enabled) {
+    return;
+  }
+
+  const intervalMs = Number(process.env.ENRICHMENT_WORKER_INTERVAL_MS || 30000);
+  const batchSize = Number(process.env.ENRICHMENT_WORKER_BATCH_SIZE || 100);
+
+  setInterval(() => {
+    void processQueuedEnrichmentJobs(batchSize)
+      .then((summary) => {
+        if (summary.picked > 0) {
+          console.log("[enrichment-worker] ciclo concluido", summary);
+        }
+      })
+      .catch((error) => {
+        console.error("[enrichment-worker] falha no ciclo:", error);
+      });
+  }, Math.max(intervalMs, 5000));
+
+  console.log("[enrichment-worker] agendado", {
+    interval_ms: Math.max(intervalMs, 5000),
+    batch_size: batchSize,
+  });
+}
 
 export function createServer() {
   const app = express();
@@ -35,6 +79,15 @@ export function createServer() {
     const ping = process.env.PING_MESSAGE ?? "ping";
     res.json({ message: ping });
   });
+  app.get("/api/infra/status", getInfraStatus);
+  app.get("/api/infra/cache/metrics", getCacheMetrics);
+  app.post("/api/infra/cache/metrics/reset", postResetCacheMetrics);
+  app.get("/api/infra/cache/namespace", getCacheNamespaceVersionRoute);
+  app.post("/api/infra/cache/namespace/bump", postBumpCacheNamespaceVersionRoute);
+  app.get("/api/infra/enrichment/missing-required", getMissingRequiredFields);
+  app.post("/api/infra/enrichment/enqueue-missing", postEnqueueMissingRequiredFields);
+  app.post("/api/infra/enrichment/run-worker", postRunEnrichmentWorker);
+  app.post("/api/infra/profile-cache/refresh", postRefreshProfileCache);
 
   app.get("/api/demo", handleDemo);
   app.get("/api/explore", getExploreResults);
@@ -62,10 +115,7 @@ export function createServer() {
 
   scheduleIndicatorRefresh();
   scheduleScoringMaintenance();
-  scheduleDailyPoliticianDossierRefresh();
-  setTimeout(() => {
-    void prewarmPoliticianDetails();
-  }, 2000);
+  setupPostgresEnrichmentWorker();
 
   return app;
 }

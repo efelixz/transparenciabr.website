@@ -5,7 +5,7 @@
 
 import axios from "axios";
 import { createHash } from "crypto";
-import { openDb } from "../db";
+import { getPgPool } from "../postgres/client";
 import { SourceAttempt } from "./dossier-sources";
 
 // ============================================================================
@@ -40,6 +40,14 @@ function levenshteinDistance(a: string, b: string): number {
   }
 
   return matrix[aLen][bLen];
+}
+
+function usePostgresProvider() {
+  return (process.env.DB_PROVIDER || "sqlite") === "postgres";
+}
+
+function usePostgresOnlyMode() {
+  return usePostgresProvider() && (process.env.ALLOW_SQLITE_FALLBACK || "false") !== "true";
 }
 
 // ============================================================================
@@ -117,42 +125,49 @@ export const AliasStrategy: FieldResolutionStrategy = {
 
     if (current) return attempt; // Se já tem valor, pula
 
-    const db = openDb();
     const displayName = politicianData.display_name || "";
 
-    // Gera variações do nome
-    const nameVariations = [
-      displayName,
-      displayName.split(" ")[0], // Primeiro nome
-      displayName.toUpperCase(),
-      displayName.toLowerCase(),
-      displayName.replace(/[àáâãä]/gi, "a").replace(/[èéêë]/gi, "e"),
-    ];
-
-    for (const variation of nameVariations) {
-      attempt.attempts++;
-
+    if (usePostgresProvider()) {
       try {
-        // Busca outras variações no banco que podem ter o mesmo campo preenchido
-        const similar = db
-          .prepare(
-            `
-          SELECT DISTINCT ${field}
-          FROM politicians
-          WHERE display_name LIKE ? AND ${field} IS NOT NULL
-          LIMIT 1
-        `
-          )
-          .get(`%${variation}%`);
+        const pool = getPgPool();
 
-        if (similar && similar[field]) {
-          attempt.found = true;
-          attempt.value = similar[field];
-          attempt.confidence = 0.65;
-          break;
+        for (const variation of [
+          displayName,
+          displayName.split(" ")[0],
+          displayName.toUpperCase(),
+          displayName.toLowerCase(),
+          displayName.replace(/[àáâãä]/gi, "a").replace(/[èéêë]/gi, "e"),
+        ]) {
+          attempt.attempts++;
+
+          try {
+            const result = await pool.query<Record<string, unknown>>(
+              `
+                SELECT DISTINCT ${field} as value
+                FROM politicians
+                WHERE display_name ILIKE $1
+                  AND ${field} IS NOT NULL
+                LIMIT 1
+              `,
+              [`%${variation}%`],
+            );
+
+            const value = result.rows[0]?.value;
+            if (value !== undefined && value !== null && `${value}` !== "") {
+              attempt.found = true;
+              attempt.value = `${value}`;
+              attempt.confidence = 0.65;
+              return attempt;
+            }
+          } catch (_error) {
+            // Coluna pode não existir ou falhar no PostgreSQL; segue tentando.
+          }
         }
       } catch (error) {
-        //Coluna pode não existir
+        attempt.error = error instanceof Error ? error.message : "Unknown error";
+        if (usePostgresOnlyMode()) {
+          return attempt;
+        }
       }
     }
 
@@ -183,21 +198,24 @@ export const FuzzyMatchStrategy: FieldResolutionStrategy = {
 
     if (current) return attempt;
 
-    const db = openDb();
     const displayName = politicianData.display_name || "";
 
     try {
       // Busca registros com nomes similares
-      const candidates = db
-        .prepare(
+      const candidates = (
+        await getPgPool().query(
           `
-        SELECT DISTINCT slug, display_name, ${field}
-        FROM politicians
-        WHERE ${field} IS NOT NULL
-        LIMIT 100
-      `
+            SELECT DISTINCT slug, display_name, ${field} as field_value
+            FROM politicians
+            WHERE ${field} IS NOT NULL
+            LIMIT 100
+          `,
         )
-        .all() as any[];
+      ).rows.map((row) => ({
+        slug: row.slug,
+        display_name: row.display_name,
+        fieldValue: row.field_value,
+      }));
 
       let bestMatch = null;
       let bestDistance = 3; // Máximo de edições
@@ -205,9 +223,10 @@ export const FuzzyMatchStrategy: FieldResolutionStrategy = {
       for (const candidate of candidates) {
         attempt.attempts++;
 
+        const candidateFieldValue = candidate.fieldValue ?? candidate[field];
         const distance = levenshteinDistance(displayName, candidate.display_name);
 
-        if (distance < bestDistance && candidate[field]) {
+        if (distance < bestDistance && candidateFieldValue) {
           bestDistance = distance;
           bestMatch = candidate;
         }
@@ -215,7 +234,7 @@ export const FuzzyMatchStrategy: FieldResolutionStrategy = {
 
       if (bestMatch) {
         attempt.found = true;
-        attempt.value = bestMatch[field];
+        attempt.value = bestMatch.fieldValue ?? bestMatch[field];
         // Confiança inversamente proporcional a distância
         attempt.confidence = Math.max(
           0.4,

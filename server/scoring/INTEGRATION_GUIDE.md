@@ -16,21 +16,11 @@ O sistema de Scoring foi implementado de forma modular em `/server/scoring/` e f
 
 ### 1. Aplicar Migrações do BD
 
-No arquivo `server/index.ts`, logo após inicializar o banco:
+No arquivo `server/index.ts`, após inicializar o provedor de banco:
 
 ```typescript
-import Database from "better-sqlite3";
-import { applyScoringSchemaMigrations } from "./scoring/scoring-schema";
-
-const db = new Database(DB_PATH);
-
-// Aplica migrações do schema
-try {
-  applyScoringSchemaMigrations(db);
-  console.log("✅ Schema de scoring aplicado com sucesso");
-} catch (error) {
-  console.error("⚠️ Erro ao aplicar schema de scoring:", error);
-}
+// Em PostgreSQL-only, aplique o schema via script:
+// npm run db:pg:migrate
 ```
 
 ### 2. Registrar Rotas de Score

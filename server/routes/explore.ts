@@ -1,6 +1,29 @@
 import { RequestHandler } from "express";
 import type { ExploreFilterState } from "@shared/api";
 import { exploreSearchService } from "../explore/exploreSearchService";
+import { getCacheNamespaceVersion, getJsonCache, setJsonCache } from "../cache/redis";
+
+const EXPLORE_RESULTS_TTL_SECONDS = Number(process.env.REDIS_EXPLORE_RESULTS_TTL_SECONDS || 30);
+const EXPLORE_SUGGESTIONS_TTL_SECONDS = Number(
+  process.env.REDIS_EXPLORE_SUGGESTIONS_TTL_SECONDS || 45,
+);
+
+function cacheKey(prefix: string, namespaceVersion: string, rawQuery: Record<string, unknown>) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(rawQuery)) {
+    if (value === undefined || value === null) {
+      continue;
+    }
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        params.append(key, String(item));
+      }
+    } else {
+      params.set(key, String(value));
+    }
+  }
+  return `${prefix}:v${namespaceVersion}:${params.toString()}`;
+}
 
 function parseNumber(value: unknown, fallback: number) {
   const parsed = Number(value);
@@ -37,7 +60,18 @@ function parseFilters(query: Record<string, unknown>): ExploreFilterState {
 
 export const getExploreResults: RequestHandler = async (req, res) => {
   try {
+    const namespaceVersion = await getCacheNamespaceVersion("explore");
+    const key = cacheKey("api:explore:results", namespaceVersion, req.query as Record<string, unknown>);
+    const cached = await getJsonCache<any>(key);
+    if (cached) {
+      res.setHeader("Cache-Control", "public, max-age=15, stale-while-revalidate=60");
+      res.json(cached);
+      return;
+    }
+
     const payload = await exploreSearchService.search(parseFilters(req.query as Record<string, unknown>));
+    await setJsonCache(key, payload, EXPLORE_RESULTS_TTL_SECONDS);
+    res.setHeader("Cache-Control", "public, max-age=15, stale-while-revalidate=60");
     res.json(payload);
   } catch (error: any) {
     res.status(502).json({
@@ -49,7 +83,18 @@ export const getExploreResults: RequestHandler = async (req, res) => {
 
 export const getExploreSuggestions: RequestHandler = async (req, res) => {
   try {
+    const namespaceVersion = await getCacheNamespaceVersion("explore");
+    const key = cacheKey("api:explore:suggestions", namespaceVersion, req.query as Record<string, unknown>);
+    const cached = await getJsonCache<any>(key);
+    if (cached) {
+      res.setHeader("Cache-Control", "public, max-age=20, stale-while-revalidate=90");
+      res.json(cached);
+      return;
+    }
+
     const payload = await exploreSearchService.suggest(parseFilters(req.query as Record<string, unknown>));
+    await setJsonCache(key, payload, EXPLORE_SUGGESTIONS_TTL_SECONDS);
+    res.setHeader("Cache-Control", "public, max-age=20, stale-while-revalidate=90");
     res.json(payload);
   } catch (error: any) {
     res.status(502).json({

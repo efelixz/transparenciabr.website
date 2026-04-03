@@ -3,15 +3,19 @@
  */
 
 import { RequestHandler } from "express";
-import { openDb } from "../db";
 import { validateProfileScoreInput, calculateProfileScoreWithAudit } from "./scoring-orchestrator";
 import {
-  saveProfileScore,
   getProfileScore,
-  getProfileScoreHistory,
-  getScoreAudit,
-  getScoringStatistics,
 } from "./scoring-persistence";
+import {
+  getProfileScoreHistoryPg,
+  getProfileScorePg,
+  getScoreAuditPg,
+  getScoringStatisticsPg,
+  listPoliticiansWithoutScorePg,
+  saveProfileScorePg,
+} from "./scoring-persistence-postgres";
+import { getPgPool } from "../postgres/client";
 import {
   ensureRequiredFieldsColumns,
   finalizeRequiredFieldsAsNotFound,
@@ -265,17 +269,50 @@ function resolveSlugParam(value: string | string[] | undefined): string {
   return Array.isArray(value) ? value[0] ?? "" : value ?? "";
 }
 
-function parseIsoDateMs(value: string | null | undefined): number | null {
+function parseIsoDateMs(value: string | Date | null | undefined): number | null {
   if (!value) {
     return null;
   }
 
-  const parsed = Date.parse(value);
+  const parsed = Date.parse(value instanceof Date ? value.toISOString() : value);
   if (!Number.isFinite(parsed)) {
     return null;
   }
 
   return parsed;
+}
+
+function usePostgresProvider() {
+  return (process.env.DB_PROVIDER || "sqlite") === "postgres";
+}
+
+function usePostgresOnlyMode() {
+  return usePostgresProvider() && (process.env.ALLOW_SQLITE_FALLBACK || "false") !== "true";
+}
+
+let scoringPgReadState: "unknown" | "available" | "unavailable" = "unknown";
+
+async function getPoliticianRecordForScoring(slug: string) {
+  if (!usePostgresProvider()) {
+    throw new Error("Scoring disponível apenas em DB_PROVIDER=postgres");
+  }
+
+  const pool = getPgPool();
+  const result = await pool.query<any>(
+    `
+      SELECT *
+      FROM politicians
+      WHERE slug = $1
+      LIMIT 1
+    `,
+    [slug],
+  );
+  if (result.rows[0]) {
+    scoringPgReadState = "available";
+    return result.rows[0];
+  }
+  scoringPgReadState = "available";
+  return null;
 }
 
 function shouldRecalculatePersistedScore(
@@ -308,7 +345,7 @@ function shouldRecalculatePersistedScore(
   return false;
 }
 
-function calculateAndPersistScoreForPolitician(
+async function calculateAndPersistScoreForPolitician(
   slug: string,
   profileFields: ProfileField[],
 ) {
@@ -330,9 +367,7 @@ function calculateAndPersistScoreForPolitician(
   }
 
   const scoreResult = calculateProfileScoreWithAudit(input);
-  const db = openDb();
-  const saveResult = saveProfileScore(db, slug, scoreResult.score_result, scoreResult);
-  db.close();
+  const saveResult = await saveProfileScorePg(slug, scoreResult.score_result, scoreResult);
 
   if (!saveResult.success) {
     return {
@@ -356,17 +391,20 @@ function calculateAndPersistScoreForPolitician(
 // Recupera o score atual de um político
 // ============================================================================
 
-export const getScoreRoute: RequestHandler = (req, res) => {
+export const getScoreRoute: RequestHandler = async (req, res) => {
   const slug = resolveSlugParam(req.params.slug);
-  const db = openDb();
+
+  if (!usePostgresProvider()) {
+    res.status(501).json({ error: "Endpoint disponível apenas em DB_PROVIDER=postgres" });
+    return;
+  }
 
   if (!slug) {
     res.status(400).json({ error: "Missing slug parameter" });
     return;
   }
 
-  const getPoliticianStmt = db.prepare("SELECT * FROM politicians WHERE slug = ?");
-  const politician = getPoliticianStmt.get(slug) as any;
+  const politician = await getPoliticianRecordForScoring(slug);
 
   if (!politician) {
     res.status(404).json({
@@ -378,12 +416,11 @@ export const getScoreRoute: RequestHandler = (req, res) => {
 
   const profileFields = buildProfileFields(politician);
   const requiredFieldsAudit = buildRequiredFieldAudit(profileFields);
-  const score = getProfileScore(db, slug);
-  db.close();
+  const score = await getProfileScorePg(slug);
 
   if (shouldRecalculatePersistedScore(politician, score, requiredFieldsAudit)) {
     try {
-      const calculated = calculateAndPersistScoreForPolitician(slug, profileFields);
+      const calculated = await calculateAndPersistScoreForPolitician(slug, profileFields);
       if (!calculated.ok) {
         res.status(calculated.statusCode).json(calculated.payload);
         return;
@@ -423,9 +460,13 @@ export const getScoreRoute: RequestHandler = (req, res) => {
 // Força recalculation do score
 // ============================================================================
 
-export const recalculateScoreRoute: RequestHandler = (req, res) => {
+export const recalculateScoreRoute: RequestHandler = async (req, res) => {
   const slug = resolveSlugParam(req.params.slug);
-  const db = openDb();
+
+  if (!usePostgresProvider()) {
+    res.status(501).json({ error: "Endpoint disponível apenas em DB_PROVIDER=postgres" });
+    return;
+  }
 
   if (!slug) {
     res.status(400).json({ error: "Missing slug parameter" });
@@ -434,10 +475,7 @@ export const recalculateScoreRoute: RequestHandler = (req, res) => {
 
   try {
     // Recupera dados do político
-    const getPoliticianStmt = db.prepare(`
-      SELECT * FROM politicians WHERE slug = ?
-    `);
-    const politician = getPoliticianStmt.get(slug) as any;
+    const politician = await getPoliticianRecordForScoring(slug);
 
     if (!politician) {
       res.status(404).json({ error: `Político ${slug} não encontrado` });
@@ -451,9 +489,8 @@ export const recalculateScoreRoute: RequestHandler = (req, res) => {
     };
 
     const requiredFieldsAudit = buildRequiredFieldAudit(input.fields);
-    db.close();
 
-    const calculated = calculateAndPersistScoreForPolitician(slug, input.fields);
+    const calculated = await calculateAndPersistScoreForPolitician(slug, input.fields);
     if (!calculated.ok) {
       res.status(calculated.statusCode).json(calculated.payload);
       return;
@@ -488,10 +525,14 @@ export const recalculateScoreRoute: RequestHandler = (req, res) => {
 // Recupera histórico de scores
 // ============================================================================
 
-export const getScoreHistoryRoute: RequestHandler = (req, res) => {
+export const getScoreHistoryRoute: RequestHandler = async (req, res) => {
   const slug = resolveSlugParam(req.params.slug);
   const { limit = "10" } = req.query;
-  const db = openDb();
+
+  if (!usePostgresProvider()) {
+    res.status(501).json({ error: "Endpoint disponível apenas em DB_PROVIDER=postgres" });
+    return;
+  }
 
   if (!slug) {
     res.status(400).json({ error: "Missing slug parameter" });
@@ -499,7 +540,7 @@ export const getScoreHistoryRoute: RequestHandler = (req, res) => {
   }
 
   const limitNum = Math.min(parseInt(limit as string) || 10, 100);
-  const history = getProfileScoreHistory(db, slug, limitNum);
+  const history = await getProfileScoreHistoryPg(slug, limitNum);
 
   res.json({
     success: true,
@@ -513,16 +554,20 @@ export const getScoreHistoryRoute: RequestHandler = (req, res) => {
 // Recupera auditoria completa
 // ============================================================================
 
-export const getScoreAuditRoute: RequestHandler = (req, res) => {
+export const getScoreAuditRoute: RequestHandler = async (req, res) => {
   const slug = resolveSlugParam(req.params.slug);
-  const db = openDb();
+
+  if (!usePostgresProvider()) {
+    res.status(501).json({ error: "Endpoint disponível apenas em DB_PROVIDER=postgres" });
+    return;
+  }
 
   if (!slug) {
     res.status(400).json({ error: "Missing slug parameter" });
     return;
   }
 
-  const audit = getScoreAudit(db, slug);
+  const audit = await getScoreAuditPg(slug);
 
   if (!audit) {
     res.status(404).json({
@@ -543,10 +588,13 @@ export const getScoreAuditRoute: RequestHandler = (req, res) => {
 // Recupera estatísticas globais de scoring
 // ============================================================================
 
-export const getScoringStatsRoute: RequestHandler = (req, res) => {
-  const db = openDb();
+export const getScoringStatsRoute: RequestHandler = async (_req, res) => {
+  if (!usePostgresProvider()) {
+    res.status(501).json({ error: "Endpoint disponível apenas em DB_PROVIDER=postgres" });
+    return;
+  }
 
-  const stats = getScoringStatistics(db);
+  const stats = await getScoringStatisticsPg();
 
   res.json({
     success: true,
@@ -559,19 +607,15 @@ export const getScoringStatsRoute: RequestHandler = (req, res) => {
 // Recalcula scores em lote
 // ============================================================================
 
-export const batchRecalculateRoute: RequestHandler = (req, res) => {
+export const batchRecalculateRoute: RequestHandler = async (req, res) => {
   const { limit = 50 } = req.body;
-  const db = openDb();
+  if (!usePostgresProvider()) {
+    res.status(501).json({ error: "Endpoint disponível apenas em DB_PROVIDER=postgres" });
+    return;
+  }
 
   try {
-    // Recupera políticos sem score
-    const stmt = db.prepare(`
-      SELECT slug, display_name 
-      FROM politicians
-      WHERE score_final IS NULL
-      LIMIT ?
-    `);
-    const politicians = stmt.all(Math.min(limit, 100)) as Array<any>;
+    const politicians = await listPoliticiansWithoutScorePg(Math.min(limit, 100));
 
     if (politicians.length === 0) {
       res.json({
@@ -588,8 +632,12 @@ export const batchRecalculateRoute: RequestHandler = (req, res) => {
 
     for (const politico of politicians) {
       try {
-        const getPoliticianStmt = db.prepare("SELECT * FROM politicians WHERE slug = ?");
-        const fullRecord = getPoliticianStmt.get(politico.slug) as any;
+        const fullRecord = await getPoliticianRecordForScoring(politico.slug);
+
+        if (!fullRecord) {
+          errors.push({ slug: politico.slug, error: "Politico nao encontrado" });
+          continue;
+        }
 
         const input = {
           politician_slug: politico.slug,
@@ -597,7 +645,7 @@ export const batchRecalculateRoute: RequestHandler = (req, res) => {
         };
 
         const scoreResult = calculateProfileScoreWithAudit(input);
-        const saveResult = saveProfileScore(db, politico.slug, scoreResult.score_result, scoreResult);
+        const saveResult = await saveProfileScorePg(politico.slug, scoreResult.score_result, scoreResult);
 
         if (saveResult.success) {
           processed++;
@@ -632,15 +680,10 @@ export const batchRecalculateRoute: RequestHandler = (req, res) => {
 // ============================================================================
 
 export const getRequiredFieldsStatusRoute: RequestHandler = (_req, res) => {
-  const db = openDb();
-
-  try {
-    const status = getRequiredFieldsMaterializationStatus(db);
-    res.json({ success: true, data: status });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown error";
-    res.status(500).json({ error: "Failed to get required fields status", message });
-  }
+  res.status(501).json({
+    error: "Endpoint indisponivel em PostgreSQL-only",
+    message: "Este endpoint depende de materializacao SQLite legada.",
+  });
 };
 
 // ============================================================================
@@ -649,30 +692,11 @@ export const getRequiredFieldsStatusRoute: RequestHandler = (_req, res) => {
 // ============================================================================
 
 export const materializeRequiredFieldsRoute: RequestHandler = (req, res) => {
-  const db = openDb();
-  const { limit, offset } = (req.body ?? {}) as { limit?: number; offset?: number };
-
-  try {
-    const addedColumns = ensureRequiredFieldsColumns(db);
-    const result = materializeRequiredFields(db, {
-      limit: Number.isFinite(Number(limit)) ? Number(limit) : undefined,
-      offset: Number.isFinite(Number(offset)) ? Number(offset) : 0,
-    });
-    const status = getRequiredFieldsMaterializationStatus(db);
-
-    res.json({
-      success: true,
-      message: "Materialização dos campos obrigatórios concluída",
-      data: {
-        added_columns: addedColumns,
-        ...result,
-        status,
-      },
-    });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown error";
-    res.status(500).json({ error: "Failed to materialize required fields", message });
-  }
+  void req;
+  res.status(501).json({
+    error: "Endpoint indisponivel em PostgreSQL-only",
+    message: "Materializacao legada SQLite desabilitada em modo estrito.",
+  });
 };
 
 // ============================================================================
@@ -681,28 +705,11 @@ export const materializeRequiredFieldsRoute: RequestHandler = (req, res) => {
 // ============================================================================
 
 export const finalizeRequiredFieldsRoute: RequestHandler = (req, res) => {
-  const db = openDb();
-  const { limit, offset } = (req.body ?? {}) as { limit?: number; offset?: number };
-
-  try {
-    const result = finalizeRequiredFieldsAsNotFound(db, {
-      limit: Number.isFinite(Number(limit)) ? Number(limit) : undefined,
-      offset: Number.isFinite(Number(offset)) ? Number(offset) : 0,
-    });
-    const status = getRequiredFieldsMaterializationStatus(db);
-
-    res.json({
-      success: true,
-      message: "Finalização dos campos obrigatórios concluída",
-      data: {
-        ...result,
-        status,
-      },
-    });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown error";
-    res.status(500).json({ error: "Failed to finalize required fields", message });
-  }
+  void req;
+  res.status(501).json({
+    error: "Endpoint indisponivel em PostgreSQL-only",
+    message: "Finalizacao legada SQLite desabilitada em modo estrito.",
+  });
 };
 
 // ============================================================================

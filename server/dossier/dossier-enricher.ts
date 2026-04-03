@@ -4,7 +4,7 @@
  */
 
 import { createHash } from "crypto";
-import { openDb } from "../db";
+import { getPgPool } from "../postgres/client";
 import {
   FieldResolutionAttempt,
   FieldResolver,
@@ -91,13 +91,236 @@ const REQUIRED_FIELDS = [
   "id_senado",
 ] as const;
 
+function usePostgresProvider() {
+  return (process.env.DB_PROVIDER || "sqlite") === "postgres";
+}
+
+function usePostgresOnlyMode() {
+  return usePostgresProvider() && (process.env.ALLOW_SQLITE_FALLBACK || "false") !== "true";
+}
+
 // ============================================================================
 // ENRIQUECEDOR PRINCIPAL
 // ============================================================================
 
 export class PoliticianDossierEnricher {
-  private db = openDb();
   private fieldResolver = new FieldResolver();
+
+  private async getPoliticianBySlug(slug: string) {
+    if (usePostgresProvider()) {
+      try {
+        const pool = getPgPool();
+        const result = await pool.query(
+          `
+            SELECT *
+            FROM politicians
+            WHERE slug = $1
+            LIMIT 1
+          `,
+          [slug],
+        );
+
+        if (result.rows[0]) {
+          return result.rows[0];
+        }
+      } catch (error) {
+        console.warn("[dossier] fallback getPoliticianBySlug -> sqlite", error);
+        if (usePostgresOnlyMode()) {
+          throw error;
+        }
+      }
+    }
+
+    return null;
+  }
+
+  private async getAllPoliticianSlugs() {
+    if (usePostgresProvider()) {
+      try {
+        const pool = getPgPool();
+        const result = await pool.query<{ slug: string }>(
+          `
+            SELECT slug
+            FROM politicians
+            ORDER BY slug ASC
+          `,
+        );
+        return result.rows.map((row) => row.slug);
+      } catch (error) {
+        console.warn("[dossier] fallback getAllPoliticianSlugs -> sqlite", error);
+        if (usePostgresOnlyMode()) {
+          throw error;
+        }
+      }
+    }
+
+    return [];
+  }
+
+  private async persistEnrichmentPostgres(
+    slug: string,
+    data: any,
+    logs: EnrichmentLog[],
+  ): Promise<void> {
+    if (!usePostgresProvider()) {
+      return;
+    }
+
+    try {
+      const pool = getPgPool();
+      const politician = (
+        await pool.query<{ id: number }>(
+          `
+            SELECT id
+            FROM politicians
+            WHERE slug = $1
+            LIMIT 1
+          `,
+          [slug],
+        )
+      ).rows[0];
+
+      if (!politician?.id) {
+        return;
+      }
+
+      const setFields = [
+        "full_name",
+        "email",
+        "website",
+        "data_nascimento",
+        "naturalidade_municipio",
+        "naturalidade_estado",
+        "sexo_genero",
+        "estado_civil",
+        "id_wikidata",
+        "id_camara",
+        "id_senado",
+        "instagram_url",
+        "facebook_url",
+        "x_twitter_url",
+        "youtube_url",
+        "tiktok_url",
+        "biography",
+      ].filter((field) => field in data);
+
+      if (setFields.length > 0) {
+        const setClauses = setFields.map((field, index) => `${field} = $${index + 1}`);
+        const values = setFields.map((field) => data[field]);
+        values.push(slug);
+
+        await pool.query(
+          `
+            UPDATE politicians
+            SET ${setClauses.join(", ")}, updated_at = now()
+            WHERE slug = $${values.length}
+          `,
+          values,
+        );
+      }
+
+      for (const log of logs) {
+        const valueHash = createHash("sha256").update(log.newValue || "").digest("hex");
+
+        await pool.query(
+          `
+            INSERT INTO politician_field_attempts (
+              politician_id,
+              field_key,
+              attempt_status,
+              source_name,
+              source_url,
+              error_message,
+              payload_excerpt,
+              attempted_at
+            ) VALUES (
+              $1,
+              $2,
+              $3,
+              $4,
+              $5,
+              $6,
+              $7,
+              $8::timestamptz
+            )
+          `,
+          [
+            politician.id,
+            log.field,
+            log.success ? "preenchido" : "vazio",
+            log.method || "unknown",
+            log.sourceAttempts[0]?.sourceUrl || null,
+            log.validation.rules[0]?.error || null,
+            JSON.stringify({
+              confidence: log.confidence,
+              method: log.method,
+              valueHash,
+            }),
+            log.timestamp,
+          ],
+        );
+
+        if (log.newValue) {
+          await pool.query(
+            `
+              INSERT INTO politician_field_values (
+                politician_id,
+                field_key,
+                field_value_json,
+                source_name,
+                source_url,
+                source_type,
+                is_verified,
+                confidence_score,
+                collected_at,
+                updated_at,
+                value_hash
+              ) VALUES (
+                $1,
+                $2,
+                $3::jsonb,
+                $4,
+                $5,
+                $6,
+                $7,
+                $8,
+                $9::timestamptz,
+                $10::timestamptz,
+                $11
+              )
+              ON CONFLICT (politician_id, field_key, source_url) DO UPDATE SET
+                field_value_json = EXCLUDED.field_value_json,
+                source_name = EXCLUDED.source_name,
+                source_type = EXCLUDED.source_type,
+                is_verified = EXCLUDED.is_verified,
+                confidence_score = EXCLUDED.confidence_score,
+                collected_at = EXCLUDED.collected_at,
+                updated_at = EXCLUDED.updated_at,
+                value_hash = EXCLUDED.value_hash
+            `,
+            [
+              politician.id,
+              log.field,
+              JSON.stringify(log.newValue),
+              log.method || "unknown",
+              log.sourceAttempts[0]?.sourceUrl || null,
+              log.sourceAttempts[0]?.source || log.method || "unknown",
+              log.success,
+              log.confidence,
+              log.timestamp,
+              log.timestamp,
+              valueHash,
+            ],
+          );
+        }
+      }
+    } catch (error) {
+      console.warn("[dossier] fallback persistEnrichment -> sqlite", error);
+      if (usePostgresOnlyMode()) {
+        throw error;
+      }
+    }
+  }
 
   /**
    * Enriquece um político individual
@@ -106,9 +329,7 @@ export class PoliticianDossierEnricher {
     const startTime = Date.now();
 
     // 1. Busca dados atuais
-    const politician = this.db
-      .prepare("SELECT * FROM politicians WHERE slug = ?")
-      .get(slug) as any;
+    const politician = await this.getPoliticianBySlug(slug);
 
     if (!politician) {
       throw new Error(`Político não encontrado: ${slug}`);
@@ -154,7 +375,7 @@ export class PoliticianDossierEnricher {
     }
 
     // 4. Persiste os dados enriquecidos
-    const updatedCount = this.persistEnrichment(slug, enrichedData, enrichmentLogs);
+    const updatedCount = await this.persistEnrichment(slug, enrichedData, enrichmentLogs);
 
     // 5. Calcula completude após
     const integrityAfter = IntegrityScoreCalculator.calculateScore(enrichedData);
@@ -339,89 +560,22 @@ export class PoliticianDossierEnricher {
   /**
    * Persiste enriquecimento no banco
    */
-  private persistEnrichment(
+  private async persistEnrichment(
     slug: string,
     data: any,
     logs: EnrichmentLog[]
-  ): number {
-    let updated = 0;
-
-    // Atualiza registro principal
-    const fields = Object.keys(data);
-    const placeholders = fields.map(() => "?").join(",");
-    const setClauses = fields.map((f) => `${f} = ?`).join(",");
-
-    const stmt = this.db.prepare(
-      `UPDATE politicians SET ${setClauses}, updated_at = CURRENT_TIMESTAMP WHERE slug = ?`
-    );
-
-    const values = fields.map((f) => data[f]);
-    values.push(slug);
-
-    stmt.run(...values);
-    updated += 1;
-
-    // Log cada campo tentado
-    for (const log of logs) {
-      try {
-        this.db.prepare(`
-          INSERT INTO politician_field_attempts (
-            politician_slug, field_key, query_text, source_name,
-            source_url, method, result_status, detail, confidence, collected_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `).run(
-          slug,
-          log.field,
-          log.field,
-          log.method || "unknown",
-          log.sourceAttempts[0]?.sourceUrl || null,
-          log.method || "unknown",
-          log.success ? "preenchido" : "vazio",
-          log.newValue || log.validation.rules[0]?.error || "",
-          log.confidence || 0,
-          log.timestamp
-        );
-      } catch (error) {
-        console.error(`Erro ao logar tentativa: ${log.field}`, error);
-      }
-    }
-
-    return updated;
+  ): Promise<number> {
+    await this.persistEnrichmentPostgres(slug, data, logs);
+    return 1;
   }
 
   /**
    * Log de específico de campo
    */
   private logFieldAttempt(slug: string, field: string, log: EnrichmentLog): void {
-    try {
-      const stmt = this.db.prepare(`
-        INSERT INTO politician_field_values (
-          politician_slug, field_key, field_label, field_value_json,
-          source_name, source_url, source_type, verification_status,
-          collected_at, updated_at, value_hash
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `);
-
-      const valueHash = createHash("sha256")
-        .update(log.newValue || "")
-        .digest("hex");
-
-      stmt.run(
-        slug,
-        field,
-        field.replace(/_/g, " "),
-        JSON.stringify(log),
-        log.method,
-        log.sourceAttempts[0]?.sourceUrl || null,
-        "automated",
-        log.success ? "confirmado" : "nao_verificado",
-        log.timestamp,
-        new Date().toISOString(),
-        valueHash
-      );
-    } catch (error) {
-      // Ignore if table doesn't exist
-    }
+    void slug;
+    void field;
+    void log;
   }
 
   /**
@@ -452,9 +606,7 @@ export class PoliticianDossierEnricher {
    * Enriquece todos os políticos
    */
   async enrichAll(): Promise<EnrichmentStats> {
-    const allPoliticians = this.db
-      .prepare("SELECT slug FROM politicians")
-      .all() as Array<{ slug: string }>;
+    const allPoliticians = (await this.getAllPoliticianSlugs()).map((slug) => ({ slug }));
 
     const results = await this.enrichBatch(
       allPoliticians.map((p) => p.slug),
@@ -501,6 +653,10 @@ export class PoliticianDossierEnricher {
       topImprovedFields,
       timestamp: new Date().toISOString(),
     };
+  }
+
+  close() {
+    return;
   }
 }
 

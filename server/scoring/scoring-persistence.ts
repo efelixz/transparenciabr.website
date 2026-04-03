@@ -2,8 +2,9 @@
  * Camada de persistência do score no banco de dados
  */
 
-import { Database } from "better-sqlite3";
 import { ProfileScoreResult, ScoreCalculationAudit } from "./scoring-types";
+
+type Database = any;
 
 // ============================================================================
 // SALVAR SCORE

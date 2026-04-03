@@ -1,7 +1,18 @@
 import { RequestHandler } from "express";
-import { openDb } from "../db";
 import { refreshIndicatorsIfNeeded } from "../updateIndicadores";
 import { EconomicIndicator } from "@shared/api";
+import { getCacheNamespaceVersion, getJsonCache, setJsonCache } from "../cache/redis";
+import { getPgPool } from "../postgres/client";
+
+const INDICADORES_TTL_SECONDS = Number(process.env.REDIS_INDICADORES_TTL_SECONDS || 120);
+
+function usePostgresProvider() {
+  return (process.env.DB_PROVIDER || "sqlite") === "postgres";
+}
+
+function usePostgresOnlyMode() {
+  return usePostgresProvider() && (process.env.ALLOW_SQLITE_FALLBACK || "false") !== "true";
+}
 
 function buildAnaliseIA(indicador: {
   label: string;
@@ -25,13 +36,25 @@ function buildAnaliseIA(indicador: {
 
 export const getIndicadores: RequestHandler = async (_req, res) => {
   try {
+    if (!usePostgresProvider()) {
+      res.status(501).json({ error: "Endpoint disponível apenas em DB_PROVIDER=postgres." });
+      return;
+    }
+
+    const namespaceVersion = await getCacheNamespaceVersion("indicadores");
+    const cacheKey = `api:indicadores:v${namespaceVersion}:list`;
+    const cached = await getJsonCache<EconomicIndicator[]>(cacheKey);
+    if (cached) {
+      res.setHeader("Cache-Control", "public, max-age=60, stale-while-revalidate=180");
+      res.json(cached);
+      return;
+    }
+
     await refreshIndicatorsIfNeeded();
 
-    const db = openDb();
-    const rows = db
-      .prepare("SELECT * FROM indicadores_economicos ORDER BY id ASC")
-      .all() as Array<Record<string, unknown>>;
-    db.close();
+    const pool = getPgPool();
+    const result = await pool.query("SELECT * FROM indicadores_economicos ORDER BY id ASC");
+    const rows = result.rows as Array<Record<string, unknown>>;
 
     const parsed: EconomicIndicator[] = rows.map((row) => ({
       id: Number(row.id),
@@ -66,6 +89,9 @@ export const getIndicadores: RequestHandler = async (_req, res) => {
         previsao_detalhada: row.previsao_detalhada ? String(row.previsao_detalhada) : null,
       }),
     }));
+
+    await setJsonCache(cacheKey, parsed, INDICADORES_TTL_SECONDS);
+    res.setHeader("Cache-Control", "public, max-age=60, stale-while-revalidate=180");
 
     res.json(parsed);
   } catch (error) {

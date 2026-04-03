@@ -1,5 +1,6 @@
 import axios from "axios";
-import { openDb } from "./db";
+import { bumpCacheNamespaceVersion } from "./cache/redis";
+import { getPgPool } from "./postgres/client";
 
 const REFRESH_INTERVAL_MS = 3 * 60 * 60 * 1000;
 
@@ -97,6 +98,14 @@ function parseNumber(value: string) {
 
 function toIsoTimestamp(date = new Date()) {
   return date.toISOString();
+}
+
+function usePostgresProvider() {
+  return (process.env.DB_PROVIDER || "sqlite") === "postgres";
+}
+
+function usePostgresOnlyMode() {
+  return usePostgresProvider() && (process.env.ALLOW_SQLITE_FALLBACK || "false") !== "true";
 }
 
 function extractIbgeSeries(response: any) {
@@ -419,8 +428,7 @@ async function fetchPib(): Promise<IndicatorPayload> {
   };
 }
 
-function ensureIndicatorRows() {
-  const db = openDb();
+async function ensureIndicatorRows() {
   const labels = [
     ["IPCA", "📊"],
     ["PIB", "📈"],
@@ -429,50 +437,93 @@ function ensureIndicatorRows() {
     ["Desemprego", "📉"],
   ] as const;
 
-  const existsStmt = db.prepare("SELECT id FROM indicadores_economicos WHERE label = ?");
-  const insertStmt = db.prepare(
-    "INSERT INTO indicadores_economicos (label, icone, atualizado_em) VALUES (?, ?, ?)",
-  );
-
-  for (const [label, icone] of labels) {
-    const exists = existsStmt.get(label);
-    if (!exists) {
-      insertStmt.run(label, icone, null);
-    }
+  if (!usePostgresProvider()) {
+    throw new Error("Indicadores externos disponíveis apenas em DB_PROVIDER=postgres");
   }
 
-  db.close();
+  const pool = getPgPool();
+  for (const [label, icone] of labels) {
+    await pool.query(
+      `
+        INSERT INTO indicadores_economicos (label, icone, atualizado_em)
+        VALUES ($1, $2, NULL)
+        ON CONFLICT (label) DO NOTHING
+      `,
+      [label, icone],
+    );
+  }
 }
 
-function upsertIndicator(payload: IndicatorPayload) {
-  const db = openDb();
-  db.prepare(
+async function upsertIndicator(payload: IndicatorPayload) {
+  if (!usePostgresProvider()) {
+    throw new Error("Indicadores externos disponíveis apenas em DB_PROVIDER=postgres");
+  }
+
+  const pool = getPgPool();
+  await pool.query(
     `
-      UPDATE indicadores_economicos
-      SET
-        atual = @atual,
-        ano = @ano,
-        cinco = @cinco,
-        variacao = @variacao,
-        grafico = @grafico,
-        explicacao = @explicacao,
-        impacto = @impacto,
-        previsao = @previsao,
-        previsao_detalhada = @previsaoDetalhada,
-        alerta = @alerta,
-        fonte_nome = @fonteNome,
-        fonte_link = @fonteLink,
-        fonte_calculo = @fonteCalculo,
-        fonte_tratamento = @fonteTratamento,
-        detalhe = @detalhe,
-        atualizado_em = @atualizadoEm
-      WHERE label = @label
+      INSERT INTO indicadores_economicos (
+        label,
+        atual,
+        ano,
+        cinco,
+        variacao,
+        grafico,
+        explicacao,
+        impacto,
+        previsao,
+        previsao_detalhada,
+        alerta,
+        fonte_nome,
+        fonte_link,
+        fonte_calculo,
+        fonte_tratamento,
+        detalhe,
+        atualizado_em
+      )
+      VALUES (
+        $1, $2, $3, $4, $5, $6, $7, $8,
+        $9, $10, $11, $12, $13, $14, $15,
+        $16, $17::timestamptz
+      )
+      ON CONFLICT (label) DO UPDATE SET
+        atual = EXCLUDED.atual,
+        ano = EXCLUDED.ano,
+        cinco = EXCLUDED.cinco,
+        variacao = EXCLUDED.variacao,
+        grafico = EXCLUDED.grafico,
+        explicacao = EXCLUDED.explicacao,
+        impacto = EXCLUDED.impacto,
+        previsao = EXCLUDED.previsao,
+        previsao_detalhada = EXCLUDED.previsao_detalhada,
+        alerta = EXCLUDED.alerta,
+        fonte_nome = EXCLUDED.fonte_nome,
+        fonte_link = EXCLUDED.fonte_link,
+        fonte_calculo = EXCLUDED.fonte_calculo,
+        fonte_tratamento = EXCLUDED.fonte_tratamento,
+        detalhe = EXCLUDED.detalhe,
+        atualizado_em = EXCLUDED.atualizado_em
     `,
-  ).run({
-    ...payload,
-    grafico: JSON.stringify(payload.grafico),
-  });
-  db.close();
+    [
+      payload.label,
+      payload.atual,
+      payload.ano || null,
+      payload.cinco || null,
+      payload.variacao,
+      JSON.stringify(payload.grafico),
+      payload.explicacao,
+      payload.impacto,
+      payload.previsao,
+      payload.previsaoDetalhada,
+      payload.alerta,
+      payload.fonteNome,
+      payload.fonteLink,
+      payload.fonteCalculo,
+      payload.fonteTratamento,
+      payload.detalhe,
+      payload.atualizadoEm,
+    ],
+  );
 }
 
 async function fetchIndicatorSafely(
@@ -487,28 +538,36 @@ async function fetchIndicatorSafely(
   }
 }
 
-function getLatestUpdateTimestamp() {
-  const db = openDb();
-  const row = db
-    .prepare(
-      "SELECT MAX(atualizado_em) as atualizado_em FROM indicadores_economicos WHERE atualizado_em IS NOT NULL",
-    )
-    .get() as { atualizado_em: string | null };
-  db.close();
+async function getLatestUpdateTimestamp() {
+  if (!usePostgresProvider()) {
+    throw new Error("Indicadores externos disponíveis apenas em DB_PROVIDER=postgres");
+  }
 
-  return row?.atualizado_em ? Date.parse(row.atualizado_em) : Number.NaN;
+  const pool = getPgPool();
+  const pgRow = (
+    await pool.query<{ atualizado_em: string | null }>(
+      `
+        SELECT MAX(atualizado_em)::text as atualizado_em
+        FROM indicadores_economicos
+        WHERE atualizado_em IS NOT NULL
+      `,
+    )
+  ).rows[0];
+
+  const pgTs = pgRow?.atualizado_em ? Date.parse(pgRow.atualizado_em) : Number.NaN;
+  return pgTs;
 }
 
-export function indicatorsNeedRefresh() {
-  const latestUpdate = getLatestUpdateTimestamp();
+export async function indicatorsNeedRefresh() {
+  const latestUpdate = await getLatestUpdateTimestamp();
   if (!Number.isFinite(latestUpdate)) return true;
   return Date.now() - latestUpdate >= REFRESH_INTERVAL_MS;
 }
 
 export async function atualizarIndicadoresExternos(force = false) {
-  ensureIndicatorRows();
+  await ensureIndicatorRows();
 
-  if (!force && !indicatorsNeedRefresh()) {
+  if (!force && !(await indicatorsNeedRefresh())) {
     return;
   }
 
@@ -522,8 +581,12 @@ export async function atualizarIndicadoresExternos(force = false) {
 
   for (const payload of payloads) {
     if (payload) {
-      upsertIndicator(payload);
+      await upsertIndicator(payload);
     }
+  }
+
+  if (payloads.some((payload) => Boolean(payload))) {
+    await bumpCacheNamespaceVersion("indicadores");
   }
 }
 

@@ -1,7 +1,3 @@
 ignoredBuiltDependencies:
   - '@swc/core'
   - esbuild
-  - sqlite3
-
-onlyBuiltDependencies:
-  - better-sqlite3

@@ -1,5 +1,8 @@
 import { RequestHandler } from "express";
-import { getCurrentElectedOfficeCoverage, listCurrentElectedOffices } from "../electedOffices";
+import {
+  getCurrentElectedOfficeCoverage,
+  listCurrentElectedOffices,
+} from "../postgres/electedOfficesReadAdapter";
 
 export const getElectedOfficeCoverage: RequestHandler = async (_req, res) => {
   try {

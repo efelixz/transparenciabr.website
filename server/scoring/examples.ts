@@ -2,7 +2,7 @@
  * Exemplo prático de uso completo do sistema de scoring
  */
 
-import Database from "better-sqlite3";
+type Database = any;
 import { calculateProfileScoreWithAudit, validateProfileScoreInput } from "./scoring-orchestrator";
 import type { ProfileField, ProfileScoreInput } from "./scoring-types";
 import {
@@ -13,7 +13,6 @@ import {
   listPoliticiansWithoutScore,
   saveProfileScore,
 } from "./scoring-persistence";
-import { applyScoringSchemaMigrations } from "./scoring-schema";
 
 function mkField(fieldKey: string, value: unknown, sourceName: string): ProfileField {
   const isMissing = value === null || value === undefined || (typeof value === "string" && value.trim() === "");
@@ -79,20 +78,9 @@ function buildExampleFields(politician: any): ProfileField[] {
 // =============================================================================
 
 export function setupScoringDatabase(dbPath: string) {
-  console.log(`📊 Inicializando sistema de scoring...`);
-
-  const db = new Database(dbPath);
-
-  try {
-    // Aplica migrações
-    applyScoringSchemaMigrations(db);
-    console.log("✅ Schema de scoring aplicado com sucesso");
-  } catch (error) {
-    console.error("❌ Erro ao aplicar schema:", error);
-    throw error;
-  }
-
-  return db;
+  throw new Error(
+    `setupScoringDatabase foi desativado no modo PostgreSQL-only (dbPath=${dbPath}).`,
+  );
 }
 
 // =============================================================================

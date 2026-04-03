@@ -6,6 +6,10 @@
     "dev": "concurrently -k -n API,WEB -c cyan,magenta \"npm run dev:server\" \"npm run dev:client\"",
     "dev:client": "vite",
     "dev:server": "tsx watch server/dev.ts",
+    "db:pg:migrate": "tsx server/postgres/migrate.ts",
+    "db:pg:profile-cache:refresh": "tsx server/postgres/refreshProfileCache.ts",
+    "db:pg:enrichment:run": "tsx server/postgres/runEnrichmentWorker.ts",
+    "test:smoke:postgres": "tsx server/postgres/fallbackSmoke.ts",
     "build": "npm run build:client && npm run build:server",
     "build:client": "vite build",
     "build:server": "vite build --config vite.config.server.ts",
@@ -17,10 +21,10 @@
   "dependencies": {
     "adm-zip": "^0.5.16",
     "axios": "^1.14.0",
-    "better-sqlite3": "^12.8.0",
     "dotenv": "^17.2.1",
     "express": "^5.1.0",
     "pg": "^8.20.0",
+    "redis": "^5.11.0",
     "zod": "^3.25.76"
   },
   "devDependencies": {
@@ -68,8 +72,8 @@
     "autoprefixer": "^10.4.21",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "concurrently": "^9.2.1",
     "cmdk": "^1.1.1",
+    "concurrently": "^9.2.1",
     "cors": "^2.8.5",
     "date-fns": "^4.1.0",
     "embla-carousel-react": "^8.6.0",

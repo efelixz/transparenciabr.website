@@ -1,5 +1,6 @@
-import { Database } from "better-sqlite3";
 import { REQUIRED_PROFILE_FIELDS } from "./scoring-config";
+
+type Database = any;
 
 const REQUIRED_FIELD_ALIASES: Record<string, string[]> = {
   nome_completo: ["nome_completo", "full_name", "display_name"],

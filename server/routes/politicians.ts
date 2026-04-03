@@ -5,7 +5,7 @@ import {
   getPoliticianFacets,
   getPoliticianPhotoUrlBySlug,
   listPoliticians,
-} from "../politicians";
+} from "../postgres/politiciansReadAdapter";
 
 export const getPoliticians: RequestHandler = async (req, res) => {
   try {
