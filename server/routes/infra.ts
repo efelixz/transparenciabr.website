@@ -15,7 +15,7 @@ import {
 } from "../postgres/enrichment";
 
 function getDatabaseProvider() {
-  return process.env.DB_PROVIDER || "sqlite";
+  return process.env.DB_PROVIDER || "postgres";
 }
 
 export const getInfraStatus: RequestHandler = async (_req, res) => {

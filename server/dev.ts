@@ -3,6 +3,8 @@ import { createServer } from "./index";
 import { closePgPool } from "./postgres/client";
 import { closeRedisClient } from "./cache/redis";
 
+process.env.DB_PROVIDER ||= "postgres";
+
 const app = createServer();
 const port = Number(process.env.API_PORT || 3001);
 

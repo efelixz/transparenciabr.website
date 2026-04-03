@@ -68,7 +68,7 @@ function logPgFallback(message: string, error: unknown) {
 }
 
 function usePostgresReadPath() {
-  return (process.env.DB_PROVIDER || "sqlite") === "postgres";
+  return (process.env.DB_PROVIDER || "postgres") === "postgres";
 }
 
 function usePostgresOnlyMode() {
