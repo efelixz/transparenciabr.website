@@ -1,12 +1,20 @@
 import type {
   PoliticianDetailResponse,
   PoliticianEntityResolutionResponse,
+  PoliticianProfileInitialResponse,
+  PoliticianProfileSectionsResponse,
+  PoliticianProfileStatus,
   PoliticianListMeta,
   PoliticianListItem,
   PoliticianProfileDetail,
+  PoliticianSection,
 } from "@shared/api";
 import { getPgPool } from "./client";
 import { getCacheNamespaceVersion, getJsonCache, setJsonCache } from "../cache/redis";
+import {
+  inferPoliticianIdeologyLabel,
+  synthesizePoliticianDetail,
+} from "./politicianDetailSynthesis";
 
 type PoliticianListFilters = {
   search?: string;
@@ -21,6 +29,8 @@ type PoliticianListFilters = {
 type PgPoliticianRow = {
   id: number;
   slug: string;
+  source?: string | null;
+  external_id?: string | null;
   display_name: string | null;
   full_name: string | null;
   office_title: string | null;
@@ -28,17 +38,47 @@ type PgPoliticianRow = {
   party_name: string | null;
   state: string | null;
   region: string | null;
+  electoral_state?: string | null;
   source_house: string | null;
   photo_url: string | null;
+  email?: string | null;
+  website?: string | null;
+  current_status?: string | null;
+  source_url?: string | null;
   score_risco: string | number | null;
   nivel_risco: string | null;
   ideologia: string | null;
   resumo: string | null;
-  email: string | null;
-  website: string | null;
   updated_at: Date | string | null;
+  social_profiles_json?: unknown;
+  latest_news_json?: unknown;
   detail_json: PoliticianProfileDetail | null;
-  source_url?: string | null;
+  profile_status?: string | null;
+  completeness_percent?: string | number | null;
+};
+
+export type PoliticianPhotoContext = {
+  id: number;
+  slug: string;
+  source: string | null;
+  sourceHouse: string | null;
+  officeTitle: string | null;
+  externalId: string | null;
+  sourceUrl: string | null;
+  displayName: string | null;
+  fullName: string | null;
+  sourceIdentifiers: {
+    idNoTse: string | null;
+    numeroCandidatura: string | null;
+    idPublico: string | null;
+    situacaoEleitoral: string | null;
+    referenciasSituacao: string[];
+    baseEleitoral: string | null;
+  } | null;
+  photoUrl: string | null;
+  photoSourcePage: string | null;
+  photoConfidence: number | null;
+  photoSearchStatus: string | null;
 };
 
 const LIST_CACHE_TTL_SECONDS = Number(process.env.REDIS_POLITICIANS_LIST_TTL_SECONDS || 30);
@@ -46,6 +86,191 @@ const DETAIL_CACHE_TTL_SECONDS = Number(process.env.REDIS_POLITICIANS_DETAIL_TTL
 const FACETS_CACHE_TTL_SECONDS = Number(process.env.REDIS_POLITICIANS_FACETS_TTL_SECONDS || 300);
 const RESOLVER_CACHE_TTL_SECONDS = Number(process.env.REDIS_POLITICIANS_RESOLVER_TTL_SECONDS || 120);
 let adapterPgReadState: "unknown" | "available" | "unavailable" = "unknown";
+
+const FAMOUS_POLITICIAN_SLUG_PATTERNS = [
+  "notable-luiz-inacio-lula-da-silva-%",
+  "notable-flavio-bolsonaro-%",
+  "notable-tarcisio-freitas-%",
+  "notable-romeu-zema-%",
+  "notable-ronaldo-caiado-%",
+  "notable-ratinho-junior-%",
+  "notable-eduardo-leite-%",
+  "notable-fernando-haddad-%",
+  "notable-simone-tebet-%",
+  "notable-marina-silva-%",
+  "notable-marcio-franca-%",
+  "notable-aldo-rebelo-%",
+  "notable-renan-santos-%",
+  "notable-rui-costa-pimenta-%",
+  "notable-edmilson-costa-%",
+  "notable-samara-martins-%",
+  "notable-guilherme-boulos-%",
+  "notable-flavio-dino-%",
+  "notable-alexandre-de-moraes-%",
+  "notable-rosangela-lula-da-silva-%",
+  "notable-jair-bolsonaro-%",
+  "notable-geraldo-alckmin-%",
+  "notable-michelle-bolsonaro-%",
+  "notable-dilma-rousseff-%",
+  "notable-michel-temer-%",
+  "notable-fernando-henrique-cardoso-%",
+  "notable-luis-roberto-barroso-%",
+  "notable-gilmar-mendes-%",
+  "notable-andre-mendonca-%",
+  "notable-edson-fachin-%",
+  "notable-dias-toffoli-%",
+  "notable-kassio-nunes-marques-%",
+  "notable-luiz-fux-%",
+  "notable-carmen-lucia-%",
+  "notable-cristiano-zanin-%",
+];
+
+const EXECUTIVE_DUPLICATE_SUPPRESSION_SQL = `
+  NOT (
+    politicians.source <> 'notable_seed'
+    AND EXISTS (
+      SELECT 1
+      FROM politicians notable
+      WHERE notable.source = 'notable_seed'
+        AND regexp_replace(
+          translate(lower(coalesce(notable.full_name, notable.display_name, '')), 'áàâãäéèêëíìîïóòôõöúùûüçñ', 'aaaaaeeeeiiiiooooouuuucn'),
+          '[^a-z0-9]+',
+          '',
+          'g'
+        ) = regexp_replace(
+          translate(lower(coalesce(politicians.full_name, politicians.display_name, '')), 'áàâãäéèêëíìîïóòôõöúùûüçñ', 'aaaaaeeeeiiiiooooouuuucn'),
+          '[^a-z0-9]+',
+          '',
+          'g'
+        )
+        AND regexp_replace(
+          translate(lower(coalesce(notable.office_title, '')), 'áàâãäéèêëíìîïóòôõöúùûüçñ', 'aaaaaeeeeiiiiooooouuuucn'),
+          '[^a-z0-9]+',
+          '',
+          'g'
+        ) = regexp_replace(
+          translate(lower(coalesce(politicians.office_title, '')), 'áàâãäéèêëíìîïóòôõöúùûüçñ', 'aaaaaeeeeiiiiooooouuuucn'),
+          '[^a-z0-9]+',
+          '',
+          'g'
+        )
+    )
+  )
+`;
+
+const POLITICIAN_SLUG_ALIASES: Record<string, string> = {
+  "tse-2022-280001607829-presidente": "notable-luiz-inacio-lula-da-silva-luiz-inacio-lula-da-silva",
+};
+
+const SQL_TRANSLITERATION_FROM =
+  "ÁÀÂÃÄáàâãäÉÈÊËéèêëÍÌÎÏíìîïÓÒÔÕÖóòôõöÚÙÛÜúùûüÇçÑñ";
+const SQL_TRANSLITERATION_TO = "AAAAAaaaaaEEEEeeeeIIIIiiiiOOOOOoooooUUUUuuuuCcNn";
+
+function normalizedSql(expression: string) {
+  return `regexp_replace(translate(lower(coalesce(${expression}, '')), '${SQL_TRANSLITERATION_FROM}', '${SQL_TRANSLITERATION_TO}'), '[^a-z0-9]+', '', 'g')`;
+}
+
+function hasRealPhotoSql(alias: string) {
+  return `${alias}.photo_url IS NOT NULL
+    AND ${alias}.photo_url NOT ILIKE 'https://ui-avatars.com/%'
+    AND ${alias}.photo_url NOT ILIKE 'data:image/svg+xml%'`;
+}
+
+function sourcePrioritySql(alias: string) {
+  return `CASE
+    WHEN ${alias}.source = 'notable_seed' THEN 0
+    WHEN ${alias}.source = 'camara_api' THEN 1
+    WHEN ${alias}.source = 'senado_api' THEN 2
+    WHEN ${alias}.source = 'tse_consulta_cand_2024' THEN 3
+    WHEN ${alias}.source = 'tse_consulta_cand_2022' THEN 4
+    ELSE 5
+  END`;
+}
+
+function statusPrioritySql(alias: string) {
+  return `CASE
+    WHEN lower(coalesce(${alias}.current_status, '')) IN ('em exercicio', 'em_exercicio', 'ativo', 'active') THEN 0
+    WHEN lower(coalesce(${alias}.current_status, '')) = 'eleito' THEN 1
+    WHEN lower(coalesce(${alias}.current_status, '')) LIKE 'pre-candidato%' THEN 2
+    WHEN lower(coalesce(${alias}.current_status, '')) LIKE 'cotado%' THEN 3
+    ELSE 4
+  END`;
+}
+
+function officePrioritySql(alias: string) {
+  return `CASE ${normalizedSql(`${alias}.office_title`)}
+    WHEN 'presidente' THEN 0
+    WHEN 'vicepresidente' THEN 1
+    WHEN 'governador' THEN 2
+    WHEN 'senador' THEN 3
+    WHEN 'ministro' THEN 4
+    WHEN 'ministra' THEN 4
+    WHEN 'deputadofederal' THEN 5
+    WHEN 'deputadoestadual' THEN 6
+    ELSE 9
+  END`;
+}
+
+function samePersonSql(leftAlias: string, rightAlias: string) {
+  return `(
+    ${normalizedSql(`coalesce(${leftAlias}.full_name, ${leftAlias}.display_name, '')`)} = ${normalizedSql(`coalesce(${rightAlias}.full_name, ${rightAlias}.display_name, '')`)}
+    OR (
+      ${normalizedSql(`coalesce(${leftAlias}.display_name, '')`)} <> ''
+      AND ${normalizedSql(`coalesce(${leftAlias}.display_name, '')`)} = ${normalizedSql(`coalesce(${rightAlias}.display_name, '')`)}
+    )
+  )`;
+}
+
+const LIST_DUPLICATE_SUPPRESSION_SQL = `
+  NOT (
+    politicians.source = 'notable_seed'
+    AND EXISTS (
+      SELECT 1
+      FROM politicians better
+      WHERE better.slug <> politicians.slug
+        AND better.source = 'notable_seed'
+        AND ${samePersonSql("better", "politicians")}
+        AND (
+          ${officePrioritySql("better")} < ${officePrioritySql("politicians")}
+          OR (
+            ${officePrioritySql("better")} = ${officePrioritySql("politicians")}
+            AND better.updated_at > politicians.updated_at
+          )
+        )
+    )
+  )
+  AND NOT (
+    politicians.source <> 'notable_seed'
+    AND EXISTS (
+      SELECT 1
+      FROM politicians notable
+      WHERE notable.source = 'notable_seed'
+        AND ${samePersonSql("notable", "politicians")}
+    )
+  )
+  AND NOT (
+    politicians.source IN ('tse_consulta_cand_2022', 'tse_consulta_cand_2024')
+    AND ${normalizedSql("politicians.office_title")} = 'deputadofederal'
+    AND EXISTS (
+      SELECT 1
+      FROM politicians camara
+      WHERE camara.source = 'camara_api'
+        AND ${normalizedSql("camara.office_title")} = 'deputadofederal'
+        AND ${samePersonSql("camara", "politicians")}
+    )
+  )
+  AND NOT (
+    politicians.source IN ('tse_consulta_cand_2022', 'tse_consulta_cand_2024')
+    AND ${normalizedSql("politicians.office_title")} = 'senador'
+    AND EXISTS (
+      SELECT 1
+      FROM politicians senado
+      WHERE senado.source = 'senado_api'
+        AND ${normalizedSql("senado.office_title")} = 'senador'
+        AND ${samePersonSql("senado", "politicians")}
+    )
+  )
+`;
 
 function isExpectedPgOfflineError(error: unknown) {
   if (process.env.FALLBACK_SMOKE_EXPECT_PG_OFFLINE !== "true") {
@@ -65,6 +290,15 @@ function logPgFallback(message: string, error: unknown) {
     return;
   }
   console.error(message, error);
+}
+
+function shouldMarkPgUnavailable(error: unknown) {
+  if (!error || typeof error !== "object") {
+    return false;
+  }
+
+  const code = String((error as { code?: string }).code || "").toUpperCase();
+  return ["ECONNREFUSED", "ENOTFOUND", "57P01", "57P02", "57P03"].includes(code);
 }
 
 function usePostgresReadPath() {
@@ -103,6 +337,14 @@ function detailCacheKey(version: string, slug: string) {
   return `api:politicians:v${version}:detail:${slug}`;
 }
 
+function initialCacheKey(version: string, slug: string) {
+  return `api:politicians:v${version}:initial:${slug}`;
+}
+
+function sectionsCacheKey(version: string, slug: string) {
+  return `api:politicians:v${version}:sections:${slug}`;
+}
+
 function facetsCacheKey(version: string) {
   return `api:politicians:v${version}:facets`;
 }
@@ -126,7 +368,300 @@ function toIsoString(value: Date | string | null | undefined) {
   return new Date(value).toISOString();
 }
 
+function sanitizePhotoUrl(photoUrl: string | null) {
+  if (!photoUrl) {
+    return null;
+  }
+
+  const normalized = photoUrl.toLowerCase();
+  if (normalized.includes("ui-avatars.com") || normalized.startsWith("data:image/svg+xml")) {
+    return null;
+  }
+
+  return photoUrl;
+}
+
+function toProfileStatus(value: string | null | undefined): PoliticianProfileStatus {
+  if (value === "ready_full" || value === "ready_core" || value === "partial" || value === "failed") {
+    return value;
+  }
+  return "pending";
+}
+
+function normalizeIdentityValue(value: string | null | undefined) {
+  return String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "");
+}
+
+function normalizeOfficeValue(value: string | null | undefined) {
+  return normalizeIdentityValue(value);
+}
+
+function aliasesOverlap(left: PgPoliticianRow, right: PgPoliticianRow) {
+  const leftAliases = new Set(
+    [normalizeIdentityValue(left.full_name), normalizeIdentityValue(left.display_name)].filter(Boolean),
+  );
+  const rightAliases = [
+    normalizeIdentityValue(right.full_name),
+    normalizeIdentityValue(right.display_name),
+  ].filter(Boolean);
+
+  return rightAliases.some((alias) => leftAliases.has(alias));
+}
+
+function isNotableSource(row: PgPoliticianRow) {
+  return row.source_house === "editorial";
+}
+
+function isFederalDeputyRecord(row: PgPoliticianRow) {
+  if (row.source_house !== "camara" && row.source_house !== "tse") {
+    return false;
+  }
+
+  return normalizeOfficeValue(row.office_title) === "deputadofederal";
+}
+
+function isSenatorRecord(row: PgPoliticianRow) {
+  if (row.source_house !== "senado" && row.source_house !== "tse") {
+    return false;
+  }
+
+  return normalizeOfficeValue(row.office_title) === "senador";
+}
+
+function shouldCollapseListDuplicate(existing: PgPoliticianRow, candidate: PgPoliticianRow) {
+  if (!aliasesOverlap(existing, candidate)) {
+    return false;
+  }
+
+  if (isNotableSource(existing) || isNotableSource(candidate)) {
+    return true;
+  }
+
+  if (isFederalDeputyRecord(existing) && isFederalDeputyRecord(candidate)) {
+    return true;
+  }
+
+  if (isSenatorRecord(existing) && isSenatorRecord(candidate)) {
+    return true;
+  }
+
+  return false;
+}
+
+async function resolveCanonicalSlugFromPostgres(slug: string) {
+  const explicitAlias = POLITICIAN_SLUG_ALIASES[slug];
+  if (explicitAlias) {
+    return explicitAlias;
+  }
+
+  const pool = getPgPool();
+  const result = await pool.query<{ slug: string }>(
+    `
+      WITH base AS (
+        SELECT
+          politicians.*,
+          ${normalizedSql("coalesce(politicians.full_name, politicians.display_name, '')")} AS norm_full_name,
+          ${normalizedSql("coalesce(politicians.display_name, '')")} AS norm_display_name,
+          ${normalizedSql("politicians.office_title")} AS norm_office_title,
+          ${sourcePrioritySql("politicians")} AS source_priority_rank,
+          ${statusPrioritySql("politicians")} AS status_priority_rank,
+          ${officePrioritySql("politicians")} AS office_priority_rank
+        FROM politicians
+        WHERE slug = $1
+           OR ${normalizedSql("coalesce(politicians.full_name, politicians.display_name, '')")} = (
+             SELECT ${normalizedSql("coalesce(target.full_name, target.display_name, '')")}
+             FROM politicians target
+             WHERE target.slug = $1
+             LIMIT 1
+           )
+           OR ${normalizedSql("coalesce(politicians.display_name, '')")} = (
+             SELECT ${normalizedSql("coalesce(target.display_name, '')")}
+             FROM politicians target
+             WHERE target.slug = $1
+             LIMIT 1
+           )
+      ),
+      target AS (
+        SELECT *
+        FROM base
+        WHERE slug = $1
+        LIMIT 1
+      ),
+      candidates AS (
+        SELECT base.*
+        FROM base
+        CROSS JOIN target
+        WHERE base.slug = target.slug
+           OR (
+             target.norm_full_name <> ''
+             AND (
+               base.norm_full_name = target.norm_full_name
+               OR (
+                 base.norm_display_name <> ''
+                 AND base.norm_display_name = target.norm_display_name
+               )
+             )
+             AND (
+               (
+                 target.source = 'notable_seed'
+                 AND base.source IN ('notable_seed', 'camara_api', 'senado_api', 'tse_consulta_cand_2022', 'tse_consulta_cand_2024')
+               )
+               OR (
+                 base.source = 'notable_seed'
+                 AND target.source IN ('notable_seed', 'camara_api', 'senado_api', 'tse_consulta_cand_2022', 'tse_consulta_cand_2024')
+               )
+               OR (
+                 target.source IN ('camara_api', 'tse_consulta_cand_2022', 'tse_consulta_cand_2024')
+                 AND base.source IN ('camara_api', 'tse_consulta_cand_2022', 'tse_consulta_cand_2024')
+                 AND target.norm_office_title = 'deputadofederal'
+                 AND base.norm_office_title = 'deputadofederal'
+               )
+               OR (
+                 target.source IN ('senado_api', 'tse_consulta_cand_2022', 'tse_consulta_cand_2024')
+                 AND base.source IN ('senado_api', 'tse_consulta_cand_2022', 'tse_consulta_cand_2024')
+                 AND target.norm_office_title = 'senador'
+                 AND base.norm_office_title = 'senador'
+               )
+             )
+           )
+      )
+      SELECT slug
+      FROM candidates
+      ORDER BY
+        source_priority_rank ASC,
+        status_priority_rank ASC,
+        office_priority_rank ASC,
+        CASE WHEN ${hasRealPhotoSql("candidates")} THEN 0 ELSE 1 END,
+        updated_at DESC NULLS LAST,
+        slug ASC
+      LIMIT 1
+    `,
+    [slug],
+  );
+
+  return result.rows[0]?.slug || slug;
+}
+
+function emptySection(): PoliticianSection {
+  return {
+    status: "unavailable",
+    resumo: "",
+    itens: [],
+  };
+}
+
+function normalizePoliticianDetail(detail?: Partial<PoliticianProfileDetail> | null): PoliticianProfileDetail {
+  const fallbackSection = emptySection();
+  const fallback = {
+    idade: null,
+    dataNascimento: null,
+    estadoNascimento: null,
+    naturalidade: null,
+    cpf: null,
+    identificadoresPublicos: {
+      idNoTse: null,
+      numeroCandidatura: null,
+      situacaoEleitoral: null,
+      referenciasSituacao: [],
+      idPublico: null,
+    },
+    mandatos: [],
+    carreiraPolitica: "",
+    sumarioIA: "",
+    patrimonioDeclarado: fallbackSection,
+    historico: fallbackSection,
+    empresasLigadas: fallbackSection,
+    doacoesRecebidas: fallbackSection,
+    familiaresLigados: fallbackSection,
+    contratosPublicos: fallbackSection,
+    licitacoes: fallbackSection,
+    movimentacoesSuspeitas: fallbackSection,
+    votacoesEComportamento: fallbackSection,
+    historicoProcessosEInvestigacoes: fallbackSection,
+    processos: fallbackSection,
+    usoDeVerbaPublica: fallbackSection,
+    privilegiosERegalias: fallbackSection,
+    presencaPlenario: fallbackSection,
+    deteccaoProxyEmpresaFachada: fallbackSection,
+    analiseNoticiasEscandalos: fallbackSection,
+    scoreDeRisco: {
+      score: 0,
+      nivel: "indefinido",
+      explicacao: "",
+    },
+    ideologiaEstimada: {
+      classificacao: "Indefinida",
+      baseadoEmPartido: "",
+      baseadoEmVotacoes: "",
+      baseadoEmDiscursos: "",
+    },
+    cargosPoliticos: fallbackSection,
+    historicoDeTrabalho: fallbackSection,
+    filiacao: fallbackSection,
+    estado: null,
+    regiao: null,
+    baseEleitoral: "",
+    desempenhoEleitoral: fallbackSection,
+    agendasEconomicas: fallbackSection,
+    redesSociais: [],
+    ultimasNoticias: [],
+  } satisfies PoliticianProfileDetail;
+
+  const normalizedDetail = detail ?? {};
+  const normalizedIdentifiers = normalizedDetail.identificadoresPublicos ?? fallback.identificadoresPublicos;
+
+  return {
+    ...fallback,
+    ...normalizedDetail,
+    identificadoresPublicos: {
+      ...fallback.identificadoresPublicos,
+      ...normalizedIdentifiers,
+      referenciasSituacao: normalizedIdentifiers.referenciasSituacao ?? [],
+    },
+    mandatos: normalizedDetail.mandatos ?? fallback.mandatos,
+    patrimonioDeclarado: normalizedDetail.patrimonioDeclarado ?? fallback.patrimonioDeclarado,
+    historico: normalizedDetail.historico ?? fallback.historico,
+    empresasLigadas: normalizedDetail.empresasLigadas ?? fallback.empresasLigadas,
+    doacoesRecebidas: normalizedDetail.doacoesRecebidas ?? fallback.doacoesRecebidas,
+    familiaresLigados: normalizedDetail.familiaresLigados ?? fallback.familiaresLigados,
+    contratosPublicos: normalizedDetail.contratosPublicos ?? fallback.contratosPublicos,
+    licitacoes: normalizedDetail.licitacoes ?? fallback.licitacoes,
+    movimentacoesSuspeitas: normalizedDetail.movimentacoesSuspeitas ?? fallback.movimentacoesSuspeitas,
+    votacoesEComportamento: normalizedDetail.votacoesEComportamento ?? fallback.votacoesEComportamento,
+    historicoProcessosEInvestigacoes:
+      normalizedDetail.historicoProcessosEInvestigacoes ?? fallback.historicoProcessosEInvestigacoes,
+    processos: normalizedDetail.processos ?? fallback.processos,
+    usoDeVerbaPublica: normalizedDetail.usoDeVerbaPublica ?? fallback.usoDeVerbaPublica,
+    privilegiosERegalias: normalizedDetail.privilegiosERegalias ?? fallback.privilegiosERegalias,
+    presencaPlenario: normalizedDetail.presencaPlenario ?? fallback.presencaPlenario,
+    deteccaoProxyEmpresaFachada:
+      normalizedDetail.deteccaoProxyEmpresaFachada ?? fallback.deteccaoProxyEmpresaFachada,
+    analiseNoticiasEscandalos:
+      normalizedDetail.analiseNoticiasEscandalos ?? fallback.analiseNoticiasEscandalos,
+    scoreDeRisco: normalizedDetail.scoreDeRisco ?? fallback.scoreDeRisco,
+    ideologiaEstimada: normalizedDetail.ideologiaEstimada ?? fallback.ideologiaEstimada,
+    cargosPoliticos: normalizedDetail.cargosPoliticos ?? fallback.cargosPoliticos,
+    historicoDeTrabalho: normalizedDetail.historicoDeTrabalho ?? fallback.historicoDeTrabalho,
+    filiacao: normalizedDetail.filiacao ?? fallback.filiacao,
+    desempenhoEleitoral: normalizedDetail.desempenhoEleitoral ?? fallback.desempenhoEleitoral,
+    agendasEconomicas: normalizedDetail.agendasEconomicas ?? fallback.agendasEconomicas,
+    redesSociais: normalizedDetail.redesSociais ?? fallback.redesSociais,
+    ultimasNoticias: normalizedDetail.ultimasNoticias ?? fallback.ultimasNoticias,
+    dossieMeta: normalizedDetail.dossieMeta ?? undefined,
+    camposEstruturados: normalizedDetail.camposEstruturados ?? undefined,
+  };
+}
+
 function mapListItem(row: PgPoliticianRow): PoliticianListItem {
+  const inferredIdeology = inferPoliticianIdeologyLabel({
+    ideologia: row.ideologia,
+    party_acronym: row.party_acronym,
+  });
+
   return {
     id: row.id,
     slug: row.slug,
@@ -137,11 +672,12 @@ function mapListItem(row: PgPoliticianRow): PoliticianListItem {
     estado: row.state,
     regiao: row.region,
     casa: row.source_house || "desconhecida",
-    fotoUrl: row.photo_url,
-    statusAtual: null,
+    fotoUrl: sanitizePhotoUrl(row.photo_url),
+    updatedAt: toIsoString(row.updated_at),
+    statusAtual: row.current_status ?? null,
     scoreRisco: toNumber(row.score_risco, 0),
     nivelRisco: row.nivel_risco || "indefinido",
-    ideologiaEstimada: row.ideologia || "indefinida",
+    ideologiaEstimada: row.ideologia || inferredIdeology,
     resumo: row.resumo || "",
   };
 }
@@ -150,76 +686,156 @@ async function listPoliticiansFromPostgres(filters: PoliticianListFilters) {
   const pool = getPgPool();
   const page = Math.max(1, filters.page ?? 1);
   const pageSize = Math.min(100, Math.max(12, filters.pageSize ?? 24));
+  const searchText = filters.search?.trim();
 
   const conditions: string[] = [];
-  const params: unknown[] = [];
+  const filterParams: unknown[] = [];
 
-  if (filters.search?.trim()) {
-    params.push(`%${filters.search.trim()}%`);
-    const index = params.length;
+  if (searchText) {
+    filterParams.push(`%${searchText}%`);
+    const index = filterParams.length;
     conditions.push(
       `(display_name ILIKE $${index} OR full_name ILIKE $${index} OR slug ILIKE $${index} OR party_acronym ILIKE $${index})`,
     );
   }
 
   if (filters.party?.trim()) {
-    params.push(filters.party.trim());
-    conditions.push(`party_acronym = $${params.length}`);
+    filterParams.push(filters.party.trim());
+    conditions.push(`party_acronym = $${filterParams.length}`);
   }
 
   if (filters.state?.trim()) {
-    params.push(filters.state.trim().toUpperCase());
-    conditions.push(`state = $${params.length}`);
+    filterParams.push(filters.state.trim().toUpperCase());
+    conditions.push(`state = $${filterParams.length}`);
   }
 
   if (filters.house?.trim()) {
-    params.push(filters.house.trim().toLowerCase());
-    conditions.push(`source_house = $${params.length}`);
+    filterParams.push(filters.house.trim().toLowerCase());
+    conditions.push(`source_house = $${filterParams.length}`);
+  }
+
+  if (filters.activeOnly) {
+    conditions.push(`COALESCE(current_status, '') IN ('em_exercicio', 'ativo', 'active')`);
   }
 
   const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
 
   const totalResult = await pool.query<{ total: string }>(
     `SELECT COUNT(*)::text as total FROM politicians ${whereClause}`,
-    params,
+    filterParams,
   );
 
   const total = Number(totalResult.rows[0]?.total || 0);
 
-  params.push(pageSize);
-  const limitParam = params.length;
-  params.push((page - 1) * pageSize);
-  const offsetParam = params.length;
+  const baseParams: unknown[] = [...filterParams];
+  let searchExactParam: number | null = null;
+  let searchPrefixParam: number | null = null;
+  let searchRawParam: number | null = null;
+  let famousSlugPatternsParam: number | null = null;
 
-  const rowsResult = await pool.query<PgPoliticianRow>(
+  if (searchText) {
+    baseParams.push(searchText.toLowerCase());
+    searchExactParam = baseParams.length;
+
+    baseParams.push(`${searchText.toLowerCase()}%`);
+    searchPrefixParam = baseParams.length;
+
+    baseParams.push(searchText.toLowerCase());
+    searchRawParam = baseParams.length;
+
+    baseParams.push(FAMOUS_POLITICIAN_SLUG_PATTERNS);
+    famousSlugPatternsParam = baseParams.length;
+  }
+
+  const orderByClause =
+    searchText && searchExactParam && searchPrefixParam && searchRawParam && famousSlugPatternsParam
+      ? `
+      ORDER BY
+        CASE
+          WHEN slug LIKE ANY($${famousSlugPatternsParam}::text[]) THEN 0
+          WHEN lower(coalesce(display_name, full_name, '')) = $${searchExactParam} THEN 1
+          WHEN lower(coalesce(display_name, full_name, '')) LIKE $${searchPrefixParam} THEN 2
+          WHEN source = 'notable_seed' THEN 3
+          WHEN source IN ('camara_api', 'senado_api', 'tse_consulta_cand_2022', 'tse_consulta_cand_2024') THEN 4
+          ELSE 5
+        END,
+        ${sourcePrioritySql("politicians")} ASC,
+        ${officePrioritySql("politicians")} ASC,
+        NULLIF(POSITION($${searchRawParam} IN lower(concat_ws(' ', display_name, full_name, slug))), 0),
+        display_name ASC NULLS LAST,
+        slug ASC
     `
-      SELECT
-        id,
-        slug,
-        display_name,
-        full_name,
-        office_title,
-        party_acronym,
-        party_name,
-        state,
-        region,
-        source_house,
-        photo_url,
-        score_risco,
-        nivel_risco,
-        ideologia,
-        resumo
-      FROM politicians
-      ${whereClause}
-      ORDER BY display_name ASC NULLS LAST, slug ASC
-      LIMIT $${limitParam}
-      OFFSET $${offsetParam}
-    `,
-    params,
-  );
+      : `
+      ORDER BY
+        display_name ASC NULLS LAST,
+        ${sourcePrioritySql("politicians")} ASC,
+        ${officePrioritySql("politicians")} ASC,
+        slug ASC
+    `;
+
+  const targetCount = page * pageSize;
+  const scanChunk = Math.min(240, Math.max(pageSize * 4, 96));
+  let scanOffset = 0;
+  let safetyCounter = 0;
+  const dedupedRows: PgPoliticianRow[] = [];
+
+  while (dedupedRows.length < targetCount && scanOffset < total && safetyCounter < 20) {
+    const params: unknown[] = [...baseParams, scanChunk, scanOffset];
+    const limitParam = params.length - 1;
+    const offsetParam = params.length;
+
+    const rowsResult = await pool.query<PgPoliticianRow>(
+      `
+        SELECT
+          id,
+          slug,
+          source,
+          display_name,
+          full_name,
+          office_title,
+          party_acronym,
+          party_name,
+          state,
+          region,
+          source_house,
+          photo_url,
+          current_status,
+          score_risco,
+          nivel_risco,
+          ideologia,
+          resumo
+        FROM politicians
+        ${whereClause}
+        ${orderByClause}
+        LIMIT $${limitParam}
+        OFFSET $${offsetParam}
+      `,
+      params,
+    );
+
+    if (rowsResult.rows.length === 0) {
+      break;
+    }
+
+    for (const row of rowsResult.rows) {
+      if (dedupedRows.some((existing) => shouldCollapseListDuplicate(existing, row))) {
+        continue;
+      }
+      dedupedRows.push(row);
+      if (dedupedRows.length >= targetCount) {
+        break;
+      }
+    }
+
+    scanOffset += rowsResult.rows.length;
+    safetyCounter += 1;
+  }
+
+  const pageStart = (page - 1) * pageSize;
+  const pageRows = dedupedRows.slice(pageStart, pageStart + pageSize);
 
   return {
-    items: rowsResult.rows.map(mapListItem),
+    items: pageRows.map(mapListItem),
     meta: {
       page,
       pageSize,
@@ -259,43 +875,39 @@ async function getPoliticianFacetsFromPostgres() {
 async function getPoliticianBySlugFromPostgres(
   slug: string,
 ): Promise<PoliticianDetailResponse | null> {
-  const pool = getPgPool();
-  const result = await pool.query<PgPoliticianRow>(
-    `
-      SELECT
-        id,
-        slug,
-        display_name,
-        full_name,
-        office_title,
-        party_acronym,
-        party_name,
-        state,
-        region,
-        source_house,
-        photo_url,
-        score_risco,
-        nivel_risco,
-        ideologia,
-        resumo,
-        email,
-        website,
-        source_url,
-        updated_at,
-        detail_json
-      FROM politicians
-      WHERE slug = $1
-      LIMIT 1
-    `,
-    [slug],
-  );
-
-  const row = result.rows[0];
-  if (!row) {
-    return null;
+  const record = await getPoliticianRecordFromPostgres(slug);
+  if (!record) {
+    return {
+      id: 0,
+      slug,
+      nome: slug,
+      nomeCompleto: null,
+      cargo: "Nao informado",
+      partido: null,
+      partidoNome: null,
+      estado: null,
+      regiao: null,
+      casa: "desconhecida",
+      fotoUrl: null,
+      updatedAt: new Date().toISOString(),
+      email: null,
+      site: null,
+      fonteUrl: null,
+      statusAtual: null,
+      scoreRisco: 0,
+      nivelRisco: "indefinido",
+      ideologiaEstimada: "indefinida",
+      resumo: "",
+      atualizadoEm: new Date().toISOString(),
+      detalhe: normalizePoliticianDetail(null),
+    };
   }
 
-  const detail = (row.detail_json || {}) as PoliticianProfileDetail;
+  const { row, detail } = record;
+  const inferredIdeology = inferPoliticianIdeologyLabel({
+    ideologia: row.ideologia,
+    party_acronym: row.party_acronym,
+  });
 
   return {
     id: row.id,
@@ -308,22 +920,229 @@ async function getPoliticianBySlugFromPostgres(
     estado: row.state,
     regiao: row.region,
     casa: row.source_house || "desconhecida",
-    fotoUrl: row.photo_url,
+    fotoUrl: sanitizePhotoUrl(row.photo_url),
+    updatedAt: toIsoString(row.updated_at),
     email: row.email,
     site: row.website,
     fonteUrl: row.source_url || null,
-    statusAtual: null,
+    statusAtual: row.current_status ?? null,
     scoreRisco: toNumber(row.score_risco, 0),
     nivelRisco: row.nivel_risco || "indefinido",
-    ideologiaEstimada: row.ideologia || "indefinida",
+    ideologiaEstimada: row.ideologia || inferredIdeology,
     resumo: row.resumo || "",
     atualizadoEm: toIsoString(row.updated_at),
     detalhe: detail,
   };
 }
 
+async function getPoliticianRecordFromPostgres(
+  slug: string,
+): Promise<{ row: PgPoliticianRow; detail: PoliticianProfileDetail } | null> {
+  const pool = getPgPool();
+  const canonicalSlug = await resolveCanonicalSlugFromPostgres(slug);
+  const result = await pool.query<PgPoliticianRow>(
+    `
+      SELECT
+        id,
+        slug,
+        source,
+        external_id,
+        display_name,
+        full_name,
+        office_title,
+        party_acronym,
+        party_name,
+        state,
+        region,
+        electoral_state,
+        source_house,
+        photo_url,
+        score_risco,
+        nivel_risco,
+        ideologia,
+        resumo,
+        email,
+        website,
+        current_status,
+        source_url,
+        profile_status,
+        completeness_percent,
+        updated_at,
+        social_profiles_json,
+        latest_news_json,
+        detail_json
+      FROM politicians
+      WHERE slug = $1
+      LIMIT 1
+    `,
+    [canonicalSlug],
+  );
+
+  const row = result.rows[0];
+  if (!row) {
+    return null;
+  }
+
+  const hydratedRow = await applyEvidenceOverlayToRow(row);
+
+  const detail = normalizePoliticianDetail(
+    synthesizePoliticianDetail({
+      ...hydratedRow,
+      detail_json: hydratedRow.detail_json as Partial<PoliticianProfileDetail> | null,
+    }),
+  );
+  return { row: hydratedRow, detail };
+}
+
+async function getEvidenceSourcesForPolitician(politicianId: number) {
+  const pool = getPgPool();
+  const result = await pool.query<{
+    source_name: string | null;
+    source_url: string | null;
+    source_type: string | null;
+    source_tier: string | null;
+    evidences: string;
+  }>(
+    `
+      SELECT
+        source_name,
+        source_url,
+        source_type,
+        source_tier,
+        COUNT(*)::text AS evidences
+      FROM politician_field_values
+      WHERE politician_id = $1
+      GROUP BY source_name, source_url, source_type, source_tier
+      ORDER BY
+        MIN(source_priority) ASC,
+        COUNT(*) DESC,
+        source_name ASC NULLS LAST
+      LIMIT 10
+    `,
+    [politicianId],
+  );
+
+  return result.rows.map((row) => ({
+    nome: row.source_name || "Fonte nao identificada",
+    url: row.source_url || null,
+    tipo: row.source_type === "editorial" || row.source_type === "news" || row.source_type === "discovery"
+      ? ("nao_oficial" as const)
+      : ("oficial" as const),
+    tier: row.source_tier || "C",
+    evidences: Number(row.evidences || 0),
+  }));
+}
+
+async function getTopFieldEvidenceForPolitician(
+  politicianId: number,
+  fieldKeys: string[],
+): Promise<Map<string, unknown>> {
+  const values = new Map<string, unknown>();
+  const normalizedKeys = fieldKeys.filter(Boolean);
+
+  if (normalizedKeys.length === 0) {
+    return values;
+  }
+
+  const pool = getPgPool();
+  const result = await pool.query<{
+    field_key: string;
+    field_value_json: unknown;
+  }>(
+    `
+      SELECT
+        field_key,
+        field_value_json
+      FROM politician_field_values
+      WHERE politician_id = $1
+        AND field_key = ANY($2::text[])
+      ORDER BY
+        field_key ASC,
+        source_priority ASC NULLS LAST,
+        is_verified DESC,
+        confidence_score DESC NULLS LAST,
+        updated_at DESC NULLS LAST
+    `,
+    [politicianId, normalizedKeys],
+  );
+
+  for (const row of result.rows) {
+    const current = values.get(row.field_key);
+    const candidate = evidenceStringValue(row.field_value_json);
+
+    if (!values.has(row.field_key)) {
+      values.set(row.field_key, row.field_value_json);
+      continue;
+    }
+
+    if (!hasMeaningfulDetailValue(current) && hasMeaningfulDetailValue(candidate)) {
+      values.set(row.field_key, row.field_value_json);
+    }
+  }
+
+  return values;
+}
+
+function evidenceStringValue(value: unknown) {
+  if (typeof value === "string" && value.trim()) {
+    return value.trim();
+  }
+  if (typeof value === "number" || typeof value === "boolean") {
+    return String(value);
+  }
+  return null;
+}
+
+function hasMeaningfulDetailValue(value: unknown) {
+  if (typeof value !== "string") {
+    return Boolean(value);
+  }
+
+  const normalized = value.trim().toLowerCase();
+  if (!normalized) {
+    return false;
+  }
+
+  return !normalized.startsWith("nao informado") && !normalized.startsWith("nao informada");
+}
+
+async function applyEvidenceOverlayToRow(row: PgPoliticianRow): Promise<PgPoliticianRow> {
+  const evidence = await getTopFieldEvidenceForPolitician(row.id, [
+    "email",
+    "website",
+    "naturalidade",
+    "nascimento_data",
+    "idade",
+  ]);
+
+  const detailJson: Partial<PoliticianProfileDetail> = {
+    ...((row.detail_json as Partial<PoliticianProfileDetail> | null) ?? {}),
+  };
+
+  const naturalidade = evidenceStringValue(evidence.get("naturalidade"));
+  const dataNascimento =
+    evidenceStringValue(evidence.get("nascimento_data")) ??
+    evidenceStringValue(evidence.get("idade"));
+  const email = evidenceStringValue(evidence.get("email"));
+  const website = evidenceStringValue(evidence.get("website"));
+
+  if (naturalidade && !hasMeaningfulDetailValue(detailJson.naturalidade)) {
+    detailJson.naturalidade = naturalidade;
+  }
+  if (dataNascimento && !hasMeaningfulDetailValue(detailJson.dataNascimento)) {
+    detailJson.dataNascimento = dataNascimento;
+  }
+
+  return {
+    ...row,
+    email: row.email || email,
+    website: row.website || website,
+    detail_json: detailJson as PoliticianProfileDetail,
+  };
+}
+
 export async function listPoliticians(filters: PoliticianListFilters) {
-  if (!canTryPostgresRead() || filters.activeOnly) {
+  if (!canTryPostgresRead()) {
     throw new Error("PostgreSQL-only mode ativo: listPoliticians indisponivel sem leitura no PostgreSQL");
   }
 
@@ -341,7 +1160,9 @@ export async function listPoliticians(filters: PoliticianListFilters) {
     return result;
   } catch (error) {
     logPgFallback("[pg-adapter] fallback listPoliticians -> sqlite", error);
-    adapterPgReadState = "unavailable";
+    if (shouldMarkPgUnavailable(error)) {
+      adapterPgReadState = "unavailable";
+    }
     throw error;
   }
 }
@@ -365,7 +1186,9 @@ export async function getPoliticianFacets() {
     return result;
   } catch (error) {
     logPgFallback("[pg-adapter] fallback getPoliticianFacets -> sqlite", error);
-    adapterPgReadState = "unavailable";
+    if (shouldMarkPgUnavailable(error)) {
+      adapterPgReadState = "unavailable";
+    }
     throw error;
   }
 }
@@ -374,7 +1197,7 @@ export async function getPoliticianBySlug(
   slug: string,
   options?: { enrich?: "default" | "full" },
 ): Promise<PoliticianDetailResponse | null> {
-  if (!canTryPostgresRead() || options?.enrich === "full") {
+  if (!canTryPostgresRead()) {
     throw new Error("PostgreSQL-only mode ativo: getPoliticianBySlug indisponivel sem leitura no PostgreSQL");
   }
 
@@ -396,7 +1219,159 @@ export async function getPoliticianBySlug(
     return null;
   } catch (error) {
     logPgFallback("[pg-adapter] fallback getPoliticianBySlug -> sqlite", error);
-    adapterPgReadState = "unavailable";
+    if (shouldMarkPgUnavailable(error)) {
+      adapterPgReadState = "unavailable";
+    }
+    throw error;
+  }
+}
+
+export async function getPoliticianInitialBySlug(
+  slug: string,
+): Promise<PoliticianProfileInitialResponse | null> {
+  if (!canTryPostgresRead()) {
+    throw new Error("PostgreSQL-only mode ativo: getPoliticianInitialBySlug indisponivel sem leitura no PostgreSQL");
+  }
+
+  try {
+    const version = await getCacheNamespaceVersion("politicians");
+    const cacheKey = initialCacheKey(version, slug);
+    const cached = await getJsonCache<PoliticianProfileInitialResponse>(cacheKey);
+    if (cached) {
+      return cached;
+    }
+
+    const record = await getPoliticianRecordFromPostgres(slug);
+    adapterPgReadState = "available";
+    if (!record) {
+      return null;
+    }
+
+    const { row, detail } = record;
+    const inferredIdeology = inferPoliticianIdeologyLabel({
+      ideologia: row.ideologia,
+      party_acronym: row.party_acronym,
+    });
+    const evidenceSources = await getEvidenceSourcesForPolitician(row.id);
+    const fontes =
+      evidenceSources.length > 0
+        ? evidenceSources.map((item) => ({
+            nome: item.nome,
+            url: item.url,
+            tipo: item.tipo,
+          }))
+        : (detail.camposEstruturados ?? [])
+            .filter((item, index, items) =>
+              items.findIndex((candidate) => candidate.fonteNome === item.fonteNome && candidate.fonteUrl === item.fonteUrl) === index,
+            )
+            .slice(0, 10)
+            .map((item) => ({
+              nome: item.fonteNome,
+              url: item.fonteUrl ?? null,
+              tipo: item.fonteTipo,
+            }));
+
+    const alertas = [
+      detail.processos.status !== "available" ? "Processos ainda sem evidência forte consolidada." : null,
+      detail.analiseNoticiasEscandalos.status !== "available" ? "Cobertura jornalística ainda em expansão." : null,
+      fontes.length < 2 ? "Perfil ainda com menos de 2 fontes estruturadas fortes." : null,
+    ].filter(Boolean) as string[];
+
+    const result: PoliticianProfileInitialResponse = {
+      slug: row.slug,
+      nome: row.display_name || row.full_name || row.slug,
+      nomeCompleto: row.full_name,
+      cargo: row.office_title || "Nao informado",
+      partido: row.party_acronym,
+      partidoNome: row.party_name,
+      estado: row.state,
+      regiao: row.region,
+      casa: row.source_house || "desconhecida",
+      fotoUrl: sanitizePhotoUrl(row.photo_url),
+      updatedAt: toIsoString(row.updated_at),
+      statusAtual: row.current_status ?? null,
+      scoreRisco: toNumber(row.score_risco, 0),
+      nivelRisco: row.nivel_risco || "indefinido",
+      ideologiaEstimada: row.ideologia || inferredIdeology,
+      resumo: row.resumo || detail.sumarioIA || "",
+      profileStatus: toProfileStatus(row.profile_status),
+      completenessPercent: toNumber(row.completeness_percent, detail.dossieMeta?.completudePercentual ?? 0),
+      fontes,
+      alertas,
+    };
+
+    await setJsonCache(cacheKey, result, DETAIL_CACHE_TTL_SECONDS);
+    return result;
+  } catch (error) {
+    logPgFallback("[pg-adapter] fallback getPoliticianInitialBySlug -> sqlite", error);
+    if (shouldMarkPgUnavailable(error)) {
+      adapterPgReadState = "unavailable";
+    }
+    throw error;
+  }
+}
+
+export async function getPoliticianSectionsBySlug(
+  slug: string,
+): Promise<PoliticianProfileSectionsResponse | null> {
+  if (!canTryPostgresRead()) {
+    throw new Error("PostgreSQL-only mode ativo: getPoliticianSectionsBySlug indisponivel sem leitura no PostgreSQL");
+  }
+
+  try {
+    const version = await getCacheNamespaceVersion("politicians");
+    const cacheKey = sectionsCacheKey(version, slug);
+    const cached = await getJsonCache<PoliticianProfileSectionsResponse>(cacheKey);
+    if (cached) {
+      return cached;
+    }
+
+    const record = await getPoliticianRecordFromPostgres(slug);
+    adapterPgReadState = "available";
+    if (!record) {
+      return null;
+    }
+
+    const { row, detail } = record;
+    const result: PoliticianProfileSectionsResponse = {
+      slug: row.slug,
+      updatedAt: toIsoString(row.updated_at),
+      profileStatus: toProfileStatus(row.profile_status),
+      completenessPercent: toNumber(row.completeness_percent, detail.dossieMeta?.completudePercentual ?? 0),
+      sections: {
+        mandatos: detail.mandatos,
+        patrimonioDeclarado: detail.patrimonioDeclarado,
+        historico: detail.historico,
+        cargosPoliticos: detail.cargosPoliticos,
+        filiacao: detail.filiacao,
+        presencaPlenario: detail.presencaPlenario,
+        desempenhoEleitoral: detail.desempenhoEleitoral,
+        empresasLigadas: detail.empresasLigadas,
+        doacoesRecebidas: detail.doacoesRecebidas,
+        familiaresLigados: detail.familiaresLigados,
+        contratosPublicos: detail.contratosPublicos,
+        licitacoes: detail.licitacoes,
+        historicoDeTrabalho: detail.historicoDeTrabalho,
+        movimentacoesSuspeitas: detail.movimentacoesSuspeitas,
+        votacoesEComportamento: detail.votacoesEComportamento,
+        historicoProcessosEInvestigacoes: detail.historicoProcessosEInvestigacoes,
+        processos: detail.processos,
+        usoDeVerbaPublica: detail.usoDeVerbaPublica,
+        privilegiosERegalias: detail.privilegiosERegalias,
+        deteccaoProxyEmpresaFachada: detail.deteccaoProxyEmpresaFachada,
+        analiseNoticiasEscandalos: detail.analiseNoticiasEscandalos,
+        ultimasNoticias: detail.ultimasNoticias,
+        redesSociais: detail.redesSociais,
+      },
+    };
+
+    await setJsonCache(cacheKey, result, DETAIL_CACHE_TTL_SECONDS);
+    return result;
+  } catch (error) {
+    logPgFallback("[pg-adapter] fallback getPoliticianSectionsBySlug -> sqlite", error);
+    if (shouldMarkPgUnavailable(error)) {
+      adapterPgReadState = "unavailable";
+    }
     throw error;
   }
 }
@@ -418,7 +1393,7 @@ export async function getPoliticianEntityResolution(
       fonte_principal: null,
       fontes_secundarias: [],
       confidence: 0,
-      metodo: "google",
+      metodo: "multifonte",
       slug: null,
     };
   }
@@ -467,7 +1442,7 @@ export async function getPoliticianEntityResolution(
         fonte_principal: null,
         fontes_secundarias: [],
         confidence: 0,
-        metodo: "google",
+        metodo: "multifonte",
         slug: null,
       };
     }
@@ -488,7 +1463,9 @@ export async function getPoliticianEntityResolution(
     return payload;
   } catch (error) {
     logPgFallback("[pg-adapter] fallback getPoliticianEntityResolution -> sqlite", error);
-    adapterPgReadState = "unavailable";
+    if (shouldMarkPgUnavailable(error)) {
+      adapterPgReadState = "unavailable";
+    }
     throw error;
   }
 }
@@ -514,7 +1491,177 @@ export async function getPoliticianPhotoUrlBySlug(slug: string): Promise<string 
     return null;
   } catch (error) {
     logPgFallback("[pg-adapter] fallback getPoliticianPhotoUrlBySlug -> sqlite", error);
-    adapterPgReadState = "unavailable";
+    if (shouldMarkPgUnavailable(error)) {
+      adapterPgReadState = "unavailable";
+    }
     throw error;
   }
+}
+
+export async function getPoliticianPhotoContextBySlug(
+  slug: string,
+): Promise<PoliticianPhotoContext | null> {
+  if (!canTryPostgresRead()) {
+    throw new Error(
+      "PostgreSQL-only mode ativo: getPoliticianPhotoContextBySlug indisponivel sem leitura no PostgreSQL",
+    );
+  }
+
+  try {
+    const pool = getPgPool();
+    const result = await pool.query<{
+      id: number;
+      slug: string;
+      source: string | null;
+      source_house: string | null;
+      office_title: string | null;
+      external_id: string | null;
+      source_url: string | null;
+      display_name: string | null;
+      full_name: string | null;
+      state: string | null;
+      region: string | null;
+      electoral_state: string | null;
+      party_acronym: string | null;
+      party_name: string | null;
+      current_status: string | null;
+      email: string | null;
+      website: string | null;
+      score_risco: string | number | null;
+      nivel_risco: string | null;
+      ideologia: string | null;
+      resumo: string | null;
+      photo_url: string | null;
+      photo_source_page: string | null;
+      photo_confidence: number | null;
+      photo_search_status: string | null;
+      updated_at: Date | string | null;
+      social_profiles_json: unknown;
+      latest_news_json: unknown;
+      detail_json: PoliticianProfileDetail | null;
+    }>(
+      `
+        SELECT
+          id,
+          slug,
+          source,
+          source_house,
+          office_title,
+          external_id,
+          source_url,
+          display_name,
+          full_name,
+          state,
+          region,
+          electoral_state,
+          party_acronym,
+          party_name,
+          current_status,
+          email,
+          website,
+          score_risco,
+          nivel_risco,
+          ideologia,
+          resumo,
+          photo_url,
+          photo_source_page,
+          photo_confidence,
+          photo_search_status,
+          updated_at,
+          social_profiles_json,
+          latest_news_json,
+          detail_json
+        FROM politicians
+        WHERE slug = $1
+        LIMIT 1
+      `,
+      [slug],
+    );
+
+    adapterPgReadState = "available";
+    const row = result.rows[0];
+    if (!row) {
+      return null;
+    }
+
+    const detail = normalizePoliticianDetail(
+      synthesizePoliticianDetail({
+        ...row,
+        detail_json: row.detail_json as Partial<PoliticianProfileDetail> | null,
+      }),
+    );
+
+    return {
+      id: row.id,
+      slug: row.slug,
+      source: row.source,
+      sourceHouse: row.source_house,
+      officeTitle: row.office_title,
+      externalId: row.external_id,
+      sourceUrl: row.source_url,
+      displayName: row.display_name,
+      fullName: row.full_name,
+      sourceIdentifiers: detail.identificadoresPublicos
+        ? {
+            idNoTse: detail.identificadoresPublicos.idNoTse ?? null,
+            numeroCandidatura: detail.identificadoresPublicos.numeroCandidatura ?? null,
+            idPublico: detail.identificadoresPublicos.idPublico ?? null,
+            situacaoEleitoral: detail.identificadoresPublicos.situacaoEleitoral ?? null,
+            referenciasSituacao: detail.identificadoresPublicos.referenciasSituacao ?? [],
+            baseEleitoral: detail.baseEleitoral ?? null,
+          }
+        : null,
+      photoUrl: row.photo_url,
+      photoSourcePage: row.photo_source_page,
+      photoConfidence: row.photo_confidence,
+      photoSearchStatus: row.photo_search_status,
+    };
+  } catch (error) {
+    logPgFallback("[pg-adapter] fallback getPoliticianPhotoContextBySlug -> sqlite", error);
+    if (shouldMarkPgUnavailable(error)) {
+      adapterPgReadState = "unavailable";
+    }
+    throw error;
+  }
+}
+
+export async function updatePoliticianPhotoUrlBySlug(
+  slug: string,
+  photoUrl: string,
+  metadata?: {
+    sourcePage?: string | null;
+    confidence?: number | null;
+    query?: string | null;
+    status?: string | null;
+  },
+): Promise<void> {
+  if (!canTryPostgresRead()) {
+    throw new Error(
+      "PostgreSQL-only mode ativo: updatePoliticianPhotoUrlBySlug indisponivel sem leitura no PostgreSQL",
+    );
+  }
+
+  const pool = getPgPool();
+  await pool.query(
+    `
+      UPDATE politicians
+      SET photo_url = $2,
+          photo_source_page = COALESCE($3, photo_source_page),
+          photo_confidence = COALESCE($4, photo_confidence),
+          photo_search_query = COALESCE($5, photo_search_query),
+          photo_search_status = COALESCE($6, photo_search_status),
+          photo_search_attempted_at = now(),
+          photo_updated_at = now(),
+          updated_at = now()
+      WHERE slug = $1
+    `,
+    [
+      slug,
+      photoUrl,
+      metadata?.sourcePage ?? null,
+      metadata?.confidence ?? null,
+      metadata?.query ?? null,
+      metadata?.status ?? "success",
+    ],
+  );
 }

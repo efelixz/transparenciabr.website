@@ -1,8 +1,9 @@
 import Header from "@/components/Header";
 import ScoringCard from "@/components/ScoringCard";
-import { useEffect, useMemo, useState } from "react";
-import { useParams } from "react-router-dom";
-import { AlertCircle, ExternalLink, Share2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { Info, LogOut, CheckCircle, ExternalLink, Calendar, MapPin, Share2, AlertCircle } from "lucide-react";
+import { EngagementPanel } from "@/components/EngagementPanel";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -18,6 +19,10 @@ import { PoliticianDetailResponse, PoliticianFieldAttempt, PoliticianSection } f
 
 type TabType = "visao-geral" | "relacoes" | "integridade" | "noticias" | "coleta";
 
+const SHOW_PUBLIC_LEGITIMACY_INDEX = false;
+const SHOW_PUBLIC_COLLECTION_AUDIT = false;
+const SHOW_PUBLIC_COLLECTION_TAB = false;
+
 type SectionItem = PoliticianSection["itens"][number];
 type AttemptEntry = {
   fieldKey: string;
@@ -25,8 +30,24 @@ type AttemptEntry = {
   latest: PoliticianFieldAttempt;
 };
 
-function politicianImageSrc(slug: string | undefined, fotoUrl: string | null) {
-  return fotoUrl ?? (slug ? `/api/politicos/${slug}/foto` : null);
+function politicianImageSrc(slug: string | undefined, fotoUrl: string | null, updatedAt: string | null) {
+  return slug ? `/api/politicos/${slug}/foto${updatedAt ? `?v=${encodeURIComponent(updatedAt)}` : ""}` : null;
+}
+
+function preloadImage(url: string) {
+  return new Promise<void>((resolve) => {
+    const image = new Image();
+    image.decoding = "async";
+    image.onload = () => resolve();
+    image.onerror = () => resolve();
+    image.src = url;
+  });
+}
+
+async function warmPoliticianPhoto(data: PoliticianDetailResponse) {
+  const src = politicianImageSrc(data.slug, data.fotoUrl, data.updatedAt ?? null);
+  if (!src) return;
+  await preloadImage(src);
 }
 
 function sectionLooksSparse(section: PoliticianSection | undefined) {
@@ -49,47 +70,90 @@ function politicianPlaceholder(name: string) {
   )}`;
 }
 
+function isPendingValue(v: string | null | undefined) {
+  if (!v) return true;
+  const normalized = v.toLowerCase().trim();
+  return (
+    normalized === "pendente" ||
+    normalized === "vinculado" ||
+    normalized === "nao informado" ||
+    normalized === "nao ha" ||
+    normalized.startsWith("em triagem") ||
+    normalized.startsWith("em coleta")
+  );
+}
+
+function confiabilidadeColor(level: string | null | undefined) {
+  if (level === "alta") return "text-emerald-400";
+  if (level === "media") return "text-amber-400";
+  if (level === "baixa") return "text-rose-400";
+  return "text-muted-foreground";
+}
+
 function renderSectionItem(item: SectionItem, key: string, dense = false) {
   if (typeof item === "string") {
     return (
-      <div key={key} className={`rounded-lg border border-border/40 p-3 ${dense ? "" : "p-4"}`}>
+      <div key={key} className={`rounded-lg border border-border/40 ${dense ? "p-3" : "p-4"}`}>
         <p className="text-sm leading-7 text-foreground">{item}</p>
       </div>
     );
   }
 
-  const content = (
-    <div className={`rounded-lg border border-border/40 p-3 transition hover:border-primary/40 ${dense ? "" : "p-4"}`}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="font-medium text-foreground">{item.label}</p>
-          {item.descricao ? (
-            <p className="mt-1 text-sm leading-6 text-muted-foreground">{item.descricao}</p>
-          ) : null}
-          {item.origemDados || item.confiabilidade ? (
-            <p className="mt-2 text-xs leading-5 text-muted-foreground">
-              Origem: {item.origemDados ?? "nao informada"} • Confiabilidade: {item.confiabilidade ?? "nao informada"}
-            </p>
-          ) : null}
-        </div>
-        {item.value ? <span className="text-sm font-semibold text-foreground">{item.value}</span> : null}
-      </div>
-      {item.url ? (
-        <div className="mt-3 flex items-center gap-2 text-sm text-primary">
-          <ExternalLink className="h-4 w-4" />
-          <span>Abrir fonte oficial</span>
-        </div>
+  const hasRealValue =
+    item.value !== null &&
+    item.value !== undefined &&
+    !isPendingValue(String(item.value));
+  const isPending = !hasRealValue;
+
+  const inner = (
+    <div
+      className={`rounded-lg border transition ${dense ? "p-3" : "p-4"} ${
+        isPending
+          ? "border-border/20 bg-secondary/10"
+          : "border-border/40 hover:border-primary/40"
+      }`}
+    >
+      <p className={`font-medium ${isPending ? "text-muted-foreground/70" : "text-foreground"}`}>
+        {item.label}
+      </p>
+
+      {hasRealValue ? (
+        <p className="mt-1.5 text-xl font-semibold text-foreground">{String(item.value)}</p>
       ) : null}
+
+      {item.descricao ? (
+        <p
+          className={`mt-1.5 text-sm leading-6 ${
+            hasRealValue ? "text-muted-foreground" : "text-muted-foreground/50 italic"
+          }`}
+        >
+          {item.descricao}
+        </p>
+      ) : null}
+
+      {(item.origemDados || item.confiabilidade) && !isPending ? (
+        <p className="mt-2 flex items-center gap-2 text-xs text-muted-foreground/60">
+          <span>Fonte: {item.origemDados ?? "nao informada"}</span>
+          {item.confiabilidade ? (
+            <span className={`font-medium ${confiabilidadeColor(item.confiabilidade)}`}>
+              • {item.confiabilidade}
+            </span>
+          ) : null}
+        </p>
+      ) : null}
+
     </div>
   );
 
-  return item.url ? (
-    <a key={key} href={item.url} target="_blank" rel="noreferrer" className="block">
-      {content}
-    </a>
-  ) : (
-    <div key={key}>{content}</div>
-  );
+  return <div key={key}>{inner}</div>;
+}
+
+function isSectionInTriagem(data: PoliticianSection) {
+  if (!Array.isArray(data?.itens) || data.itens.length === 0) return false;
+  return data.itens.every((item) => {
+    if (typeof item === "string") return false;
+    return isPendingValue(String(item.value ?? ""));
+  });
 }
 
 function SectionCard({
@@ -101,25 +165,43 @@ function SectionCard({
 }) {
   const [open, setOpen] = useState(false);
   const previewItems = data.itens.slice(0, 3);
+  const inTriagem = isSectionInTriagem(data);
 
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className="w-full text-left">
-        <Card className="h-full p-5 transition hover:border-primary/40 hover:bg-secondary/20">
+        <Card
+          className={`h-full p-5 transition ${
+            inTriagem
+              ? "border-border/20 bg-secondary/5 hover:border-border/40"
+              : "hover:border-primary/40 hover:bg-secondary/20"
+          }`}
+        >
           <div className="mb-3 flex items-center justify-between gap-3">
-            <h4 className="text-lg font-semibold">{title}</h4>
-            <Badge variant={data.status === "available" ? "secondary" : "outline"}>
-              {data.status}
+            <h4 className={`text-lg font-semibold ${inTriagem ? "text-muted-foreground" : ""}`}>
+              {title}
+            </h4>
+            <Badge
+              variant={data.status === "available" && !inTriagem ? "secondary" : "outline"}
+              className={inTriagem ? "opacity-50" : ""}
+            >
+              {inTriagem ? "em triagem" : data.status}
             </Badge>
           </div>
           <p className="text-sm leading-7 text-muted-foreground">{data.resumo}</p>
-          {previewItems.length > 0 ? (
+          {!inTriagem && previewItems.length > 0 ? (
             <div className="mt-4 space-y-2">
-              {previewItems.map((item, index) => renderSectionItem(item, `${title}-${index}`, true))}
+              {previewItems.map((item, index) =>
+                renderSectionItem(item, `${title}-${index}`, true),
+              )}
             </div>
           ) : null}
-          <p className="mt-4 text-xs uppercase tracking-wide text-primary">
-            Clique para abrir detalhes
+          <p
+            className={`mt-4 text-xs uppercase tracking-wide ${
+              inTriagem ? "text-muted-foreground/40" : "text-primary"
+            }`}
+          >
+            {inTriagem ? "Dados ainda nao coletados" : "Clique para abrir detalhes"}
           </p>
         </Card>
       </button>
@@ -132,7 +214,9 @@ function SectionCard({
           </DialogHeader>
           <div className="space-y-3">
             {data.itens.length > 0 ? (
-              data.itens.map((item, index) => renderSectionItem(item, `${title}-modal-${index}`))
+              data.itens.map((item, index) =>
+                renderSectionItem(item, `${title}-modal-${index}`),
+              )
             ) : (
               <p className="text-sm text-muted-foreground">Nenhum item detalhado nesta leitura.</p>
             )}
@@ -142,9 +226,14 @@ function SectionCard({
     </>
   );
 }
-
 function riskTheme(level: string) {
   const normalized = level.toLowerCase();
+  if (normalized === "indefinido" || normalized === "nao_calculado" || normalized === "n/d") {
+    return {
+      panel: "border-slate-500/40 bg-slate-900/25",
+      circle: "border-slate-400 text-slate-200",
+    };
+  }
   if (normalized === "baixa" || normalized === "baixo") {
     return {
       panel: "border-rose-500/40 bg-rose-950/30",
@@ -165,6 +254,9 @@ function riskTheme(level: string) {
 
 function riskLegend(level: string) {
   const normalized = level.toLowerCase();
+  if (normalized === "indefinido" || normalized === "nao_calculado" || normalized === "n/d") {
+    return "Confiabilidade ainda nao calculada para este perfil. Execute o recálculo para gerar uma leitura consolidada.";
+  }
   if (normalized === "baixa" || normalized === "baixo") {
     return "Baixa confiabilidade significa que o cruzamento de fontes encontrou mais sinais publicos de alerta e o perfil pede leitura bem cuidadosa.";
   }
@@ -175,24 +267,15 @@ function riskLegend(level: string) {
 }
 
 function shouldRequestFullEnrichment(data: PoliticianDetailResponse) {
-  const attemptGroups = data.detalhe.dossieMeta?.tentativasPorCampo ?? {};
-  if (Object.keys(attemptGroups).length === 0) {
-    return true;
-  }
-
   const detail = data.detalhe;
-  if (
-    !detail.dataNascimento ||
-    !detail.estadoNascimento ||
-    !detail.naturalidade ||
-    !detail.cpf ||
-    !detail.identificadoresPublicos?.idNoTse ||
-    detail.identificadoresPublicos?.situacaoEleitoral === "N/D"
-  ) {
+  const structuredFields = detail.camposEstruturados ?? [];
+  const attemptGroups = detail.dossieMeta?.tentativasPorCampo ?? {};
+
+  if (structuredFields.length === 0 && Object.keys(attemptGroups).length === 0) {
     return true;
   }
 
-  return [
+  return structuredFields.length === 0 && [
     detail.patrimonioDeclarado,
     detail.historicoDeTrabalho,
     detail.familiaresLigados,
@@ -293,6 +376,8 @@ function FieldAttemptCard({ entry }: { entry: AttemptEntry }) {
 
 export default function PoliticoProfile() {
   const { id } = useParams();
+  const navigate = useNavigate();
+  const profileImageRef = useRef<HTMLImageElement | null>(null);
   const [activeTab, setActiveTab] = useState<TabType>("visao-geral");
   const [politician, setPolitician] = useState<PoliticianDetailResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -325,8 +410,12 @@ export default function PoliticoProfile() {
         }
         window.clearTimeout(timeout);
         if (active) {
+          if (id && data.slug && data.slug !== id) {
+            navigate(`/politicos/${data.slug}`, { replace: true });
+          }
           setPolitician(data);
           setError(null);
+          void warmPoliticianPhoto(data);
         }
 
         if (active && shouldRequestFullEnrichment(data)) {
@@ -338,6 +427,7 @@ export default function PoliticoProfile() {
             });
             if (active) {
               setPolitician(enrichedData);
+              void warmPoliticianPhoto(enrichedData);
             }
           } catch (_error) {
             // keep the fast dossier on screen if aggressive enrichment fails or times out
@@ -377,21 +467,40 @@ export default function PoliticoProfile() {
       return;
     }
 
-    prefetchPoliticianPhoto(politician.slug, politician.fotoUrl);
+    prefetchPoliticianPhoto(politician.slug, politician.fotoUrl, politician.updatedAt);
   }, [politician]);
 
+  useEffect(() => {
+    if (!profileImageRef.current) {
+      return;
+    }
+
+    profileImageRef.current.setAttribute("fetchpriority", "high");
+  }, [politician?.slug, politician?.updatedAt]);
+
   const tabs = useMemo(
-    () => [
-      { id: "visao-geral" as const, label: "Visao geral" },
-      { id: "relacoes" as const, label: "Relacoes" },
-      { id: "integridade" as const, label: "Integridade" },
-      { id: "noticias" as const, label: "Noticias" },
-      { id: "coleta" as const, label: "Coleta" },
-    ],
+    () =>
+      [
+        { id: "visao-geral" as const, label: "Visao geral" },
+        { id: "relacoes" as const, label: "Relacoes" },
+        { id: "integridade" as const, label: "Integridade" },
+        { id: "noticias" as const, label: "Noticias" },
+        ...(SHOW_PUBLIC_COLLECTION_TAB ? [{ id: "coleta" as const, label: "Coleta" }] : []),
+      ] satisfies Array<{ id: TabType; label: string }>,
     [],
   );
 
   const riskUi = politician ? riskTheme(politician.nivelRisco) : riskTheme("baixo");
+  const riskExplanation =
+    politician?.detalhe?.scoreDeRisco?.explicacao ??
+    "A explicacao do score de risco nao esta disponivel nesta leitura.";
+  const publicIdentifiers = politician?.detalhe?.identificadoresPublicos ?? {
+    idNoTse: null,
+    numeroCandidatura: null,
+    situacaoEleitoral: null,
+    referenciasSituacao: [],
+    idPublico: null,
+  };
   const integratedSources = useMemo(() => {
     const entries = politician?.detalhe.camposEstruturados ?? [];
     const seen = new Set<string>();
@@ -429,6 +538,37 @@ export default function PoliticoProfile() {
     [attemptEntries],
   );
 
+  const refreshScoreSnapshot = async () => {
+    if (!id || !politician) {
+      return;
+    }
+
+    try {
+      const refreshed = await fetchPoliticianDetail(id, { enrich: "default" });
+      setPolitician((current) => {
+        if (!current) {
+          return refreshed;
+        }
+
+        return {
+          ...current,
+          scoreRisco: refreshed.scoreRisco,
+          nivelRisco: refreshed.nivelRisco,
+          atualizadoEm: refreshed.atualizadoEm,
+          detalhe: {
+            ...current.detalhe,
+            scoreDeRisco: refreshed.detalhe?.scoreDeRisco ?? current.detalhe.scoreDeRisco,
+          },
+        };
+      });
+    } catch {
+      // mantém os dados atuais em caso de falha no refresh
+    }
+  };
+  const hasDossierAudit =
+    Boolean(politician?.detalhe?.dossieMeta) ||
+    attemptEntries.length > 0;
+
   return (
     <div className="min-h-screen bg-background text-foreground">
       <Header />
@@ -457,10 +597,12 @@ export default function PoliticoProfile() {
             <section className="border-b border-border/30 bg-gradient-to-b from-secondary/40 to-background py-12 md:py-16">
               <div className="mx-auto grid max-w-7xl gap-8 px-4 md:grid-cols-3 md:px-6">
                 <div className="flex flex-col items-center md:items-start">
-                  {politicianImageSrc(politician.slug, politician.fotoUrl) ? (
+                  {politicianImageSrc(politician.slug, politician.fotoUrl, politician.updatedAt ?? null) ? (
                     <img
-                      src={politicianImageSrc(politician.slug, politician.fotoUrl) ?? undefined}
+                      ref={profileImageRef}
+                      src={politicianImageSrc(politician.slug, politician.fotoUrl, politician.updatedAt ?? null) ?? undefined}
                       alt={politician.nome}
+                      loading="eager"
                       className="mb-6 h-48 w-48 rounded-lg object-cover shadow-lg md:h-56 md:w-56"
                       onError={(event) => {
                         const target = event.currentTarget;
@@ -469,7 +611,7 @@ export default function PoliticoProfile() {
                           return;
                         }
                         target.dataset.failed = "1";
-                        target.src = `/api/politicos/${politician.slug}/foto`;
+                        target.src = `/api/politicos/${politician.slug}/foto?v=${encodeURIComponent(politician.updatedAt ?? "")}`;
                       }}
                     />
                   ) : (
@@ -524,9 +666,7 @@ export default function PoliticoProfile() {
                           </p>
                           <p className="text-xl font-bold uppercase">{politician.nivelRisco}</p>
                         </div>
-                        <p className="text-sm leading-7 text-muted-foreground">
-                          {politician.detalhe.scoreDeRisco.explicacao}
-                        </p>
+                        <p className="text-sm leading-7 text-muted-foreground">{riskExplanation}</p>
                         <p className="rounded-lg border border-white/10 bg-black/10 px-3 py-2 text-sm text-foreground/90">
                           {riskLegend(politician.nivelRisco)}
                         </p>
@@ -576,63 +716,86 @@ export default function PoliticoProfile() {
                         </p>
                       )}
                     </div>
-                    <p className="mt-3 text-sm leading-6 text-muted-foreground">
-                      Ao abrir um card vazio ou parcial, o sistema agora informa as fontes realmente
-                      consultadas para aquele bloco, em vez de parecer que tudo veio de uma base só.
-                    </p>
+                    {integratedSources.length > 0 ? (
+                      <p className="mt-3 text-sm leading-6 text-muted-foreground">
+                        Ao abrir um card vazio ou parcial, o sistema agora informa as fontes realmente
+                        consultadas para aquele bloco, em vez de parecer que tudo veio de uma base só.
+                      </p>
+                    ) : (
+                      <p className="mt-3 text-sm leading-6 text-muted-foreground">
+                        Este perfil ainda nao possui fontes estruturadas suficientes para exibir trilha
+                        de coleta nesta seção.
+                      </p>
+                    )}
                   </Card>
 
-                  <Card className="mb-8 p-5">
-                    <div className="mb-4 flex items-center justify-between gap-3">
-                      <div>
-                        <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                          Auditoria de coleta
-                        </p>
-                        <p className="mt-1 text-lg font-semibold text-foreground">
-                          Campos auditados e lacunas restantes
-                        </p>
+                  {SHOW_PUBLIC_COLLECTION_AUDIT ? (
+                    <Card className="mb-8 p-5">
+                      <div className="mb-4 flex items-center justify-between gap-3">
+                        <div>
+                          <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                            Auditoria de coleta
+                          </p>
+                          <p className="mt-1 text-lg font-semibold text-foreground">
+                            Campos auditados e lacunas restantes
+                          </p>
+                        </div>
+                        <Badge variant="outline">
+                          {hasDossierAudit ? `${attemptEntries.length} campos` : "Sem dados"}
+                        </Badge>
                       </div>
-                      <Badge variant="outline">{attemptEntries.length} campos</Badge>
-                    </div>
-                    <div className="grid gap-4 md:grid-cols-4">
-                      <div className="rounded-lg border border-border/40 p-4">
-                        <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                          Completude
+                      {hasDossierAudit ? (
+                        <>
+                          <div className="grid gap-4 md:grid-cols-4">
+                            <div className="rounded-lg border border-border/40 p-4">
+                              <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                                Completude
+                              </p>
+                              <p className="mt-2 text-2xl font-bold">
+                                {politician.detalhe.dossieMeta?.completudePercentual ?? 0}%
+                              </p>
+                            </div>
+                            <div className="rounded-lg border border-border/40 p-4">
+                              <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                                Preenchidos
+                              </p>
+                              <p className="mt-2 text-2xl font-bold">
+                                {politician.detalhe.dossieMeta?.camposPreenchidos ?? 0}
+                              </p>
+                            </div>
+                            <div className="rounded-lg border border-border/40 p-4">
+                              <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                                Faltantes
+                              </p>
+                              <p className="mt-2 text-2xl font-bold">
+                                {politician.detalhe.dossieMeta?.camposFaltantes ?? 0}
+                              </p>
+                            </div>
+                            <div className="rounded-lg border border-border/40 p-4">
+                              <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                                Em aberto
+                              </p>
+                              <p className="mt-2 text-2xl font-bold">{unresolvedAttemptEntries.length}</p>
+                            </div>
+                          </div>
+                          <p className="mt-4 text-sm leading-6 text-muted-foreground">
+                            Cada campo passa por banco local, aliases, busca aproximada e fontes externas
+                            antes de permanecer vazio. O historico completo fica na aba Coleta.
+                          </p>
+                        </>
+                      ) : (
+                        <p className="rounded-lg border border-border/40 bg-secondary/20 p-4 text-sm leading-6 text-muted-foreground">
+                          Auditoria de coleta ainda nao disponivel para este perfil. Os dados de score
+                          foram calculados, mas o historico detalhado de tentativas sera exibido assim que
+                          o enriquecimento de dossie for executado para este politico.
                         </p>
-                        <p className="mt-2 text-2xl font-bold">
-                          {politician.detalhe.dossieMeta?.completudePercentual ?? 0}%
-                        </p>
-                      </div>
-                      <div className="rounded-lg border border-border/40 p-4">
-                        <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                          Preenchidos
-                        </p>
-                        <p className="mt-2 text-2xl font-bold">
-                          {politician.detalhe.dossieMeta?.camposPreenchidos ?? 0}
-                        </p>
-                      </div>
-                      <div className="rounded-lg border border-border/40 p-4">
-                        <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                          Faltantes
-                        </p>
-                        <p className="mt-2 text-2xl font-bold">
-                          {politician.detalhe.dossieMeta?.camposFaltantes ?? 0}
-                        </p>
-                      </div>
-                      <div className="rounded-lg border border-border/40 p-4">
-                        <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                          Em aberto
-                        </p>
-                        <p className="mt-2 text-2xl font-bold">{unresolvedAttemptEntries.length}</p>
-                      </div>
-                    </div>
-                    <p className="mt-4 text-sm leading-6 text-muted-foreground">
-                      Cada campo passa por banco local, aliases, busca aproximada e fontes externas
-                      antes de permanecer vazio. O historico completo fica na aba Coleta.
-                    </p>
-                  </Card>
+                      )}
+                    </Card>
+                  ) : null}
 
-                  <ScoringCard slug={politician.slug} />
+                  {SHOW_PUBLIC_LEGITIMACY_INDEX ? (
+                    <ScoringCard slug={politician.slug} onRefresh={refreshScoreSnapshot} />
+                  ) : null}
 
                   <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
                     <Card className="p-4">
@@ -703,6 +866,11 @@ export default function PoliticoProfile() {
 
                       <Card className="p-6">
                         <h3 className="mb-4 text-lg font-bold">Dados pessoais e publicos</h3>
+                        <div className="mb-4 rounded-lg border border-border/40 bg-secondary/20 p-3 text-sm text-muted-foreground">
+                          Foto oficial priorizada por identificadores publicos e contexto da fonte
+                          (TSE/Camara/Senado). Chave de consulta: <strong>{politician.cargo}</strong> +{" "}
+                          <strong>{politician.nomeCompleto ?? politician.nome}</strong>.
+                        </div>
                         <div className="grid gap-4 md:grid-cols-2">
                           <p>
                             <strong>Nome completo:</strong>{" "}
@@ -725,20 +893,19 @@ export default function PoliticoProfile() {
                           </p>
                           <p>
                             <strong>ID do TSE:</strong>{" "}
-                            {politician.detalhe.identificadoresPublicos.idNoTse ?? "Nao integrado"}
+                            {publicIdentifiers.idNoTse ?? "Nao integrado"}
                           </p>
                           <p>
                             <strong>Numero de candidatura:</strong>{" "}
-                            {politician.detalhe.identificadoresPublicos.numeroCandidatura ??
-                              "Nao integrado"}
+                            {publicIdentifiers.numeroCandidatura ?? "Nao integrado"}
                           </p>
                           <p>
                             <strong>Situacao eleitoral:</strong>{" "}
-                            {politician.detalhe.identificadoresPublicos.situacaoEleitoral ?? "N/D"}
+                            {publicIdentifiers.situacaoEleitoral ?? "N/D"}
                           </p>
                           <p>
                             <strong>ID publico:</strong>{" "}
-                            {politician.detalhe.identificadoresPublicos.idPublico ?? "N/D"}
+                            {publicIdentifiers.idPublico ?? "N/D"}
                           </p>
                           <p>
                             <strong>Regiao:</strong> {politician.regiao ?? "N/D"}
@@ -754,9 +921,9 @@ export default function PoliticoProfile() {
 
                         <div className="mt-4">
                           <strong>Referencias de situacao:</strong>{" "}
-                          {politician.detalhe.identificadoresPublicos.referenciasSituacao.join(
-                            " | ",
-                          )}
+                          {publicIdentifiers.referenciasSituacao.length > 0
+                            ? publicIdentifiers.referenciasSituacao.join(" | ")
+                            : "N/D"}
                         </div>
                       </Card>
 
@@ -803,6 +970,9 @@ export default function PoliticoProfile() {
                         title="Agendas economicas"
                         data={politician.detalhe.agendasEconomicas}
                       />
+                      
+                      <EngagementPanel targetType="politician" targetId={politician.slug} />
+                      
                     </div>
 
                     <div className="space-y-6">
@@ -837,25 +1007,36 @@ export default function PoliticoProfile() {
 
                       <Card className="p-6">
                         <h4 className="mb-4 text-lg font-bold">Redes sociais</h4>
-                        <div className="space-y-2">
-                          {politician.detalhe.redesSociais.length > 0 ? (
-                            politician.detalhe.redesSociais.map((profile) => (
-                              <a
-                                key={profile.url}
-                                href={profile.url}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="block text-sm text-primary underline"
-                              >
-                                {profile.label}
-                              </a>
-                            ))
-                          ) : (
-                            <p className="text-sm text-muted-foreground">
-                              Nenhuma rede social publica integrada.
-                            </p>
-                          )}
-                        </div>
+                        {politician.detalhe.redesSociais.length > 0 ? (
+                          <div className="space-y-3">
+                            {politician.detalhe.redesSociais.map((profile) => {
+                              const handle = profile.url
+                                ? profile.url.replace(/\/$/, "").split("/").pop() ?? profile.url
+                                : null;
+                              const domain = profile.url
+                                ? (() => { try { return new URL(profile.url).hostname.replace("www.", ""); } catch { return null; } })()
+                                : null;
+                              return (
+                                <div
+                                  key={profile.url ?? profile.label}
+                                  className="rounded-lg border border-border/40 p-3"
+                                >
+                                  <p className="font-medium text-foreground">{profile.label}</p>
+                                  {handle && handle !== profile.url ? (
+                                    <p className="mt-0.5 text-sm text-muted-foreground">@{handle}</p>
+                                  ) : null}
+                                  {domain ? (
+                                    <p className="mt-1 text-xs text-muted-foreground/60">{domain}</p>
+                                  ) : null}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <p className="text-sm text-muted-foreground">
+                            Nenhuma rede social publica integrada.
+                          </p>
+                        )}
                       </Card>
                     </div>
                   </div>
@@ -954,7 +1135,7 @@ export default function PoliticoProfile() {
                   </div>
                 ) : null}
 
-                {activeTab === "coleta" ? (
+                {SHOW_PUBLIC_COLLECTION_TAB && activeTab === "coleta" ? (
                   <div className="space-y-6">
                     <Card className="p-6">
                       <h3 className="mb-3 text-lg font-bold">Rastro de coleta por campo</h3>

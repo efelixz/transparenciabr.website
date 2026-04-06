@@ -22,6 +22,7 @@ import {
   materializeRequiredFields,
   getRequiredFieldsMaterializationStatus,
 } from "./required-fields-materializer";
+import { buildProfileFieldsForPolitician } from "./profile-field-builder";
 import {
   CRITICAL_FIELDS,
   FIELD_WEIGHTS,
@@ -414,7 +415,7 @@ export const getScoreRoute: RequestHandler = async (req, res) => {
     return;
   }
 
-  const profileFields = buildProfileFields(politician);
+  const profileFields = await buildProfileFieldsForPolitician(politician);
   const requiredFieldsAudit = buildRequiredFieldAudit(profileFields);
   const score = await getProfileScorePg(slug);
 
@@ -485,7 +486,7 @@ export const recalculateScoreRoute: RequestHandler = async (req, res) => {
     // Constrói input do score com todos os campos disponíveis
     const input = {
       politician_slug: slug,
-      fields: buildProfileFields(politician),
+      fields: await buildProfileFieldsForPolitician(politician),
     };
 
     const requiredFieldsAudit = buildRequiredFieldAudit(input.fields);
@@ -641,7 +642,7 @@ export const batchRecalculateRoute: RequestHandler = async (req, res) => {
 
         const input = {
           politician_slug: politico.slug,
-          fields: buildProfileFields(fullRecord),
+          fields: await buildProfileFieldsForPolitician(fullRecord),
         };
 
         const scoreResult = calculateProfileScoreWithAudit(input);

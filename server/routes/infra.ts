@@ -13,6 +13,7 @@ import {
   processQueuedEnrichmentJobs,
   refreshProfileCache,
 } from "../postgres/enrichment";
+import { enqueuePhotoSearchJobs, processQueuedPhotoSearchJobs } from "../postgres/photoSearchPipeline";
 
 function getDatabaseProvider() {
   return process.env.DB_PROVIDER || "postgres";
@@ -157,6 +158,40 @@ export const postRunEnrichmentWorker: RequestHandler = async (req, res) => {
   } catch (error) {
     res.status(500).json({
       error: error instanceof Error ? error.message : "Falha ao executar enrichment worker",
+    });
+  }
+};
+
+export const postEnqueuePhotoSearchJobs: RequestHandler = async (req, res) => {
+  if (!requirePostgresProvider(res)) {
+    return;
+  }
+
+  const limit = Number(req.body?.limit || req.query.limit || 2000);
+
+  try {
+    const queued = await enqueuePhotoSearchJobs(limit);
+    res.json({ queued, limit });
+  } catch (error) {
+    res.status(500).json({
+      error: error instanceof Error ? error.message : "Falha ao enfileirar jobs de foto",
+    });
+  }
+};
+
+export const postRunPhotoSearchWorker: RequestHandler = async (req, res) => {
+  if (!requirePostgresProvider(res)) {
+    return;
+  }
+
+  const batchSize = Number(req.body?.batchSize || req.query.batchSize || 100);
+
+  try {
+    const summary = await processQueuedPhotoSearchJobs(batchSize);
+    res.json({ batchSize, summary });
+  } catch (error) {
+    res.status(500).json({
+      error: error instanceof Error ? error.message : "Falha ao executar worker de foto",
     });
   }
 };

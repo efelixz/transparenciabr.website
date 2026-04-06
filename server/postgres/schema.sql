@@ -19,6 +19,13 @@ CREATE TABLE IF NOT EXISTS source_catalog (
   created_at TIMESTAMPTZ DEFAULT now()
 );
 
+ALTER TABLE source_catalog
+  ADD COLUMN IF NOT EXISTS source_tier TEXT DEFAULT 'C',
+  ADD COLUMN IF NOT EXISTS is_primary_for_identity BOOLEAN DEFAULT FALSE,
+  ADD COLUMN IF NOT EXISTS is_primary_for_legal BOOLEAN DEFAULT FALSE,
+  ADD COLUMN IF NOT EXISTS is_primary_for_news BOOLEAN DEFAULT FALSE,
+  ADD COLUMN IF NOT EXISTS is_discovery_only BOOLEAN DEFAULT FALSE;
+
 CREATE TABLE IF NOT EXISTS politicians (
   id BIGSERIAL PRIMARY KEY,
   slug TEXT NOT NULL UNIQUE,
@@ -71,6 +78,7 @@ CREATE TABLE IF NOT EXISTS politicians (
 
   enrichment_status TEXT DEFAULT 'pending',
   completeness_percent NUMERIC(5,2) DEFAULT 0,
+  profile_status TEXT DEFAULT 'pending',
 
   search_tsv TSVECTOR GENERATED ALWAYS AS (
     to_tsvector(
@@ -85,6 +93,47 @@ CREATE TABLE IF NOT EXISTS politicians (
 
   created_at TIMESTAMPTZ DEFAULT now(),
   updated_at TIMESTAMPTZ DEFAULT now()
+);
+
+ALTER TABLE politicians
+  ADD COLUMN IF NOT EXISTS photo_source_page TEXT,
+  ADD COLUMN IF NOT EXISTS photo_confidence INTEGER,
+  ADD COLUMN IF NOT EXISTS photo_updated_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS photo_search_query TEXT,
+  ADD COLUMN IF NOT EXISTS photo_search_status TEXT,
+  ADD COLUMN IF NOT EXISTS photo_search_attempted_at TIMESTAMPTZ;
+
+CREATE TABLE IF NOT EXISTS politician_photo_search_cache (
+  id BIGSERIAL PRIMARY KEY,
+  cache_key TEXT NOT NULL UNIQUE,
+  politician_id BIGINT REFERENCES politicians(id) ON DELETE CASCADE,
+  query TEXT NOT NULL,
+  image_url TEXT,
+  source_page TEXT,
+  status TEXT NOT NULL,
+  confidence INTEGER NOT NULL DEFAULT 0,
+  provider TEXT,
+  payload_json JSONB DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  expires_at TIMESTAMPTZ
+);
+
+CREATE TABLE IF NOT EXISTS politician_photo_search_logs (
+  id BIGSERIAL PRIMARY KEY,
+  politician_id BIGINT REFERENCES politicians(id) ON DELETE SET NULL,
+  slug TEXT,
+  query TEXT,
+  request_id TEXT,
+  provider TEXT,
+  status TEXT NOT NULL,
+  image_url TEXT,
+  source_page TEXT,
+  http_status INTEGER,
+  response_time_ms INTEGER,
+  error_message TEXT,
+  metadata_json JSONB DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 CREATE TABLE IF NOT EXISTS indicadores_economicos (
@@ -151,7 +200,10 @@ CREATE TABLE IF NOT EXISTS politician_field_values (
   source_name TEXT,
   source_url TEXT,
   source_type TEXT,
+  source_tier TEXT,
+  source_weight NUMERIC(6,2),
   source_priority INTEGER DEFAULT 100,
+  conflict_status TEXT DEFAULT 'none',
 
   is_verified BOOLEAN DEFAULT FALSE,
   confidence_score NUMERIC(5,2),
@@ -413,6 +465,14 @@ CREATE INDEX IF NOT EXISTS idx_politicians_updated_at ON politicians(updated_at 
 CREATE INDEX IF NOT EXISTS idx_politicians_search_tsv ON politicians USING GIN(search_tsv);
 CREATE INDEX IF NOT EXISTS idx_politicians_score_final ON politicians(score_final DESC);
 CREATE INDEX IF NOT EXISTS idx_politicians_source_house ON politicians(source_house);
+CREATE INDEX IF NOT EXISTS idx_politicians_photo_search_status ON politicians(photo_search_status);
+CREATE INDEX IF NOT EXISTS idx_politicians_photo_updated_at ON politicians(photo_updated_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_photo_search_cache_politician_id ON politician_photo_search_cache(politician_id);
+CREATE INDEX IF NOT EXISTS idx_photo_search_cache_status ON politician_photo_search_cache(status);
+CREATE INDEX IF NOT EXISTS idx_photo_search_cache_expires_at ON politician_photo_search_cache(expires_at);
+CREATE INDEX IF NOT EXISTS idx_photo_search_logs_politician_id ON politician_photo_search_logs(politician_id);
+CREATE INDEX IF NOT EXISTS idx_photo_search_logs_created_at ON politician_photo_search_logs(created_at DESC);
 
 CREATE INDEX IF NOT EXISTS idx_field_values_politician_field ON politician_field_values(politician_id, field_key);
 CREATE INDEX IF NOT EXISTS idx_field_values_source_type ON politician_field_values(source_type);
@@ -456,5 +516,158 @@ VALUES
   ('noticias_relevantes', 'Noticias relevantes', 'noticias', 'json', true, 1, false, 1.0),
   ('cargos_atuais', 'Cargos atuais', 'mandato', 'json', true, 1, true, 1.1),
   ('patrimonio_declared', 'Patrimonio declarado', 'patrimonio', 'json', true, 1, true, 1.3),
-  ('redes_sociais', 'Redes sociais', 'perfil', 'json', true, 1, false, 0.9)
+  ('redes_sociais', 'Redes sociais', 'perfil', 'json', true, 1, false, 0.9),
+  ('idade', 'Idade', 'identidade', 'text', true, 1, false, 0.8),
+  ('naturalidade', 'Naturalidade', 'identidade', 'text', true, 1, false, 0.8),
+  ('ideologia', 'Ideologia estimada', 'perfil', 'text', true, 1, false, 0.8),
+  ('historico', 'Historico factual', 'perfil', 'json', true, 1, false, 1.0),
+  ('cargos_politicos', 'Cargos politicos', 'mandato', 'json', true, 1, true, 1.1),
+  ('filiacao', 'Filiacao', 'mandato', 'json', true, 1, true, 1.0),
+  ('desempenho_eleitoral', 'Desempenho eleitoral', 'mandato', 'json', true, 1, true, 1.2),
+  ('empresas_ligadas', 'Empresas ligadas', 'integridade', 'json', true, 1, true, 1.2),
+  ('doacoes_recebidas', 'Doacoes recebidas', 'integridade', 'json', true, 1, true, 1.2),
+  ('familiares_ligados', 'Familiares ligados', 'integridade', 'json', true, 1, true, 1.1),
+  ('contratos_publicos', 'Contratos publicos', 'integridade', 'json', true, 1, true, 1.3),
+  ('licitacoes', 'Licitacoes', 'integridade', 'json', true, 1, true, 1.3),
+  ('historico_trabalho', 'Historico de trabalho', 'perfil', 'json', true, 1, false, 1.0),
+  ('movimentacoes_financeiras_suspeitas', 'Movimentacoes financeiras suspeitas', 'integridade', 'json', true, 1, true, 1.5),
+  ('votacoes_comportamento', 'Votacoes e comportamento', 'mandato', 'json', true, 1, false, 1.1),
+  ('historico_processos_investigacoes', 'Historico de processos e investigacoes', 'integridade', 'json', true, 1, true, 1.5),
+  ('processos', 'Processos', 'integridade', 'json', true, 1, true, 1.5),
+  ('uso_verba_publica', 'Uso de verba publica', 'integridade', 'json', true, 1, true, 1.3),
+  ('privilegios_regalias', 'Privilegios e regalias', 'integridade', 'json', true, 1, false, 1.0),
+  ('analise_noticias_escandalos', 'Analise de noticias e escandalos', 'noticias', 'json', true, 1, false, 1.0),
+  ('ultimas_10_noticias', 'Ultimas 10 noticias', 'noticias', 'json', true, 1, false, 1.0),
+  ('fontes_estruturadas', 'Fontes estruturadas', 'fontes', 'json', true, 2, true, 1.4),
+  ('score_confiabilidade_publico', 'Score publico consolidado', 'score', 'number', true, 1, false, 1.5)
 ON CONFLICT (field_key) DO NOTHING;
+
+INSERT INTO source_catalog (
+  source_key,
+  source_name,
+  source_type,
+  base_url,
+  reliability_weight,
+  source_tier,
+  is_primary_for_identity,
+  is_primary_for_legal,
+  is_primary_for_news,
+  is_discovery_only
+)
+VALUES
+  ('tse', 'Tribunal Superior Eleitoral', 'official', 'https://www.tse.jus.br/', 1.00, 'A', true, false, false, false),
+  ('camara', 'Camara dos Deputados', 'official', 'https://dadosabertos.camara.leg.br/', 1.00, 'A', true, false, false, false),
+  ('senado', 'Senado Federal', 'official', 'https://legis.senado.leg.br/dadosabertos/', 1.00, 'A', true, false, false, false),
+  ('stf', 'Supremo Tribunal Federal', 'official', 'https://www.stf.jus.br/', 1.00, 'A', false, true, false, false),
+  ('stj', 'Superior Tribunal de Justica', 'official', 'https://www.stj.jus.br/', 1.00, 'A', false, true, false, false),
+  ('cgu', 'Controladoria-Geral da Uniao', 'official', 'https://www.gov.br/cgu/', 0.98, 'A', false, true, false, false),
+  ('tcu', 'Tribunal de Contas da Uniao', 'official', 'https://portal.tcu.gov.br/', 0.98, 'A', false, true, false, false),
+  ('gov_br', 'Gov.br', 'official', 'https://www.gov.br/', 0.95, 'A', true, false, false, false),
+  ('prefeitura', 'Portal oficial municipal', 'official', NULL, 0.95, 'A', true, false, false, false),
+  ('g1', 'G1', 'news', 'https://g1.globo.com/', 0.82, 'C', false, false, true, false),
+  ('folha', 'Folha de S.Paulo', 'news', 'https://www.folha.uol.com.br/', 0.82, 'C', false, false, true, false),
+  ('estadao', 'Estadao', 'news', 'https://www.estadao.com.br/', 0.80, 'C', false, false, true, false),
+  ('cnn_brasil', 'CNN Brasil', 'news', 'https://www.cnnbrasil.com.br/', 0.76, 'C', false, false, true, false),
+  ('sbt_news', 'SBT News', 'news', 'https://sbtnews.sbt.com.br/', 0.74, 'C', false, false, true, false),
+  ('band_news', 'Band News', 'news', 'https://www.band.uol.com.br/bandnews-fm', 0.74, 'C', false, false, true, false),
+  ('veja', 'Veja', 'news', 'https://veja.abril.com.br/', 0.70, 'C', false, false, true, false),
+  ('wikipedia', 'Wikipedia', 'editorial', 'https://pt.wikipedia.org/', 0.35, 'D', false, false, false, false),
+  ('google_search', 'Google Search', 'discovery', 'https://www.google.com/', 0.10, 'E', false, false, false, true)
+ON CONFLICT (source_key) DO UPDATE SET
+  source_name = EXCLUDED.source_name,
+  source_type = EXCLUDED.source_type,
+  base_url = EXCLUDED.base_url,
+  reliability_weight = EXCLUDED.reliability_weight,
+  source_tier = EXCLUDED.source_tier,
+  is_primary_for_identity = EXCLUDED.is_primary_for_identity,
+  is_primary_for_legal = EXCLUDED.is_primary_for_legal,
+  is_primary_for_news = EXCLUDED.is_primary_for_news,
+  is_discovery_only = EXCLUDED.is_discovery_only,
+  is_active = TRUE;
+
+-- Engagement Features (Fase 2)
+CREATE TABLE IF NOT EXISTS users (
+  id BIGSERIAL PRIMARY KEY,
+  email TEXT NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL,
+  full_name TEXT NOT NULL,
+  cpf TEXT UNIQUE,
+  birth_date TEXT,
+  city TEXT,
+  state CHAR(2),
+  avatar_url TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS comments (
+  id BIGSERIAL PRIMARY KEY,
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  target_type TEXT NOT NULL, -- 'politician', 'vote', 'scandal'
+  target_id TEXT NOT NULL,
+  content TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS reactions (
+  id BIGSERIAL PRIMARY KEY,
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  target_type TEXT NOT NULL, -- 'politician', 'vote', 'scandal', 'comment'
+  target_id TEXT NOT NULL,
+  type TEXT NOT NULL, -- 'like' or 'dislike'
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE(user_id, target_type, target_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_comments_target ON comments(target_type, target_id);
+CREATE INDEX IF NOT EXISTS idx_reactions_target ON reactions(target_type, target_id);
+
+-- Legislative Matters (Fase 1 - Votações)
+CREATE TABLE IF NOT EXISTS legislative_matters (
+  id BIGSERIAL PRIMARY KEY,
+  slug TEXT NOT NULL UNIQUE,
+  external_id TEXT NOT NULL,
+  house TEXT NOT NULL,
+  matter_type TEXT NOT NULL,
+  matter_number TEXT NOT NULL,
+  matter_year TEXT,
+  summary TEXT,
+  presentation_date TIMESTAMPTZ,
+  current_status TEXT,
+  current_organ TEXT,
+  authors JSONB, -- list of author objects
+  source_url TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE(house, external_id)
+);
+
+CREATE TABLE IF NOT EXISTS legislative_votes (
+  id BIGSERIAL PRIMARY KEY,
+  matter_id BIGINT NOT NULL REFERENCES legislative_matters(id) ON DELETE CASCADE,
+  politician_id BIGINT REFERENCES politicians(id) ON DELETE SET NULL, -- Se houver match com um politico da base
+  voter_name TEXT NOT NULL,
+  vote_choice TEXT NOT NULL, -- SIM, NAO, ABSTENCAO, etc
+  voted_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE(matter_id, voter_name)
+);
+
+DROP TRIGGER IF EXISTS trg_matters_set_updated_at ON legislative_matters;
+CREATE TRIGGER trg_matters_set_updated_at
+BEFORE UPDATE ON legislative_matters
+FOR EACH ROW
+EXECUTE FUNCTION set_updated_at();
+
+DROP TRIGGER IF EXISTS trg_users_set_updated_at ON users;
+CREATE TRIGGER trg_users_set_updated_at
+BEFORE UPDATE ON users
+FOR EACH ROW
+EXECUTE FUNCTION set_updated_at();
+
+DROP TRIGGER IF EXISTS trg_comments_set_updated_at ON comments;
+CREATE TRIGGER trg_comments_set_updated_at
+BEFORE UPDATE ON comments
+FOR EACH ROW
+EXECUTE FUNCTION set_updated_at();

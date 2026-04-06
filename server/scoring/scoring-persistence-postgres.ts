@@ -8,6 +8,8 @@ export async function saveProfileScorePg(
 ): Promise<{ success: boolean; error?: string }> {
   const pool = getPgPool();
   const client = await pool.connect();
+  const criticalMissingCount = Math.round(scoreResult.critical_missing_count);
+  const partialCount = Math.round(scoreResult.partial_count);
 
   try {
     await client.query("BEGIN");
@@ -28,6 +30,30 @@ export async function saveProfileScorePg(
           score_label = $10,
           critical_missing_count = $11,
           partial_count = $12,
+          score_risco = $16,
+          nivel_risco = $8,
+          score_confiabilidade = $17,
+          nivel_confiabilidade = $8,
+          profile_status = CASE
+            WHEN COALESCE(completeness_percent, 0) >= 95
+              AND $1 > 0
+              AND (
+                SELECT COUNT(DISTINCT COALESCE(pfv.source_name, pfv.source_url))
+                FROM politician_field_values pfv
+                WHERE pfv.politician_id = politicians.id
+              ) >= 8
+            THEN 'ready_full'
+            WHEN COALESCE(completeness_percent, 0) >= 70
+              AND $1 > 0
+              AND (
+                SELECT COUNT(DISTINCT COALESCE(pfv.source_name, pfv.source_url))
+                FROM politician_field_values pfv
+                WHERE pfv.politician_id = politicians.id
+              ) >= 2
+            THEN 'ready_core'
+            WHEN COALESCE(completeness_percent, 0) > 0 THEN 'partial'
+            ELSE COALESCE(profile_status, 'pending')
+          END,
           score_calculation_version = $13,
           score_calculated_at = $14::timestamptz,
           updated_at = now()
@@ -44,11 +70,13 @@ export async function saveProfileScorePg(
         scoreResult.score_band,
         scoreResult.confidence_band,
         scoreResult.score_label,
-        scoreResult.critical_missing_count,
-        scoreResult.partial_count,
+          criticalMissingCount,
+          partialCount,
         scoreResult.calculation_version,
         scoreResult.calculated_at,
         slugPolitician,
+          Number(scoreResult.score_final),
+          Number(scoreResult.score_final),
       ],
     );
 
@@ -111,8 +139,8 @@ export async function saveProfileScorePg(
         scoreResult.score_band,
         scoreResult.confidence_band,
         scoreResult.score_label,
-        scoreResult.critical_missing_count,
-        scoreResult.partial_count,
+        criticalMissingCount,
+        partialCount,
         scoreResult.score_final,
         scoreResult.score_band,
         scoreResult.calculation_version,
@@ -167,7 +195,7 @@ export async function saveProfileScorePg(
           audit.coverage_breakdown.raw_coverage,
           audit.coverage_breakdown.weighted_coverage,
           audit.coverage_breakdown.total_weight,
-          audit.coverage_breakdown.filled_weight,
+          Math.round(audit.coverage_breakdown.filled_weight),
           audit.source_quality_breakdown.score,
           audit.source_quality_breakdown.weak_source_ratio,
           audit.source_quality_breakdown.penalty_applied,
@@ -178,7 +206,7 @@ export async function saveProfileScorePg(
           audit.integrity_risk_breakdown.alert_count,
           audit.integrity_risk_breakdown.alert_density,
           audit.score_result.score_final_bruto,
-          audit.score_result.score_final,
+          Math.round(audit.score_result.score_final),
           audit.score_result.score_confidence,
           audit.score_result.cap.cap_applied ? 1 : 0,
           audit.score_result.cap.cap_reason,

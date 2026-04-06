@@ -1,6 +1,8 @@
 import {
   ElectedOfficeCoverageResponse,
   PoliticianDetailResponse,
+  PoliticianProfileInitialResponse,
+  PoliticianProfileSectionsResponse,
   PoliticianListItem,
   PoliticianListMeta,
 } from "@shared/api";
@@ -25,6 +27,8 @@ const DETAIL_CACHE_MS = 5 * 60 * 1000;
 const COVERAGE_CACHE_MS = 10 * 60 * 1000;
 const listCache = new Map<string, CacheEntry<PoliticianListResponse>>();
 const detailCache = new Map<string, CacheEntry<PoliticianDetailResponse>>();
+const initialCache = new Map<string, CacheEntry<PoliticianProfileInitialResponse>>();
+const sectionsCache = new Map<string, CacheEntry<PoliticianProfileSectionsResponse>>();
 let coverageCache: CacheEntry<ElectedOfficeCoverageResponse> | undefined;
 
 async function sleep(ms: number) {
@@ -125,12 +129,33 @@ export async function fetchPoliticianDetail(
   );
 }
 
+export async function fetchPoliticianInitial(slug: string, signal?: AbortSignal) {
+  return fetchJsonWithCache<PoliticianProfileInitialResponse>(
+    initialCache,
+    slug,
+    `/api/politicos/${slug}/initial`,
+    DETAIL_CACHE_MS,
+    signal,
+  );
+}
+
+export async function fetchPoliticianSections(slug: string, signal?: AbortSignal) {
+  return fetchJsonWithCache<PoliticianProfileSectionsResponse>(
+    sectionsCache,
+    slug,
+    `/api/politicos/${slug}/sections`,
+    DETAIL_CACHE_MS,
+    signal,
+  );
+}
+
 export function prefetchPoliticianDetail(slug: string) {
   void fetchPoliticianDetail(slug, { enrich: "default" }).catch(() => undefined);
 }
 
-export function prefetchPoliticianPhoto(slug: string, fotoUrl: string | null) {
-  const imageUrl = fotoUrl ?? `/api/politicos/${slug}/foto`;
+export function prefetchPoliticianPhoto(slug: string, fotoUrl: string | null, updatedAt?: string) {
+  const imageUrl = slug ? `/api/politicos/${slug}/foto${updatedAt ? `?v=${encodeURIComponent(updatedAt)}` : ""}` : null;
+  if (!imageUrl) return;
   const image = new Image();
   image.decoding = "async";
   image.src = imageUrl;

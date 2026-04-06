@@ -11,6 +11,7 @@ import { getCached, setCached } from "./cache";
 import { camaraAgendaClient, camaraClient, camaraVotingClient } from "./camaraClient";
 import { legislativeNormalizer } from "./legislativeNormalizer";
 import { senadoClient, senadoMateriasClient, senadoTramitacoesClient } from "./senadoClient";
+import { listLegislativeMatters } from "../postgres/legislativeReadAdapter";
 
 const TTL_MS = 10 * 60 * 1000;
 
@@ -259,125 +260,7 @@ export const legislativeRepository = {
     page?: number;
     pageSize?: number;
   }): Promise<LegislativeListResponse> {
-    const cacheKey = `legislative:list:${JSON.stringify(filters)}`;
-    const cached = getCached<LegislativeListResponse>(cacheKey);
-    if (cached) {
-      return {
-        ...cached.value,
-        items: cached.value.items.map((item) => withCacheMetadata(item, cached.ageSeconds)),
-        aggregates: {
-          ...cached.value.aggregates,
-          ultimasAtualizacoes: cached.value.aggregates.ultimasAtualizacoes.map((item) =>
-            withCacheMetadata(item, cached.ageSeconds),
-          ),
-        },
-        syncStatus: withCacheSyncStatus(cached.value.syncStatus, cached.ageSeconds),
-      };
-    }
-
-    const collectedAt = nowIso();
-    let camaraItems: LegislativeMatterListItem[] = [];
-    let senadoItems: LegislativeMatterListItem[] = [];
-    let camaraOk = false;
-    let senadoOk = false;
-    let camaraTime: string | null = null;
-    let senadoTime: string | null = null;
-
-    try {
-      const camaraList = await camaraClient.listProposicoes({
-        search: filters.search,
-        siglaTipo: filters.type,
-        siglaUfAutor: undefined,
-        siglaPartidoAutor: undefined,
-        page: 1,
-        pageSize: 24,
-      });
-      const proposicoes = camaraList?.dados ?? [];
-      const normalized = await Promise.all(
-        proposicoes.map(async (proposicao: any) => {
-          const [detail, tramitacoes, votacoes] = await Promise.all([
-            camaraClient.getProposicao(proposicao.id).catch(() => null),
-            camaraClient.getTramitacoes(proposicao.id).catch(() => null),
-            camaraVotingClient.getVotacoes(proposicao.id).catch(() => null),
-          ]);
-          return legislativeNormalizer.normalizeCamaraListItem({
-            proposicao,
-            detail,
-            tramitacoes: tramitacoes?.dados ?? [],
-            votacoes: votacoes?.dados ?? [],
-            collectedAt,
-            ageSeconds: 0,
-            origem: "source",
-          });
-        }),
-      );
-      camaraItems = normalized;
-      camaraOk = true;
-      camaraTime = collectedAt;
-    } catch (_error) {
-      camaraOk = false;
-    }
-
-    try {
-      const senadoList = await senadoMateriasClient.searchMaterias({
-        termo: filters.search,
-        sigla: filters.type,
-        ano: new Date().getFullYear(),
-        autor: filters.author,
-        page: 1,
-        pageSize: 24,
-      });
-      const normalized = await Promise.all(
-        senadoList.items.map(async (materia: any) => {
-          const detail = await senadoMateriasClient.getMateria(materia.Codigo).catch(() => null);
-          const movimentacoesUrl = extractServiceUrl(detail, "MovimentacaoMateria");
-          const relatoriasUrl = extractServiceUrl(detail, "RelatoriaMateria");
-          const situacaoUrl = extractServiceUrl(detail, "SituacaoAtualMateria");
-          const votacoesUrl = extractServiceUrl(detail, "VotacaoMateria");
-
-          const [movimentacoes, relatorias, situacao, votacoes] = await Promise.all([
-            movimentacoesUrl ? senadoTramitacoesClient.getMovimentacoes(movimentacoesUrl).catch(() => null) : null,
-            relatoriasUrl ? senadoTramitacoesClient.getRelatorias(relatoriasUrl).catch(() => null) : null,
-            situacaoUrl ? senadoTramitacoesClient.getSituacaoAtual(situacaoUrl).catch(() => null) : null,
-            votacoesUrl ? senadoClient.getService(votacoesUrl).catch(() => null) : null,
-          ]);
-
-          return legislativeNormalizer.normalizeSenadoListItem({
-            materia,
-            detail,
-            movimentacoes: toArray(movimentacoes?.MovimentacaoMateria?.Materia?.Movimentacoes?.Movimentacao),
-            relatorias: toArray(relatorias?.RelatoriaMateria?.Materia?.Relatorias?.Relatoria),
-            situacao: situacao?.SituacaoAtualMateria?.Materia?.SituacaoAtual ?? null,
-            votacoes: toArray(votacoes?.VotacaoMateria?.Materia?.Votacoes?.Votacao),
-            collectedAt,
-            ageSeconds: 0,
-            origem: "source",
-          });
-        }),
-      );
-      senadoItems = normalized;
-      senadoOk = true;
-      senadoTime = collectedAt;
-    } catch (_error) {
-      senadoOk = false;
-    }
-
-    const filtered = votingQueryService.applyFilters(uniqueById([...camaraItems, ...senadoItems]), filters);
-    const page = Math.max(1, Number(filters.page || 1));
-    const pageSize = Math.max(1, Math.min(50, Number(filters.pageSize || 18)));
-    const start = (page - 1) * pageSize;
-    const paged = filtered.slice(start, start + pageSize);
-    const response: LegislativeListResponse = {
-      items: paged,
-      page,
-      pageSize,
-      total: filtered.length,
-      totalPages: Math.max(1, Math.ceil(filtered.length / pageSize)),
-      aggregates: buildAggregates(filtered),
-      syncStatus: buildSyncStatus({ camaraOk, senadoOk, camaraTime, senadoTime }),
-    };
-
-    setCached(cacheKey, response, TTL_MS);
+    const response = await listLegislativeMatters(filters);
     return response;
   },
 

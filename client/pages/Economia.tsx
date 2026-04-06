@@ -521,47 +521,47 @@ export default function Economia() {
             <Card
               className={`mb-8 border-2 p-6 ${
                 panorama.status === "positivo"
-                  ? "border-emerald-500/40 bg-emerald-50 text-slate-950 dark:bg-emerald-950/20 dark:text-slate-50"
-                  : "border-amber-500/40 bg-amber-50 text-slate-950 dark:bg-amber-950/20 dark:text-slate-50"
+                  ? "border-emerald-500/40 bg-emerald-950/30 text-slate-50"
+                  : "border-amber-500/40 bg-amber-950/30 text-slate-50"
               }`}
             >
               <div className="mb-4 flex items-center justify-between gap-4">
                 <div>
-                  <div className="text-sm font-semibold uppercase tracking-[0.25em]">
-                    Visao geral do Brasil
+                  <div className="text-sm font-semibold uppercase tracking-[0.25em] text-slate-300">
+                    Visão geral do Brasil
                   </div>
-                  <h2 className="mt-2 text-2xl font-bold">{panorama.titulo}</h2>
+                  <h2 className="mt-2 text-2xl font-bold text-white">{panorama.titulo}</h2>
                 </div>
                 <Badge
                   className={
                     panorama.status === "positivo"
-                      ? "bg-emerald-700 text-white hover:bg-emerald-700"
-                      : "bg-amber-700 text-white hover:bg-amber-700"
+                      ? "bg-emerald-600 text-white hover:bg-emerald-600"
+                      : "bg-amber-600 text-white hover:bg-amber-600"
                   }
                 >
-                  {panorama.status === "positivo" ? "Trajetoria mista" : "Pede atencao"}
+                  {panorama.status === "positivo" ? "Trajetória mista" : "Pede atenção"}
                 </Badge>
               </div>
 
-              <p className="mb-5 text-base leading-7">{panorama.resumo}</p>
+              <p className="mb-5 text-base leading-7 text-slate-200">{panorama.resumo}</p>
 
               <div className="grid gap-4 md:grid-cols-2">
-                <div className="rounded-xl border border-emerald-600/20 bg-white/75 p-4 dark:bg-black/20">
-                  <h3 className="mb-3 text-sm font-bold uppercase tracking-[0.2em] text-emerald-800 dark:text-emerald-300">
+                <div className="rounded-xl border border-emerald-500/30 bg-emerald-950/50 p-4">
+                  <h3 className="mb-3 text-sm font-bold uppercase tracking-[0.2em] text-emerald-300">
                     Pontos fortes
                   </h3>
-                  <div className="space-y-2 text-sm leading-6 text-slate-900 dark:text-slate-100">
+                  <div className="space-y-2 text-sm leading-6 text-slate-200">
                     {panorama.pontosFortes.map((item) => (
                       <p key={item}>{item}</p>
                     ))}
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-amber-600/20 bg-white/75 p-4 dark:bg-black/20">
-                  <h3 className="mb-3 text-sm font-bold uppercase tracking-[0.2em] text-amber-800 dark:text-amber-300">
-                    Pontos de atencao
+                <div className="rounded-xl border border-amber-500/30 bg-amber-950/50 p-4">
+                  <h3 className="mb-3 text-sm font-bold uppercase tracking-[0.2em] text-amber-300">
+                    Pontos de atenção
                   </h3>
-                  <div className="space-y-2 text-sm leading-6 text-slate-900 dark:text-slate-100">
+                  <div className="space-y-2 text-sm leading-6 text-slate-200">
                     {panorama.pontosAtencao.map((item) => (
                       <p key={item}>{item}</p>
                     ))}
@@ -569,10 +569,10 @@ export default function Economia() {
                 </div>
               </div>
 
-              <Separator className="my-5 bg-black/10 dark:bg-white/10" />
+              <Separator className="my-5 bg-white/10" />
 
-              <p className="text-sm leading-7 text-slate-900 dark:text-slate-100">
-                <strong>Leitura automatica:</strong> {panorama.recomendacao}
+              <p className="text-sm leading-7 text-slate-200">
+                <strong className="text-white">Leitura automática:</strong> {panorama.recomendacao}
               </p>
             </Card>
           ) : null}
@@ -768,7 +768,7 @@ export default function Economia() {
 
       <footer className="mt-12 border-t border-border/30 bg-background py-12 text-center text-xs text-muted-foreground md:py-16">
         <div className="mx-auto max-w-7xl px-4 md:px-6">
-          <p>© 2024 TRANSPARENCIA BRASIL. O PODER DO CONTROLE SOCIAL.</p>
+          <p>© {new Date().getFullYear()} TRANSPARÊNCIABR — O PODER DO CONTROLE SOCIAL.</p>
         </div>
       </footer>
     </div>

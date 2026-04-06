@@ -166,6 +166,7 @@ export const ScoringCard: React.FC<ScoringCardProps> = ({ slug, onRefresh }) => 
       const data = await res.json();
       setScore(data.data);
       setError(null);
+      onRefresh?.();
 
       // Carrega auditoria também
       loadAudit();

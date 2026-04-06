@@ -1,105 +1,512 @@
-import React from "react";
+import { useState, useRef } from "react";
 import Header from "@/components/Header";
-import { Card } from "../components/ui/card";
-import { Button } from "../components/ui/button";
-import { Badge } from "../components/ui/badge";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import {
+  Search,
+  CheckCircle2,
+  XCircle,
+  AlertTriangle,
+  ExternalLink,
+  RefreshCw,
+  Info,
+  FileText,
+} from "lucide-react";
 
-const mockVerificacao = {
-  sugestoes: [
-    "Lula desviou bilhões?",
-    "PL-33 aumenta impostos?",
-    "O governo criou novo imposto?",
-  ],
-  resultado: {
-    status: "FALSO",
-    descricao: "Não foram encontrados dados que confirmem essa afirmação.",
-    detalhe:
-      '"A afirmação menciona que houve um aumento direto de 15% na carga tributária para serviços básicos, porém os dados oficiais indicam que o projeto citado (PL-33) apenas reorganiza a distribuição de fundos sem alterar a alíquota final ao consumidor."',
-  },
-  fontes: [
-    { nome: "Tribunal Superior Eleitoral", desc: "Dados de Prestação de Contas" },
-    { nome: "Supremo Tribunal Federal", desc: "Jurisprudência e Acórdãos" },
-    { nome: "Portal da Transparência", desc: "Gastos e Execução Orçamentária" },
-  ],
-  contexto: "Informações similares circulam desde 2021, frequentemente distorcendo votações orçamentárias reais para gerar engajamento negativo.",
-  metodologia: "Cruzamento de dados entre o Diário Oficial da União e registros de votação nominal das casas legislativas.",
-  alerta: {
-    titulo: "Crise Hídrica: Baixa do Cantareira atinge nível operativo de 2014",
-    desc: "Monitoramento satelital indica redução de volume útil superior à média histórica para o mês de Maio.",
-    code: "RED",
-  },
-};
+// ─── Types ───────────────────────────────────────────────────────────────────
+
+interface VerificacaoResultado {
+  tipo: "materia" | "politico" | "indicador" | "nao_encontrado";
+  titulo: string;
+  status: "CONFIRMADO" | "PARCIAL" | "NAO_ENCONTRADO" | "INDISPONIVEL";
+  resumo: string;
+  detalhe: string;
+  fontes: Array<{ nome: string; url: string | null; desc: string }>;
+  metadados?: Record<string, string | null>;
+  alertas?: string[];
+  verificadoEm: string;
+}
+
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+
+function statusIcon(status: VerificacaoResultado["status"]) {
+  switch (status) {
+    case "CONFIRMADO":
+      return <CheckCircle2 className="h-6 w-6 text-emerald-400" aria-hidden />;
+    case "PARCIAL":
+      return <AlertTriangle className="h-6 w-6 text-amber-400" aria-hidden />;
+    case "NAO_ENCONTRADO":
+      return <XCircle className="h-6 w-6 text-rose-400" aria-hidden />;
+    default:
+      return <Info className="h-6 w-6 text-muted-foreground" aria-hidden />;
+  }
+}
+
+function statusColor(status: VerificacaoResultado["status"]) {
+  switch (status) {
+    case "CONFIRMADO": return "border-emerald-500/30 bg-emerald-500/10";
+    case "PARCIAL": return "border-amber-500/30 bg-amber-500/10";
+    case "NAO_ENCONTRADO": return "border-rose-500/30 bg-rose-500/10";
+    default: return "border-border bg-secondary/20";
+  }
+}
+
+function statusLabel(status: VerificacaoResultado["status"]) {
+  switch (status) {
+    case "CONFIRMADO": return "Encontrado e confirmado";
+    case "PARCIAL": return "Informação parcial";
+    case "NAO_ENCONTRADO": return "Não encontrado nos registros oficiais";
+    default: return "Indisponível";
+  }
+}
+
+// ─── Sugestões ───────────────────────────────────────────────────────────────
+
+const SUGESTOES = [
+  { label: "PEC 45/2019 — Reforma tributária", query: "PEC 45/2019" },
+  { label: "PL 2630/2020 — Lei das Fake News", query: "PL 2630/2020" },
+  { label: "Deputado Arthur Lira", query: "Arthur Lira" },
+  { label: "Senador Rodrigo Pacheco", query: "Rodrigo Pacheco" },
+  { label: "IPCA — Inflação", query: "IPCA" },
+  { label: "Selic — Taxa de juros", query: "SELIC" },
+];
+
+// ─── Verificação client-side via APIs do servidor ────────────────────────────
+
+async function verificarQuery(query: string): Promise<VerificacaoResultado> {
+  const q = query.trim();
+  const now = new Date().toLocaleString("pt-BR");
+
+  // 1. Detecta padrão de matéria — PL, PEC, MP, PDL, PLP, ADO, etc.
+  const materiaMatch = q.match(/^(PL|PEC|PLP|MP|PDL|PDS|ADO|MSC|INC)\s*[- ]?\s*(\d+)\s*[/\\]\s*(\d{4})/i);
+  if (materiaMatch) {
+    const sigla = materiaMatch[1].toUpperCase();
+    const numero = materiaMatch[2];
+    const ano = materiaMatch[3];
+    const codigo = `${sigla} ${numero}/${ano}`;
+
+    try {
+      // Tenta API Câmara
+      const camaraUrl = `https://dadosabertos.camara.leg.br/api/v2/proposicoes?siglaTipo=${sigla}&numero=${numero}&ano=${ano}&ordem=id&ordenarPor=id`;
+      const camaraResp = await fetch(camaraUrl);
+      const camaraData = camaraResp.ok ? await camaraResp.json() : null;
+      const camaraItem = camaraData?.dados?.[0];
+
+      if (camaraItem) {
+        // Busca detalhes
+        const detailResp = await fetch(`https://dadosabertos.camara.leg.br/api/v2/proposicoes/${camaraItem.id}`);
+        const detail = detailResp.ok ? (await detailResp.json())?.dados : null;
+
+        return {
+          tipo: "materia",
+          titulo: codigo,
+          status: "CONFIRMADO",
+          resumo: detail?.ementa || camaraItem.ementa || `${codigo} localizado na base da Câmara dos Deputados.`,
+          detalhe: [
+            detail?.ementaDetalhada || detail?.ementa || "",
+            detail?.statusProposicao?.descricaoSituacao
+              ? `\n\nSituação atual: ${detail.statusProposicao.descricaoSituacao}`
+              : "",
+            detail?.statusProposicao?.descricaoTramitacao
+              ? `\nTramitação: ${detail.statusProposicao.descricaoTramitacao}`
+              : "",
+          ].join("").trim() || "Detalhes disponíveis na fonte oficial.",
+          fontes: [
+            {
+              nome: "Câmara dos Deputados — API Oficial",
+              url: `https://www.camara.leg.br/proposicoesWeb/fichadetramitacao?idProposicao=${camaraItem.id}`,
+              desc: "Dados abertos da Câmara (dadosabertos.camara.leg.br)",
+            },
+          ],
+          metadados: {
+            "Código": codigo,
+            "Ano": ano,
+            "Situação": detail?.statusProposicao?.descricaoSituacao || null,
+            "Órgão": detail?.statusProposicao?.siglaOrgao || null,
+            "Regime": detail?.regime || null,
+            "Autores": detail?.autores?.map((a: { nome: string }) => a.nome).join(", ") || null,
+          },
+          verificadoEm: now,
+        };
+      }
+    } catch {
+      // Fallback ao Senado
+    }
+
+    // Tenta Senado
+    try {
+      const senadoUrl = `https://legis.senado.leg.br/dadosabertos/materia/pesquisa/lista?sigla=${sigla}&numero=${numero}&ano=${ano}`;
+      const senadoResp = await fetch(senadoUrl);
+      const senadoData = senadoResp.ok ? await senadoResp.json() : null;
+      const senadoMaterias = senadoData?.PesquisaBasicaMateria?.Materias?.Materia;
+      const senadoItem = Array.isArray(senadoMaterias) ? senadoMaterias[0] : senadoMaterias;
+
+      if (senadoItem) {
+        return {
+          tipo: "materia",
+          titulo: codigo,
+          status: "CONFIRMADO",
+          resumo: senadoItem.DescricaoSubtipoMateria || senadoItem.EmentaMateria || `${codigo} localizado no Senado Federal.`,
+          detalhe: senadoItem.EmentaMateria || "Ementa disponível na fonte oficial.",
+          fontes: [
+            {
+              nome: "Senado Federal — Dados Abertos",
+              url: `https://www25.senado.leg.br/web/atividade/materias/-/materia/${senadoItem.CodigoMateria}`,
+              desc: "legis.senado.leg.br",
+            },
+          ],
+          metadados: {
+            "Código": codigo,
+            "Situação": senadoItem.DescricaoSituacaoAtual || null,
+            "Ementa": senadoItem.EmentaMateria?.substring(0, 120) || null,
+          },
+          verificadoEm: now,
+        };
+      }
+    } catch {
+      // sem dados
+    }
+
+    return {
+      tipo: "materia",
+      titulo: codigo,
+      status: "NAO_ENCONTRADO",
+      resumo: `${codigo} não foi localizado nas bases abertas da Câmara ou do Senado.`,
+      detalhe: "A matéria pode não existir, ter código diferente ou estar fora do período coberto pela API. Verifique o código exato no site oficial.",
+      fontes: [
+        { nome: "Câmara dos Deputados", url: "https://www.camara.leg.br/proposicoesWeb/pesquisaAvancada", desc: "Busca avançada de proposições" },
+        { nome: "Senado Federal", url: "https://www25.senado.leg.br/web/atividade/materias", desc: "Sistema de Matérias do Senado" },
+      ],
+      verificadoEm: now,
+    };
+  }
+
+  // 2. Detecta indicador econômico
+  const indicadorKeys: Record<string, string> = {
+    ipca: "IPCA",
+    selic: "SELIC",
+    pib: "PIB",
+    câmbio: "Câmbio",
+    cambio: "Câmbio",
+    dolar: "Câmbio",
+    dólar: "Câmbio",
+    desemprego: "Desemprego",
+  };
+  const qLower = q.toLowerCase();
+  const indicadorLabel = Object.keys(indicadorKeys).find((k) => qLower.includes(k));
+
+  if (indicadorLabel) {
+    try {
+      const resp = await fetch("/api/indicadores");
+      const data: Array<{ label: string; atual: string | null; variacao: string | null; explicacao: string | null; alerta: string | null; fonte: { nome: string; link: string } | null }> = resp.ok ? await resp.json() : [];
+      const found = data.find((d) => d.label === indicadorKeys[indicadorLabel]);
+
+      if (found) {
+        return {
+          tipo: "indicador",
+          titulo: found.label,
+          status: "CONFIRMADO",
+          resumo: `${found.label}: ${found.atual ?? "—"} (variação: ${found.variacao ?? "—"})`,
+          detalhe: found.explicacao || `Dado oficial coletado da fonte: ${found.fonte?.nome ?? "BCB/IBGE"}.`,
+          fontes: found.fonte
+            ? [{ nome: found.fonte.nome, url: found.fonte.link, desc: "Fonte oficial do indicador" }]
+            : [],
+          metadados: {
+            "Valor atual": found.atual,
+            "Variação": found.variacao,
+            "Alerta": found.alerta,
+          },
+          alertas: found.alerta ? [found.alerta] : [],
+          verificadoEm: now,
+        };
+      }
+    } catch {
+      // sem dados
+    }
+  }
+
+  // 3. Detecta nome de político — busca no banco
+  if (q.length >= 4 && !q.match(/^\d/)) {
+    try {
+      const resp = await fetch(`/api/politicos?search=${encodeURIComponent(q)}&limit=3`);
+      const data: { items?: Array<{ nome: string; cargo: string; partido: string | null; estado: string | null; slug: string }> } = resp.ok ? await resp.json() : {};
+      const politicos = data?.items ?? [];
+
+      if (politicos.length > 0) {
+        const p = politicos[0];
+        return {
+          tipo: "politico",
+          titulo: p.nome,
+          status: "CONFIRMADO",
+          resumo: `${p.nome} — ${p.cargo}${p.partido ? ` (${p.partido})` : ""}${p.estado ? ` • ${p.estado}` : ""}`,
+          detalhe: politicos.length > 1
+            ? `Encontrados ${politicos.length} políticos com este nome. Mostrando o primeiro resultado. Acesse o perfil completo para o dossiê detalhado.`
+            : "Político localizado na base integrada. Acesse o perfil para o dossiê completo.",
+          fontes: [
+            { nome: "TransBrasil — Base integrada TSE/Câmara/Senado", url: `/politicos/${p.slug}`, desc: "Dossiê completo com dados reais" },
+          ],
+          metadados: {
+            "Nome": p.nome,
+            "Cargo": p.cargo,
+            "Partido": p.partido,
+            "Estado": p.estado,
+          },
+          verificadoEm: now,
+        };
+      }
+    } catch {
+      // sem dados
+    }
+  }
+
+  // 4. Não encontrado
+  return {
+    tipo: "nao_encontrado",
+    titulo: q,
+    status: "NAO_ENCONTRADO",
+    resumo: "Não foi possível localizar dados estruturados para essa consulta.",
+    detalhe: "O verificador funciona com: código de matéria (ex: PL 2630/2020), nome de político, ou indicador econômico (IPCA, Selic, PIB). Para verificação de afirmações textuais abertas, insira o código da matéria legislativa relacionada.",
+    fontes: [
+      { nome: "Câmara dos Deputados", url: "https://dadosabertos.camara.leg.br", desc: "API oficial de dados abertos" },
+      { nome: "Senado Federal", url: "https://legis.senado.leg.br/dadosabertos", desc: "Dados abertos do Senado" },
+      { nome: "Portal da Transparência", url: "https://portaldatransparencia.gov.br", desc: "Gastos e execução orçamentária" },
+    ],
+    verificadoEm: now,
+  };
+}
+
+// ─── Componente principal ─────────────────────────────────────────────────────
 
 export default function Verificador() {
-  const d = mockVerificacao;
+  const [query, setQuery] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [resultado, setResultado] = useState<VerificacaoResultado | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  async function handleVerificar(q = query) {
+    const cleaned = q.trim();
+    if (!cleaned || loading) return;
+    setLoading(true);
+    setResultado(null);
+    try {
+      const res = await verificarQuery(cleaned);
+      setResultado(res);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function handleSugestao(q: string) {
+    setQuery(q);
+    void handleVerificar(q);
+  }
+
   return (
     <div className="min-h-screen bg-background text-foreground">
       <Header />
-      <main className="pt-24 md:pt-28">
-        <section className="max-w-7xl mx-auto px-4 md:px-6 py-12 md:py-16">
-      <h1 className="text-3xl md:text-4xl font-bold mb-2">Verificador de Informação</h1>
-      <p className="text-muted-foreground mb-6">Descubra se uma informação é verdadeira ou enganosa com base em dados oficiais e fontes verificadas.</p>
-      <div className="flex gap-2 mb-4">
-        <input className="flex-1 bg-muted rounded px-3 py-2 text-sm" placeholder="Cole uma notícia, link ou afirmação" />
-        <Button className="bg-blue-500 text-white">Verificar</Button>
-      </div>
-      <div className="mb-6">
-        <div className="text-xs text-muted-foreground mb-2">SUGESTÕES:</div>
-        <div className="flex gap-2 flex-wrap">
-          {d.sugestoes.map((s, i) => (
-            <Button key={i} variant="secondary" className="text-xs">{s}</Button>
-          ))}
-        </div>
-      </div>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
-        <Card className="md:col-span-2 p-6 border-destructive border bg-destructive/10">
-          <div className="flex items-center gap-2 mb-2">
-            <span className="text-xl text-destructive">✖</span>
-            <span className="font-bold text-destructive text-lg">FALSO</span>
+      <main className="pt-24 md:pt-28" id="main-content">
+        <section
+          className="mx-auto max-w-5xl px-4 py-12 md:px-6 md:py-16"
+          aria-labelledby="verificador-heading"
+        >
+          {/* Header */}
+          <div className="mb-8">
+            <h1 id="verificador-heading" className="mb-2 text-3xl font-bold md:text-4xl">
+              Verificador de Informações
+            </h1>
+            <p className="text-muted-foreground">
+              Consulte dados oficiais de matérias legislativas, políticos e indicadores econômicos com base em fontes públicas verificáveis.
+            </p>
           </div>
-          <div className="font-semibold mb-2">{d.resultado.descricao}</div>
-          <blockquote className="text-sm text-muted-foreground border-l-4 border-destructive pl-4 mb-4">{d.resultado.detalhe}</blockquote>
-          <div className="flex gap-4 text-xs">
-            <Button variant="ghost">Compartilhar</Button>
-            <Button variant="ghost">Salvar Verificação</Button>
-            <Button variant="ghost">Reportar</Button>
-          </div>
-        </Card>
-        <Card className="p-6 flex flex-col gap-2">
-          <div className="text-xs text-muted-foreground mb-2">Fontes de Verificação</div>
-          {d.fontes.map((f, i) => (
-            <div key={i} className="mb-2">
-              <div className="font-semibold text-sm">{f.nome}</div>
-              <div className="text-xs text-muted-foreground">{f.desc}</div>
+
+          {/* Busca */}
+          <div className="mb-6">
+            <div className="flex gap-2" role="search">
+              <Input
+                ref={inputRef}
+                id="verificador-input"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && void handleVerificar()}
+                placeholder="Ex: PL 2630/2020 · PEC 45/2019 · Arthur Lira · IPCA"
+                className="flex-1"
+                aria-label="Campo de consulta do verificador"
+                disabled={loading}
+              />
+              <Button
+                onClick={() => void handleVerificar()}
+                disabled={loading || !query.trim()}
+                aria-label="Verificar informação"
+              >
+                {loading ? (
+                  <RefreshCw className="h-4 w-4 animate-spin" aria-hidden />
+                ) : (
+                  <Search className="h-4 w-4" aria-hidden />
+                )}
+                <span className="ml-2 hidden sm:inline">Verificar</span>
+              </Button>
             </div>
-          ))}
-          <div className="text-xs text-muted-foreground mt-4">Esta análise foi realizada automaticamente pelo motor de IA da Transparência Brasil e revisada por especialistas em 14/11/2024.</div>
-        </Card>
-      </div>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
-        <Card className="p-4">
-          <div className="text-xs text-muted-foreground mb-1">CONTEXTO HISTÓRICO</div>
-          <div className="text-sm">{d.contexto}</div>
-        </Card>
-        <Card className="p-4">
-          <div className="text-xs text-muted-foreground mb-1">METODOLOGIA DE ANÁLISE</div>
-          <div className="text-sm">{d.metodologia}</div>
-        </Card>
-        <Card className="p-4 flex flex-col justify-between bg-blue-900/40">
-          <div>
-            <div className="uppercase text-xs text-blue-300 font-bold mb-1">APOIE A CAUSA</div>
-            <div className="font-semibold text-sm mb-1">Ajude-nos a combater a desinformação.</div>
+
+            {/* Sugestões */}
+            <div className="mt-3" aria-label="Consultas sugeridas">
+              <p className="mb-2 text-xs uppercase tracking-widest text-muted-foreground">
+                Sugestões:
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {SUGESTOES.map((s) => (
+                  <button
+                    key={s.query}
+                    onClick={() => handleSugestao(s.query)}
+                    className="rounded-full border border-border/60 bg-secondary/30 px-3 py-1 text-xs transition hover:border-primary/50 hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    aria-label={`Consultar: ${s.label}`}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
-          <Button className="bg-blue-500 text-white mt-2">Tornar-se Doador</Button>
-        </Card>
-      </div>
+
+          {/* Loading */}
+          {loading && (
+            <Card className="animate-pulse border-border/40 p-8 text-center">
+              <RefreshCw className="mx-auto mb-3 h-8 w-8 animate-spin text-primary" aria-hidden />
+              <p className="text-sm text-muted-foreground">
+                Consultando bases oficiais — Câmara, Senado, BCB, IBGE...
+              </p>
+            </Card>
+          )}
+
+          {/* Resultado */}
+          {!loading && resultado && (
+            <div className="space-y-4">
+              {/* Status principal */}
+              <Card className={`border p-6 ${statusColor(resultado.status)}`} role="region" aria-live="polite" aria-label="Resultado da verificação">
+                <div className="mb-4 flex items-start gap-3">
+                  {statusIcon(resultado.status)}
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant="outline" className="font-semibold uppercase">
+                        {statusLabel(resultado.status)}
+                      </Badge>
+                      {resultado.tipo !== "nao_encontrado" && (
+                        <Badge variant="outline">{resultado.tipo === "materia" ? "Matéria legislativa" : resultado.tipo === "politico" ? "Político" : "Indicador econômico"}</Badge>
+                      )}
+                    </div>
+                    <h2 className="mt-2 text-xl font-bold">{resultado.titulo}</h2>
+                  </div>
+                </div>
+
+                <p className="mb-3 font-medium text-foreground">{resultado.resumo}</p>
+                <p className="text-sm leading-7 text-muted-foreground">{resultado.detalhe}</p>
+
+                {resultado.alertas && resultado.alertas.length > 0 && (
+                  <div className="mt-4 space-y-2">
+                    {resultado.alertas.map((a, i) => (
+                      <div key={i} className="flex items-center gap-2 rounded bg-amber-500/10 px-3 py-2 text-sm text-amber-300">
+                        <AlertTriangle className="h-4 w-4 flex-none" aria-hidden />
+                        {a}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </Card>
+
+              {/* Metadados */}
+              {resultado.metadados && Object.keys(resultado.metadados).length > 0 && (
+                <Card className="p-5">
+                  <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold uppercase tracking-widest text-muted-foreground">
+                    <FileText className="h-4 w-4" aria-hidden />
+                    Dados estruturados
+                  </h3>
+                  <dl className="grid gap-2 sm:grid-cols-2">
+                    {Object.entries(resultado.metadados).filter(([, v]) => v).map(([k, v]) => (
+                      <div key={k} className="rounded-lg border border-border/40 bg-secondary/10 p-3">
+                        <dt className="text-xs text-muted-foreground">{k}</dt>
+                        <dd className="mt-0.5 text-sm font-medium">{v}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </Card>
+              )}
+
+              {/* Fontes */}
+              {resultado.fontes.length > 0 && (
+                <Card className="p-5">
+                  <h3 className="mb-3 text-sm font-semibold uppercase tracking-widest text-muted-foreground">
+                    Fontes consultadas
+                  </h3>
+                  <ul className="space-y-3" role="list">
+                    {resultado.fontes.map((f, i) => (
+                      <li key={i} className="flex items-start justify-between gap-3 rounded-lg border border-border/40 p-3">
+                        <div>
+                          <p className="font-medium text-foreground">{f.nome}</p>
+                          <p className="text-xs text-muted-foreground">{f.desc}</p>
+                        </div>
+                        {f.url ? (
+                          f.url.startsWith("/") ? (
+                            <a
+                              href={f.url}
+                              className="flex-none rounded px-3 py-1 text-xs font-medium text-primary transition hover:underline"
+                              aria-label={`Abrir ${f.nome}`}
+                            >
+                              Ver perfil
+                            </a>
+                          ) : (
+                            <a
+                              href={f.url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="flex flex-none items-center gap-1 rounded px-3 py-1 text-xs font-medium text-primary transition hover:underline"
+                              aria-label={`Abrir fonte oficial: ${f.nome}`}
+                            >
+                              <ExternalLink className="h-3 w-3" aria-hidden />
+                              Fonte oficial
+                            </a>
+                          )
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-3 text-xs text-muted-foreground">
+                    Verificado em {resultado.verificadoEm} · Dados buscados em tempo real nas APIs públicas oficiais.
+                  </p>
+                </Card>
+              )}
+
+              {/* Link perfil político */}
+              {resultado.tipo === "politico" && resultado.fontes[0]?.url?.startsWith("/") && (
+                <div className="text-center">
+                  <Button asChild>
+                    <a href={resultado.fontes[0].url}>Ver dossiê completo do político</a>
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Estado inicial */}
+          {!loading && !resultado && (
+            <Card className="border-border/30 p-8">
+              <div className="text-center">
+                <Search className="mx-auto mb-4 h-12 w-12 text-muted-foreground/30" aria-hidden />
+                <h2 className="mb-2 text-lg font-semibold">Como usar o Verificador</h2>
+                <div className="mx-auto max-w-lg space-y-2 text-sm text-muted-foreground">
+                  <p><strong className="text-foreground">Código de matéria:</strong> PL 2630/2020 → busca na Câmara e Senado</p>
+                  <p><strong className="text-foreground">Nome de político:</strong> "Arthur Lira" → busca no banco integrado TSE/Câmara</p>
+                  <p><strong className="text-foreground">Indicador econômico:</strong> "IPCA" ou "Selic" → dados do BCB e IBGE</p>
+                </div>
+              </div>
+              <div className="mt-6 rounded-lg border border-amber-500/20 bg-amber-500/5 p-4 text-sm text-amber-200/80">
+                <AlertTriangle className="mb-1 inline mr-1 h-4 w-4" aria-hidden />
+                <strong>Limitação:</strong> A verificação de afirmações textuais abertas (ex: "O governo fez X?") requer uma API de inteligência artificial configurada. O verificador atual funciona com dados estruturados — código de matéria, nome de político ou indicador econômico.
+              </div>
+            </Card>
+          )}
         </section>
       </main>
-      <footer className="border-t border-border/30 py-12 md:py-16 bg-secondary/20 mt-12 text-xs text-muted-foreground text-center">
-        <div className="max-w-7xl mx-auto px-4 md:px-6">
-          <p>© 2024 TRANSPARÊNCIA BRASIL. O PODER DO CONTROLE SOCIAL.</p>
-        </div>
-      </footer>
     </div>
   );
 }

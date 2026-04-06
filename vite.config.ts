@@ -22,7 +22,7 @@ export default defineConfig(({ mode }) => ({
     outDir: "dist/spa",
   },
   optimizeDeps: {
-    include: ["recharts"],
+    include: ["recharts", "react-dom/client"],
     noDiscovery: true,
   },
   plugins: [react()],

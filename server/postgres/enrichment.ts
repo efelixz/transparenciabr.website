@@ -1,5 +1,6 @@
 import { getPgPool } from "./client";
 import { bumpCacheNamespaceVersion } from "../cache/redis";
+import { buildCoreFieldConsolidation } from "./coreFieldConsolidation";
 
 type MissingFieldRow = {
   politician_id: string;
@@ -100,9 +101,21 @@ type EnrichmentJob = {
 type PoliticianSnapshot = {
   id: number;
   slug: string;
+  source: string | null;
+  source_house: string | null;
+  source_url: string | null;
   display_name: string | null;
   full_name: string | null;
   office_title: string | null;
+  party_name: string | null;
+  region: string | null;
+  electoral_state: string | null;
+  email: string | null;
+  website: string | null;
+  current_status: string | null;
+  score_risco: string | number | null;
+  nivel_risco: string | null;
+  ideologia: string | null;
   party_acronym: string | null;
   state: string | null;
   photo_url: string | null;
@@ -275,9 +288,21 @@ export async function processQueuedEnrichmentJobs(batchSize = 100) {
           SELECT
             id,
             slug,
+            source,
+            source_house,
+            source_url,
             display_name,
             full_name,
             office_title,
+            party_name,
+            region,
+            electoral_state,
+            email,
+            website,
+            current_status,
+            score_risco,
+            nivel_risco,
+            ideologia,
             party_acronym,
             state,
             photo_url,
@@ -308,8 +333,11 @@ export async function processQueuedEnrichmentJobs(batchSize = 100) {
         continue;
       }
 
-      const fieldValue = resolveFieldValue(snapshot, job.field_key);
-      if (!hasUsableValue(fieldValue)) {
+      const consolidation = await buildCoreFieldConsolidation(snapshot, [job.field_key]);
+      const fieldValue = consolidation.fieldValues[0];
+      const attempt = consolidation.attempts[0];
+
+      if (!fieldValue) {
         await pool.query(
           `
             UPDATE enrichment_jobs
@@ -317,6 +345,28 @@ export async function processQueuedEnrichmentJobs(batchSize = 100) {
             WHERE id = $1
           `,
           [job.id],
+        );
+
+        await pool.query(
+          `
+            INSERT INTO politician_field_attempts (
+              politician_id,
+              field_key,
+              attempt_status,
+              source_name,
+              source_url,
+              error_message
+            )
+            VALUES ($1, $2, $3, $4, $5, $6)
+          `,
+          [
+            job.politician_id,
+            job.field_key,
+            attempt?.attemptStatus ?? "skipped",
+            attempt?.sourceName ?? "fonte_nao_identificada",
+            attempt?.sourceUrl ?? null,
+            attempt?.errorMessage ?? "Sem valor consolidado disponivel",
+          ],
         );
         summary.skipped += 1;
         continue;
@@ -331,7 +381,10 @@ export async function processQueuedEnrichmentJobs(batchSize = 100) {
             source_name,
             source_url,
             source_type,
+            source_tier,
+            source_weight,
             source_priority,
+            conflict_status,
             is_verified,
             confidence_score,
             collected_at,
@@ -342,22 +395,67 @@ export async function processQueuedEnrichmentJobs(batchSize = 100) {
             $1,
             $2,
             $3::jsonb,
-            'consolidated_profile',
-            'internal://consolidated-profile',
-            'official',
-            100,
-            false,
-            0.6,
+            $4,
+            $5,
+            $6,
+            $7,
+            $8,
+            $9,
+            $10,
+            $11,
             now(),
             now(),
             md5($3::text)
           )
           ON CONFLICT (politician_id, field_key, source_url) DO UPDATE SET
             field_value_json = EXCLUDED.field_value_json,
+            source_name = EXCLUDED.source_name,
+            source_type = EXCLUDED.source_type,
+            source_tier = EXCLUDED.source_tier,
+            source_weight = EXCLUDED.source_weight,
+            source_priority = EXCLUDED.source_priority,
+            conflict_status = EXCLUDED.conflict_status,
+            is_verified = EXCLUDED.is_verified,
+            confidence_score = EXCLUDED.confidence_score,
             updated_at = now(),
             value_hash = EXCLUDED.value_hash
         `,
-        [job.politician_id, job.field_key, JSON.stringify(fieldValue)],
+        [
+          job.politician_id,
+          job.field_key,
+          JSON.stringify(fieldValue.fieldValue),
+          fieldValue.sourceName,
+          fieldValue.sourceUrl,
+          fieldValue.sourceType,
+          fieldValue.sourceTier,
+          fieldValue.sourceWeight,
+          fieldValue.sourcePriority,
+          fieldValue.conflictStatus,
+          fieldValue.isVerified,
+          fieldValue.confidenceScore,
+        ],
+      );
+
+      await pool.query(
+        `
+          INSERT INTO politician_field_attempts (
+            politician_id,
+            field_key,
+            attempt_status,
+            source_name,
+            source_url,
+            error_message
+          )
+          VALUES ($1, $2, $3, $4, $5, $6)
+        `,
+        [
+          job.politician_id,
+          job.field_key,
+          attempt?.attemptStatus ?? "success",
+          fieldValue.sourceName,
+          fieldValue.sourceUrl,
+          null,
+        ],
       );
 
       await recomputeCompleteness(job.politician_id);

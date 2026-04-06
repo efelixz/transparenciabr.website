@@ -85,7 +85,7 @@ export default function Dashboard() {
       </main>
       <footer className="border-t border-border/30 py-12 md:py-16 bg-secondary/20 mt-12 text-xs text-muted-foreground text-center">
         <div className="max-w-7xl mx-auto px-4 md:px-6">
-          <p>© 2024 TRANSPARÊNCIA BRASIL. O PODER DO CONTROLE SOCIAL.</p>
+          <p>© {new Date().getFullYear()} TRANSPARÊNCIABR — O PODER DO CONTROLE SOCIAL.</p>
         </div>
       </footer>
     </div>

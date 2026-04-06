@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { LegislativeMatterDetail } from "@shared/api";
+import { EngagementPanel } from "@/components/EngagementPanel";
 
 async function fetchJson<T>(url: string): Promise<T> {
   const response = await fetch(url);
@@ -179,6 +180,9 @@ export default function Votacao() {
                     )}
                   </div>
                 </Card>
+
+                <EngagementPanel targetType="vote" targetId={item.id} />
+
               </div>
 
               <aside className="space-y-6">

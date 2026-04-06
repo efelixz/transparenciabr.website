@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   AlertTriangle,
@@ -557,13 +557,47 @@ function alertMeta(level: AlertItem["level"]) {
     badge: "Moderado",
   };
 }
+const ALL_STATES = [
+  { sigla: "AC", nome: "Acre" }, { sigla: "AL", nome: "Alagoas" }, { sigla: "AM", nome: "Amazonas" },
+  { sigla: "AP", nome: "Amapá" }, { sigla: "BA", nome: "Bahia" }, { sigla: "CE", nome: "Ceará" },
+  { sigla: "DF", nome: "Distrito Federal" }, { sigla: "ES", nome: "Espírito Santo" },
+  { sigla: "GO", nome: "Goiás" }, { sigla: "MA", nome: "Maranhão" }, { sigla: "MG", nome: "Minas Gerais" },
+  { sigla: "MS", nome: "Mato Grosso do Sul" }, { sigla: "MT", nome: "Mato Grosso" },
+  { sigla: "PA", nome: "Pará" }, { sigla: "PB", nome: "Paraíba" }, { sigla: "PE", nome: "Pernambuco" },
+  { sigla: "PI", nome: "Piauí" }, { sigla: "PR", nome: "Paraná" }, { sigla: "RJ", nome: "Rio de Janeiro" },
+  { sigla: "RN", nome: "Rio Grande do Norte" }, { sigla: "RO", nome: "Rondônia" },
+  { sigla: "RR", nome: "Roraima" }, { sigla: "RS", nome: "Rio Grande do Sul" },
+  { sigla: "SC", nome: "Santa Catarina" }, { sigla: "SE", nome: "Sergipe" },
+  { sigla: "SP", nome: "São Paulo" }, { sigla: "TO", nome: "Tocantins" },
+];
+
 export default function RadarRegional() {
-  const [selectedState, setSelectedState] = useState<keyof typeof radarData>("SP");
-  const [selectedCity, setSelectedCity] = useState(citiesByState.SP[0]);
+  const [selectedState, setSelectedState] = useState("SP");
+  const [selectedCity, setSelectedCity] = useState("");
   const [selectedTheme, setSelectedTheme] = useState("integridade");
   const [selectedPeriod, setSelectedPeriod] = useState("12m");
+  const [ibgeMunicipios, setIbgeMunicipios] = useState<string[]>([]);
+  const [loadingMunicipios, setLoadingMunicipios] = useState(false);
 
-  const data = useMemo(() => radarData[selectedState], [selectedState]);
+  // Busca munícipios do IBGE para qualquer UF selecionada
+  useEffect(() => {
+    setLoadingMunicipios(true);
+    setIbgeMunicipios([]);
+    setSelectedCity("");
+    fetch(`https://servicodados.ibge.gov.br/api/v1/localidades/estados/${selectedState}/municipios?orderBy=nome`)
+      .then((r) => r.ok ? r.json() : [])
+      .then((data: Array<{ nome: string }>) => {
+        const names = data.map((m) => m.nome);
+        setIbgeMunicipios(names);
+        setSelectedCity(names[0] ?? "");
+      })
+      .catch(() => {})
+      .finally(() => setLoadingMunicipios(false));
+  }, [selectedState]);
+
+  const currentCities = ibgeMunicipios;
+
+  const data = useMemo(() => radarData[selectedState] ?? radarData.SP, [selectedState]);
 
   const selectedMunicipality =
     data.municipalities.find((item) => item.nome === selectedCity) ?? data.municipalities[0];
@@ -603,34 +637,34 @@ export default function RadarRegional() {
                     </p>
                   </div>
 
-                  <div className="grid gap-3 md:grid-cols-4">
+                  <div className="grid gap-3 sm:grid-cols-2">
                     <label className="space-y-2">
                       <span className="text-[11px] uppercase tracking-[0.22em] text-slate-400">Estado</span>
                       <select
                         value={selectedState}
                         onChange={(event) => {
-                          const nextState = event.target.value as keyof typeof radarData;
-                          setSelectedState(nextState);
-                          setSelectedCity(citiesByState[nextState][0]);
+                          setSelectedState(event.target.value);
                         }}
                         className="w-full rounded-2xl border border-slate-700 bg-slate-950/60 px-4 py-3 text-sm text-slate-100 outline-none transition focus:border-cyan-400/50"
                       >
-                        <option value="SP">Sao Paulo</option>
-                        <option value="RJ">Rio de Janeiro</option>
+                        {ALL_STATES.map((s) => (
+                          <option key={s.sigla} value={s.sigla}>{s.sigla} — {s.nome}</option>
+                        ))}
                       </select>
                     </label>
 
                     <label className="space-y-2">
-                      <span className="text-[11px] uppercase tracking-[0.22em] text-slate-400">Cidade ou municipio</span>
+                      <span className="text-[11px] uppercase tracking-[0.22em] text-slate-400">
+                        {loadingMunicipios ? "Cidade ou município (carregando…)" : "Cidade ou município"}
+                      </span>
                       <select
                         value={selectedCity}
                         onChange={(event) => setSelectedCity(event.target.value)}
-                        className="w-full rounded-2xl border border-slate-700 bg-slate-950/60 px-4 py-3 text-sm text-slate-100 outline-none transition focus:border-cyan-400/50"
+                        disabled={loadingMunicipios || currentCities.length === 0}
+                        className="w-full rounded-2xl border border-slate-700 bg-slate-950/60 px-4 py-3 text-sm text-slate-100 outline-none transition focus:border-cyan-400/50 disabled:opacity-60"
                       >
-                        {citiesByState[selectedState].map((city) => (
-                          <option key={city} value={city}>
-                            {city}
-                          </option>
+                        {currentCities.map((city) => (
+                          <option key={city} value={city}>{city}</option>
                         ))}
                       </select>
                     </label>
@@ -643,14 +677,14 @@ export default function RadarRegional() {
                         className="w-full rounded-2xl border border-slate-700 bg-slate-950/60 px-4 py-3 text-sm text-slate-100 outline-none transition focus:border-cyan-400/50"
                       >
                         <option value="integridade">Integridade</option>
-                        <option value="gasto">Gasto e orcamento</option>
+                        <option value="gasto">Gasto e orçamento</option>
                         <option value="obras">Obras e contratos</option>
                         <option value="politicos">Representantes</option>
                       </select>
                     </label>
 
                     <label className="space-y-2">
-                      <span className="text-[11px] uppercase tracking-[0.22em] text-slate-400">Periodo</span>
+                      <span className="text-[11px] uppercase tracking-[0.22em] text-slate-400">Período</span>
                       <select
                         value={selectedPeriod}
                         onChange={(event) => setSelectedPeriod(event.target.value)}
@@ -664,20 +698,15 @@ export default function RadarRegional() {
                   </div>
 
                   <div className="flex flex-wrap gap-3">
-                    <Button className="rounded-full bg-cyan-500 px-5 text-slate-950 hover:bg-cyan-400">
-                      ANALISAR
+                    <Button className="rounded-full bg-cyan-500 px-5 text-slate-950 hover:bg-cyan-400">ANALISAR</Button>
+                    <Button variant="outline" className="rounded-full border-slate-700 bg-slate-950/30 text-slate-100 hover:bg-slate-900">
+                      <Filter className="mr-2 h-4 w-4" /> Filtros avançados
                     </Button>
                     <Button variant="outline" className="rounded-full border-slate-700 bg-slate-950/30 text-slate-100 hover:bg-slate-900">
-                      <Filter className="mr-2 h-4 w-4" />
-                      Filtros avancados
+                      <Download className="mr-2 h-4 w-4" /> Exportar CSV
                     </Button>
                     <Button variant="outline" className="rounded-full border-slate-700 bg-slate-950/30 text-slate-100 hover:bg-slate-900">
-                      <Download className="mr-2 h-4 w-4" />
-                      Exportar CSV
-                    </Button>
-                    <Button variant="outline" className="rounded-full border-slate-700 bg-slate-950/30 text-slate-100 hover:bg-slate-900">
-                      <Share2 className="mr-2 h-4 w-4" />
-                      Compartilhar visao
+                      <Share2 className="mr-2 h-4 w-4" /> Compartilhar visão
                     </Button>
                   </div>
                 </div>
@@ -719,17 +748,17 @@ export default function RadarRegional() {
 
                       <div className="grid grid-cols-3 gap-3">
                         <div className="rounded-2xl border border-cyan-400/25 bg-cyan-400/10 p-4">
-                          <MapPinned className="mb-5 h-5 w-5 text-cyan-200" />
+                          <MapPinned className="mb-2 h-5 w-5 text-cyan-200" />
                           <div className="text-xs uppercase tracking-[0.22em] text-cyan-100/70">Municipio foco</div>
                           <div className="mt-2 text-lg font-semibold text-white">{selectedMunicipality.nome}</div>
                         </div>
                         <div className="rounded-2xl border border-amber-400/25 bg-amber-400/10 p-4">
-                          <ShieldAlert className="mb-5 h-5 w-5 text-amber-200" />
+                          <ShieldAlert className="mb-2 h-5 w-5 text-amber-200" />
                           <div className="text-xs uppercase tracking-[0.22em] text-amber-100/70">Integridade local</div>
                           <div className="mt-2 text-lg font-semibold text-white">{selectedMunicipality.integridade}</div>
                         </div>
                         <div className="rounded-2xl border border-emerald-400/25 bg-emerald-400/10 p-4">
-                          <GanttChartSquare className="mb-5 h-5 w-5 text-emerald-200" />
+                          <GanttChartSquare className="mb-2 h-5 w-5 text-emerald-200" />
                           <div className="text-xs uppercase tracking-[0.22em] text-emerald-100/70">Execucao local</div>
                           <div className="mt-2 text-lg font-semibold text-white">{selectedMunicipality.execucao}</div>
                         </div>
@@ -1298,7 +1327,8 @@ export default function RadarRegional() {
 
       <footer className="border-t border-slate-800/80 bg-slate-950/80 py-10 text-center text-xs text-slate-500">
         <div className="mx-auto max-w-7xl px-4 md:px-6">
-          Radar Regional • dado oficial, leitura explicada e caminhos de auditoria para cidadania e jornalismo.
+          <p>© {new Date().getFullYear()} TRANSPARÊNCIABR — O PODER DO CONTROLE SOCIAL.</p>
+          <p className="mt-2 text-slate-600">Dado oficial, leitura explicada e caminhos de auditoria para cidadania e jornalismo.</p>
         </div>
       </footer>
     </div>

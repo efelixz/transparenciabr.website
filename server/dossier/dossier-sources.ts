@@ -127,40 +127,80 @@ export const OfficialBrazilianSources = {
         "https://legis.senado.leg.br/dadosabertos/senador/lista/atual"
       );
 
-      if (response.data?.ListaParlamentarEmExercicio?.Parlamentares) {
-        const senators = response.data.ListaParlamentarEmExercicio.Parlamentares;
-        const matches = senators.filter((s: any) =>
-          s?.NomeParlamentar?.toLowerCase().includes(politicianName.toLowerCase())
-        );
+      const rawParlamentares = response.data?.ListaParlamentarEmExercicio?.Parlamentares?.Parlamentar
+        ?? response.data?.ListaParlamentarEmExercicio?.Parlamentares
+        ?? [];
+      const senators = Array.isArray(rawParlamentares) ? rawParlamentares : [rawParlamentares].filter(Boolean);
+      const normalizedQuery = politicianName.toLowerCase();
+      const matches = senators.filter((s: any) => {
+        const parlamentar = s?.IdentificacaoParlamentar ?? s;
+        const nomeParlamentar = String(
+          parlamentar?.NomeParlamentar ?? parlamentar?.NomeCompletoParlamentar ?? "",
+        ).toLowerCase();
+        return nomeParlamentar.includes(normalizedQuery);
+      });
 
-        for (const senator of matches) {
-          if (senator.EmailParlamentar) {
+      for (const senator of matches) {
+        const parlamentar = senator?.IdentificacaoParlamentar ?? senator;
+        const codigo = parlamentar?.CodigoParlamentar ?? senator?.CodigoParlamentar ?? null;
+        const profileUrl = codigo
+          ? `https://legis.senado.leg.br/dadosabertos/senador/${codigo}`
+          : "https://legis.senado.leg.br/dadosabertos/senador/lista/atual";
+
+        if (parlamentar?.EmailParlamentar) {
             attempts.push({
               field: "email",
               query: politicianName,
               source: "senado_api",
-              sourceUrl: `https://legis.senado.leg.br/dadosabertos/senador/${senator.CodigoParlamentar}`,
+              sourceUrl: profileUrl,
               method: "api",
               found: true,
-              value: senator.EmailParlamentar,
+              value: parlamentar.EmailParlamentar,
               confidence: 0.95,
               timestamp: new Date().toISOString(),
             });
-          }
+        }
 
-          if (senator.SiglaSexo) {
+        if (parlamentar?.SiglaSexo) {
             attempts.push({
               field: "genero",
               query: politicianName,
               source: "senado_api",
-              sourceUrl: `https://legis.senado.leg.br/dadosabertos/senador/${senator.CodigoParlamentar}`,
+              sourceUrl: profileUrl,
               method: "api",
               found: true,
-              value: senator.SiglaSexo === "F" ? "Feminino" : "Masculino",
+              value: parlamentar.SiglaSexo === "F" ? "Feminino" : "Masculino",
               confidence: 0.98,
               timestamp: new Date().toISOString(),
             });
-          }
+        }
+
+        if (parlamentar?.UrlPaginaParlamentar) {
+          attempts.push({
+            field: "site",
+            query: politicianName,
+            source: "senado_api",
+            sourceUrl: profileUrl,
+            method: "api",
+            found: true,
+            value: parlamentar.UrlPaginaParlamentar,
+            confidence: 0.92,
+            timestamp: new Date().toISOString(),
+          });
+        }
+
+        if (parlamentar?.UfParlamentar) {
+          attempts.push({
+            field: "estado",
+            query: politicianName,
+            source: "senado_api",
+            sourceUrl: profileUrl,
+            method: "api",
+            found: true,
+            value: parlamentar.UfParlamentar,
+            confidence: 0.92,
+            timestamp: new Date().toISOString(),
+          });
         }
       }
     } catch (error) {
@@ -552,9 +592,19 @@ export const WebSearchSources = {
    * Busca em domínios específicos (redes sociais)
    */
   async searchSocialMediaDomains(
-    politicianName: string
+    politicianName: string,
+    fullName?: string | null,
+    officeTitle?: string | null
   ): Promise<SourceAttempt[]> {
     const attempts: SourceAttempt[] = [];
+
+    const nameParts = [officeTitle, fullName || politicianName]
+      .map((part) => (part || "").trim())
+      .filter(Boolean);
+    if (politicianName.trim() && !nameParts.some((part) => part.toLowerCase().includes(politicianName.trim().toLowerCase()))) {
+      nameParts.push(politicianName.trim());
+    }
+    const queryBase = [...new Set(nameParts)].join(" ");
 
     const socialDomains = [
       { field: "facebook_url", domain: "facebook.com" },
@@ -567,7 +617,7 @@ export const WebSearchSources = {
 
     for (const { field, domain } of socialDomains) {
       try {
-        const query = `site:${domain} "${politicianName}"`;
+        const query = `site:${domain} "${queryBase}"`;
         const searchUrl = `https://www.google.com/search?q=${encodeURIComponent(
           query
         )}`;
@@ -586,7 +636,7 @@ export const WebSearchSources = {
       } catch (error) {
         attempts.push({
           field,
-          query: politicianName,
+          query: queryBase || politicianName,
           source: `web_search_${domain}`,
           sourceUrl: null,
           method: "html",

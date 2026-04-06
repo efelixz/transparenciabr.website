@@ -19,6 +19,8 @@ import {
   getFieldFillingStatus,
   getEnrichmentAttempts,
 } from "./routes/dossier";
+import { authRoutes } from "./routes/auth";
+import { engagementRoutes } from "./routes/engagement";
 import {
   getCacheNamespaceVersionRoute,
   getInfraStatus,
@@ -112,6 +114,10 @@ export function createServer() {
 
   // Rotas de scoring de confiabilidade
   registerScoringRoutes(app);
+
+  // Rotas de autenticação e engajamento
+  app.use("/api/auth", authRoutes);
+  app.use("/api/engagement", engagementRoutes);
 
   scheduleIndicatorRefresh();
   scheduleScoringMaintenance();

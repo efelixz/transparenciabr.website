@@ -485,6 +485,8 @@ export class PoliticianDossierEnricher {
     const attempts: SourceAttempt[] = [];
 
     const displayName = politician.display_name || politician.full_name || "";
+    const fullName = politician.full_name || politician.display_name || "";
+    const officeTitle = politician.office_title || "";
     const cpf = politician.cpf || null;
 
     try {
@@ -546,7 +548,9 @@ export class PoliticianDossierEnricher {
       // Busca em redes sociais
       if (field.includes("facebook") || field.includes("instagram") || field.includes("twitter") || field.includes("youtube")) {
         const socialAttempts = await WebSearchSources.searchSocialMediaDomains(
-          displayName
+          displayName,
+          fullName,
+          officeTitle
         );
         attempts.push(...socialAttempts.filter((a) => a.field === field));
       }

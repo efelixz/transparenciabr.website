@@ -1,335 +1,370 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import Header from "@/components/Header";
-import AlertCard from "@/components/AlertCard";
-import EconomicCard from "@/components/EconomicCard";
-import TrendingItem from "@/components/TrendingItem";
-import {
-  Search,
-  Radio,
-  Users,
-  Vote,
-  TrendingUp,
-  TrendingDown,
-  Minus,
-} from "lucide-react";
+import { TrendingUp, TrendingDown, Minus, Search, Radio, Users, Vote, AlertTriangle, RefreshCw, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import type { EconomicIndicator } from "@shared/api";
+
+// ─── Types ───────────────────────────────────────────────────────────────────
+
+interface LegislativeItem {
+  id: string | number;
+  codigoExibivel: string;
+  ementaOficial: string | null;
+  situacaoAtual: string | null;
+  casa: string;
+  dataUltimaMovimentacao: string | null;
+}
+
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+
+function variationIcon(variacao: string | null) {
+  if (!variacao) return <Minus className="h-4 w-4 text-muted-foreground" aria-hidden />;
+  const isPositive = variacao.startsWith("+");
+  const isNegative = variacao.startsWith("-");
+  if (isPositive) return <TrendingUp className="h-4 w-4 text-emerald-400" aria-hidden />;
+  if (isNegative) return <TrendingDown className="h-4 w-4 text-rose-400" aria-hidden />;
+  return <Minus className="h-4 w-4 text-muted-foreground" aria-hidden />;
+}
+
+function variationColor(variacao: string | null) {
+  if (!variacao) return "text-muted-foreground";
+  if (variacao.startsWith("+")) return "text-emerald-400";
+  if (variacao.startsWith("-")) return "text-rose-400";
+  return "text-muted-foreground";
+}
+
+function situacaoBadgeClass(status: string | null) {
+  const text = (status || "").toLowerCase();
+  if (text.includes("aprov")) return "border-emerald-500/30 bg-emerald-500/10 text-emerald-300";
+  if (text.includes("reje")) return "border-rose-500/30 bg-rose-500/10 text-rose-300";
+  if (text.includes("tramit")) return "border-sky-500/30 bg-sky-500/10 text-sky-300";
+  return "border-border bg-secondary/40";
+}
+
+function timeAgo(iso: string | null) {
+  if (!iso) return "";
+  const delta = Date.now() - new Date(iso).getTime();
+  const h = Math.floor(delta / 3600000);
+  if (h < 1) return "agora mesmo";
+  if (h < 24) return `há ${h}h`;
+  const d = Math.floor(h / 24);
+  return `há ${d}d`;
+}
+
+// ─── Skeleton ────────────────────────────────────────────────────────────────
+
+function Skeleton({ className = "" }: { className?: string }) {
+  return <div className={`animate-pulse rounded bg-secondary/60 ${className}`} />;
+}
+
+// ─── Economic Card ────────────────────────────────────────────────────────────
+
+function EcoCard({ indicator }: { indicator: EconomicIndicator }) {
+  return (
+    <Card
+      className="flex flex-col justify-between gap-3 border-border/60 bg-card/80 p-4 sm:p-5"
+      role="region"
+      aria-label={`Indicador ${indicator.label}`}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+            {indicator.label}
+          </p>
+          <p className="mt-1 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+            {indicator.atual ?? "—"}
+          </p>
+        </div>
+        {indicator.icone ? (
+          <span className="text-2xl" role="img" aria-label={indicator.label}>
+            {indicator.icone}
+          </span>
+        ) : null}
+      </div>
+      <div className="flex items-center gap-2">
+        {variationIcon(indicator.variacao)}
+        <span className={`text-sm font-medium ${variationColor(indicator.variacao)}`}>
+          {indicator.variacao ?? "—"}
+        </span>
+        <span className="text-xs text-muted-foreground">vs anterior</span>
+      </div>
+      {indicator.alerta ? (
+        <p className="flex items-center gap-1 rounded bg-amber-500/10 px-2 py-1 text-xs text-amber-300">
+          <AlertTriangle className="h-3 w-3 flex-none" aria-hidden />
+          {indicator.alerta}
+        </p>
+      ) : null}
+      <p className="text-xs leading-5 text-muted-foreground line-clamp-2">
+        {indicator.explicacao ?? ""}
+      </p>
+      {indicator.fonte?.link ? (
+        <a
+          href={indicator.fonte.link}
+          target="_blank"
+          rel="noreferrer"
+          className="flex items-center gap-1 text-xs text-primary/70 hover:text-primary transition-colors"
+          aria-label={`Ver fonte do indicador ${indicator.label}`}
+        >
+          <ExternalLink className="h-3 w-3" aria-hidden />
+          {indicator.fonte.nome}
+        </a>
+      ) : null}
+    </Card>
+  );
+}
+
+// ─── Main ────────────────────────────────────────────────────────────────────
 
 export default function Index() {
-  // Mock data for alerts
-  const alerts = [
-    {
-      id: "1",
-      title: "PEC Emergencial em Votação",
-      description:
-        "Votação nominal iniciada na Câmara pode alterar o teto de gastos permanentemente.",
-      region: "Brasília",
-      time: "há 2h",
-      severity: "critical" as const,
-    },
-    {
-      id: "2",
-      title: "Atualização de Patrimônio",
-      description:
-        "Prazo para declaração de bens de legisladores municipais encerra em 48 horas.",
-      region: "São Paulo",
-      time: "há 4h",
-      severity: "medium" as const,
-    },
-    {
-      id: "3",
-      title: "Novo Dataset: Saúde",
-      description:
-        "Dados de repasses federais para o SUS agora disponíveis na API Transparência.",
-      region: "Nacional",
-      time: "há 6h",
-      severity: "info" as const,
-    },
-  ];
+  const [indicators, setIndicators] = useState<EconomicIndicator[]>([]);
+  const [loadingIndicators, setLoadingIndicators] = useState(true);
+  const [matérias, setMatérias] = useState<LegislativeItem[]>([]);
+  const [loadingMaterias, setLoadingMaterias] = useState(true);
+  const [lastUpdated, setLastUpdated] = useState<string | null>(null);
 
-  // Mock economic data
-  const economicData = [
-    {
-      label: "PIB",
-      value: "2.9",
-      change: 2.9,
-      unit: "%",
-      icon: "📊",
-    },
-    {
-      label: "Inflação",
-      value: "4.62",
-      change: -0.8,
-      unit: "%",
-      icon: "📈",
-    },
-    {
-      label: "Desemprego",
-      value: "7.8",
-      change: 0.5,
-      unit: "%",
-      icon: "👥",
-    },
-    {
-      label: "Selic",
-      value: "11.25",
-      change: 1.5,
-      unit: "%",
-      icon: "🏦",
-    },
-    {
-      label: "Dólar",
-      value: "R$ 4.96",
-      change: 2.1,
-      unit: "%",
-      icon: "💵",
-    },
-    {
-      label: "Câmbio",
-      value: "Estável",
-      change: 0,
-      unit: "",
-      icon: "📊",
-    },
-  ];
+  useEffect(() => {
+    let active = true;
+    setLoadingIndicators(true);
+    fetch("/api/indicadores")
+      .then((r) => r.ok ? r.json() : [])
+      .then((data: EconomicIndicator[]) => {
+        if (!active) return;
+        setIndicators(Array.isArray(data) ? data : []);
+        const latest = data.find((d) => d.atualizadoEm);
+        if (latest?.atualizadoEm) setLastUpdated(latest.atualizadoEm);
+      })
+      .catch(() => {})
+      .finally(() => { if (active) setLoadingIndicators(false); });
+    return () => { active = false; };
+  }, []);
 
-  // Mock trending data
-  const trendingItems = [
-    {
-      rank: 1,
-      title: "Arthur Lira",
-      subtitle: "Político • Presidente da Câmara",
-      type: "político" as const,
-      region: "Alagoas",
-      badge: "Explodindo" as const,
-    },
-    {
-      rank: 2,
-      title: "PL-33",
-      subtitle: "Votação • Meio Ambiente",
-      type: "votação" as const,
-      region: "Nacional",
-      badge: "Subindo" as const,
-    },
-    {
-      rank: 3,
-      title: "Amazonas",
-      subtitle: "Região • Gastos Públicos",
-      type: "region" as const,
-      region: "Norte",
-      badge: "Explodindo" as const,
-    },
+  useEffect(() => {
+    let active = true;
+    setLoadingMaterias(true);
+    fetch("/api/legislativo/materias?pageSize=6&sort=atividade")
+      .then((r) => r.ok ? r.json() : { items: [] })
+      .then((data: { items?: LegislativeItem[] }) => {
+        if (!active) return;
+        setMatérias(Array.isArray(data?.items) ? data.items.slice(0, 6) : []);
+      })
+      .catch(() => {})
+      .finally(() => { if (active) setLoadingMaterias(false); });
+    return () => { active = false; };
+  }, []);
+
+  const quickActions = [
+    { href: "/verificador", icon: <Search className="h-7 w-7" aria-hidden />, label: "Verificar Informação", desc: "Valide afirmações com dados oficiais" },
+    { href: "/radar-regional", icon: <Radio className="h-7 w-7" aria-hidden />, label: "Radar Regional", desc: "Monitore seu estado e município" },
+    { href: "/politicos", icon: <Users className="h-7 w-7" aria-hidden />, label: "Buscar Político", desc: "Ficha completa com dados do TSE" },
+    { href: "/votacoes", icon: <Vote className="h-7 w-7" aria-hidden />, label: "Votações", desc: "Câmara e Senado em tempo real" },
   ];
 
   return (
     <div className="min-h-screen bg-background text-foreground">
       <Header />
 
-      {/* Main content with padding for fixed header */}
-      <main className="pt-24 md:pt-28">
-        {/* Hero Section */}
-        <section className="relative overflow-hidden border-b border-border/30">
-          <div className="max-w-7xl mx-auto px-4 md:px-6 py-16 md:py-24">
-            <div className="text-center max-w-3xl mx-auto">
-              <h2 className="text-4xl md:text-5xl font-bold text-foreground mb-4">
-                Acompanhe o Poder em Tempo Real
-              </h2>
-              <p className="text-lg text-muted-foreground mb-8">
-                Dados abertos, análises precisas e transparência radical sobre as
-                instituições brasileiras.
+      <main id="main-content" className="pt-24 md:pt-28">
+
+        {/* Hero */}
+        <section className="border-b border-border/30 bg-gradient-to-b from-secondary/30 to-background py-16 md:py-24" aria-labelledby="hero-heading">
+          <div className="mx-auto max-w-7xl px-4 md:px-6">
+            <div className="mx-auto max-w-3xl text-center">
+              <Badge variant="outline" className="mb-4 border-primary/30 bg-primary/10 text-primary">
+                Dados públicos em tempo real
+              </Badge>
+              <h1 id="hero-heading" className="mb-4 text-4xl font-bold tracking-tight sm:text-5xl md:text-6xl">
+                O Brasil em dados.<br />
+                <span className="text-primary">Transparente.</span>
+              </h1>
+              <p className="text-lg leading-8 text-muted-foreground">
+                Indicadores econômicos do BCB e IBGE, votações da Câmara e Senado, dossiês de políticos e verificação de informações — tudo com fonte oficial rastreável.
               </p>
+              <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+                <Button asChild size="lg">
+                  <Link to="/explorar">Explorar dados</Link>
+                </Button>
+                <Button asChild variant="outline" size="lg">
+                  <Link to="/politicos">Ver políticos</Link>
+                </Button>
+              </div>
             </div>
           </div>
         </section>
 
-        {/* Alertas Importantes */}
-        <section className="border-b border-border/30 py-12 md:py-16">
-          <div className="max-w-7xl mx-auto px-4 md:px-6">
-            <div className="flex items-center justify-between mb-8">
-              <h3 className="text-2xl md:text-3xl font-bold text-foreground">
-                Alertas Importantes
-              </h3>
+        {/* Indicadores Econômicos */}
+        <section className="border-b border-border/30 py-12 md:py-16" aria-labelledby="indicadores-heading">
+          <div className="mx-auto max-w-7xl px-4 md:px-6">
+            <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h2 id="indicadores-heading" className="text-2xl font-bold sm:text-3xl">
+                  Indicadores Econômicos
+                </h2>
+                {lastUpdated ? (
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Atualizado {timeAgo(lastUpdated)} · BCB e IBGE
+                  </p>
+                ) : null}
+              </div>
+              <Button asChild variant="outline" size="sm">
+                <Link to="/economia">Ver análise completa</Link>
+              </Button>
             </div>
 
-            {/* Horizontal Scroll Container */}
-            <div className="overflow-x-auto pb-4 -mx-4 px-4 md:-mx-6 md:px-6">
-              <div className="flex gap-4 min-w-min">
-                {alerts.map((alert) => (
-                  <AlertCard key={alert.id} {...alert} />
+            {loadingIndicators ? (
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+                {Array.from({ length: 5 }).map((_, i) => (
+                  <Skeleton key={i} className="h-44" />
                 ))}
               </div>
-            </div>
+            ) : indicators.length > 0 ? (
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+                {indicators.map((ind) => (
+                  <EcoCard key={ind.id} indicator={ind} />
+                ))}
+              </div>
+            ) : (
+              <Card className="border-amber-500/20 bg-amber-500/5 p-6 text-center text-sm text-muted-foreground">
+                <RefreshCw className="mx-auto mb-2 h-5 w-5 animate-spin opacity-50" aria-hidden />
+                Indicadores em carregamento. Requer banco de dados PostgreSQL configurado.
+              </Card>
+            )}
           </div>
         </section>
 
-        {/* Resumo Rápido do País */}
-        <section className="border-b border-border/30 py-12 md:py-16">
-          <div className="max-w-7xl mx-auto px-4 md:px-6">
-            <h3 className="text-2xl md:text-3xl font-bold text-foreground mb-8">
-              Resumo Rápido do País
-            </h3>
+        {/* Últimas Matérias Legislativas */}
+        <section className="border-b border-border/30 py-12 md:py-16" aria-labelledby="materias-heading">
+          <div className="mx-auto max-w-7xl px-4 md:px-6">
+            <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h2 id="materias-heading" className="text-2xl font-bold sm:text-3xl">
+                  Atividade Legislativa Recente
+                </h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Câmara dos Deputados e Senado Federal
+                </p>
+              </div>
+              <Button asChild variant="outline" size="sm">
+                <Link to="/votacoes">Ver todas as matérias</Link>
+              </Button>
+            </div>
 
-            {/* Economic Cards Grid */}
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-4 md:gap-6 mb-8">
-              {economicData.map((item) => (
-                <EconomicCard
-                  key={item.label}
-                  label={item.label}
-                  value={item.value}
-                  change={item.change}
-                  unit={item.unit}
-                  icon={item.icon}
-                />
+            {loadingMaterias ? (
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {Array.from({ length: 6 }).map((_, i) => (
+                  <Skeleton key={i} className="h-40" />
+                ))}
+              </div>
+            ) : matérias.length > 0 ? (
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {matérias.map((item) => (
+                  <Link
+                    key={item.id}
+                    to={`/votacoes/${item.id}`}
+                    className="block rounded-xl border border-border/60 bg-card/80 p-4 transition hover:border-primary/40 hover:bg-secondary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    aria-label={`Ver matéria ${item.codigoExibivel}`}
+                  >
+                    <div className="mb-2 flex flex-wrap items-center gap-2">
+                      <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-semibold">
+                        {item.codigoExibivel}
+                      </span>
+                      <Badge
+                        variant="outline"
+                        className={`text-xs ${situacaoBadgeClass(item.situacaoAtual)}`}
+                      >
+                        {item.situacaoAtual || "—"}
+                      </Badge>
+                      <Badge variant="outline" className="text-xs">
+                        {item.casa === "camara" ? "Câmara" : "Senado"}
+                      </Badge>
+                    </div>
+                    <p className="line-clamp-3 text-sm leading-6">
+                      {item.ementaOficial || "Ementa indisponível"}
+                    </p>
+                    {item.dataUltimaMovimentacao ? (
+                      <p className="mt-2 text-xs text-muted-foreground">
+                        {timeAgo(item.dataUltimaMovimentacao)}
+                      </p>
+                    ) : null}
+                  </Link>
+                ))}
+              </div>
+            ) : (
+              <Card className="border-border/40 p-6 text-center text-sm text-muted-foreground">
+                Matérias legislativas indisponíveis. Verifique a integração com a API da Câmara e Senado.
+              </Card>
+            )}
+          </div>
+        </section>
+
+        {/* Ações Rápidas */}
+        <section className="py-12 md:py-16" aria-labelledby="acoes-heading">
+          <div className="mx-auto max-w-7xl px-4 md:px-6">
+            <h2 id="acoes-heading" className="mb-8 text-2xl font-bold sm:text-3xl">
+              Explore o TRANSPARÊNCIABR
+            </h2>
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+              {quickActions.map((action) => (
+                <Link
+                  key={action.href}
+                  to={action.href}
+                  className="group flex flex-col items-center gap-3 rounded-xl border border-border bg-card p-5 text-center transition hover:border-primary/50 hover:bg-secondary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:p-8"
+                  aria-label={action.label}
+                >
+                  <span className="text-primary transition group-hover:scale-110">{action.icon}</span>
+                  <div>
+                    <p className="font-semibold text-foreground">{action.label}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">{action.desc}</p>
+                  </div>
+                </Link>
               ))}
-            </div>
-
-            {/* AI Summary */}
-            <div className="bg-blue-900/20 border border-blue-500/30 rounded-lg p-6 md:p-8">
-              <div className="flex items-start gap-4">
-                <div className="text-3xl flex-shrink-0">🤖</div>
-                <div>
-                  <h4 className="font-bold text-foreground mb-2 flex items-center gap-2">
-                    <span>ANÁLISE IA</span>
-                  </h4>
-                  <p className="text-muted-foreground text-sm md:text-base leading-relaxed">
-                    "Economia em crescimento moderado com pressão inflacionária controlada.
-                    O setor de serviços continua sendo o principal motor, enquanto a
-                    volatilidade cambial reflete incertezas externas."
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Trending & Quick Actions */}
-        <section className="py-12 md:py-16">
-          <div className="max-w-7xl mx-auto px-4 md:px-6">
-            <div className="grid md:grid-cols-2 gap-8 md:gap-12">
-              {/* Trending Agora */}
-              <div>
-                <div className="flex items-center justify-between mb-8">
-                  <h3 className="text-2xl md:text-3xl font-bold text-foreground">
-                    Trending Agora
-                  </h3>
-                  <span className="text-xs text-muted-foreground">
-                    🔄 Atualização em tempo real
-                  </span>
-                </div>
-
-                <div className="space-y-2">
-                  {trendingItems.map((item) => (
-                    <TrendingItem key={item.rank} {...item} />
-                  ))}
-                </div>
-              </div>
-
-              {/* Ações Rápidas */}
-              <div>
-                <h3 className="text-2xl md:text-3xl font-bold text-foreground mb-8">
-                  Ações Rápidas
-                </h3>
-
-                <div className="grid grid-cols-2 gap-4 md:gap-6">
-                  {/* Verificar Informação */}
-                  <button className="bg-card border border-border rounded-lg p-6 md:p-8 hover:border-primary/50 hover:bg-secondary transition-all group">
-                    <div className="text-4xl mb-3">🔍</div>
-                    <h4 className="font-bold text-foreground text-sm md:text-base group-hover:text-primary transition">
-                      Verificar Informação
-                    </h4>
-                    <p className="text-xs text-muted-foreground mt-2">
-                      Valide gastos e discursos
-                    </p>
-                  </button>
-
-                  {/* Radar Regional */}
-                  <button className="bg-card border border-border rounded-lg p-6 md:p-8 hover:border-primary/50 hover:bg-secondary transition-all group">
-                    <div className="text-4xl mb-3">📡</div>
-                    <h4 className="font-bold text-foreground text-sm md:text-base group-hover:text-primary transition">
-                      Radar Regional
-                    </h4>
-                    <p className="text-xs text-muted-foreground mt-2">
-                      Monitore seu estado/município
-                    </p>
-                  </button>
-
-                  {/* Buscar Político */}
-                  <button className="bg-card border border-border rounded-lg p-6 md:p-8 hover:border-primary/50 hover:bg-secondary transition-all group">
-                    <div className="text-4xl mb-3">🧍</div>
-                    <h4 className="font-bold text-foreground text-sm md:text-base group-hover:text-primary transition">
-                      Buscar Político
-                    </h4>
-                    <p className="text-xs text-muted-foreground mt-2">
-                      Ficha completa e antecedentes
-                    </p>
-                  </button>
-
-                  {/* Votações */}
-                  <button className="bg-card border border-border rounded-lg p-6 md:p-8 hover:border-primary/50 hover:bg-secondary transition-all group">
-                    <div className="text-4xl mb-3">🗳️</div>
-                    <h4 className="font-bold text-foreground text-sm md:text-base group-hover:text-primary transition">
-                      Votações
-                    </h4>
-                    <p className="text-xs text-muted-foreground mt-2">
-                      Entenda o impacto de cada lei
-                    </p>
-                  </button>
-                </div>
-              </div>
             </div>
           </div>
         </section>
 
         {/* Footer */}
-        <footer className="border-t border-border/30 py-12 md:py-16 bg-secondary/20">
-          <div className="max-w-7xl mx-auto px-4 md:px-6">
-            <div className="grid md:grid-cols-3 gap-8 mb-8">
+        <footer className="border-t border-border/30 bg-secondary/20 py-10" role="contentinfo">
+          <div className="mx-auto max-w-7xl px-4 md:px-6">
+            <div className="grid gap-8 md:grid-cols-3">
               <div>
-                <h4 className="font-bold text-foreground mb-4">Sobre</h4>
+                <h3 className="mb-3 font-bold">TRANSPARÊNCIABR</h3>
                 <p className="text-sm text-muted-foreground">
-                  Transparência Brasil é uma iniciativa de código aberto para
-                  análise de dados públicos.
+                  Plataforma de transparência política e econômica com dados públicos oficiais do Brasil.
                 </p>
               </div>
               <div>
-                <h4 className="font-bold text-foreground mb-4">Recursos</h4>
-                <ul className="space-y-2 text-sm text-muted-foreground">
-                  <li>
-                    <a href="#" className="hover:text-primary transition">
-                      Documentação
-                    </a>
-                  </li>
-                  <li>
-                    <a href="#" className="hover:text-primary transition">
-                      API
-                    </a>
-                  </li>
-                  <li>
-                    <a href="#" className="hover:text-primary transition">
-                      GitHub
-                    </a>
-                  </li>
+                <h3 className="mb-3 font-bold">Fontes de dados</h3>
+                <ul className="space-y-1 text-sm text-muted-foreground" role="list">
+                  <li>Banco Central do Brasil (BCB)</li>
+                  <li>IBGE — SIDRA e PNAD</li>
+                  <li>Câmara dos Deputados API</li>
+                  <li>Senado Federal API</li>
+                  <li>TSE — Tribunal Superior Eleitoral</li>
                 </ul>
               </div>
               <div>
-                <h4 className="font-bold text-foreground mb-4">Legal</h4>
-                <ul className="space-y-2 text-sm text-muted-foreground">
-                  <li>
-                    <a href="#" className="hover:text-primary transition">
-                      Privacidade
-                    </a>
-                  </li>
-                  <li>
-                    <a href="#" className="hover:text-primary transition">
-                      Termos de Uso
-                    </a>
-                  </li>
+                <h3 className="mb-3 font-bold">Navegação</h3>
+                <ul className="space-y-1 text-sm" role="list">
+                  {[
+                    { to: "/politicos", label: "Políticos" },
+                    { to: "/votacoes", label: "Votações" },
+                    { to: "/economia", label: "Economia" },
+                    { to: "/radar-regional", label: "Radar Regional" },
+                    { to: "/verificador", label: "Verificador" },
+                  ].map((link) => (
+                    <li key={link.to}>
+                      <Link to={link.to} className="text-muted-foreground transition hover:text-primary">
+                        {link.label}
+                      </Link>
+                    </li>
+                  ))}
                 </ul>
               </div>
             </div>
-
-            <div className="border-t border-border/30 pt-8 text-center text-sm text-muted-foreground">
-              <p>
-                © 2024 TRANSPARÊNCIA BRASIL. O PODER DO CONTROLE SOCIAL.
-              </p>
+            <div className="mt-8 border-t border-border/30 pt-6 text-center text-xs text-muted-foreground">
+              © {new Date().getFullYear()} TRANSPARÊNCIABR — Dados públicos, transparência e controle social.
             </div>
           </div>
         </footer>

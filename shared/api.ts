@@ -202,6 +202,7 @@ export interface PoliticianListItem {
   regiao: string | null;
   casa: string;
   fotoUrl: string | null;
+  updatedAt: string;
   statusAtual: string | null;
   scoreRisco: number;
   nivelRisco: string;
@@ -225,6 +226,67 @@ export interface PoliticianDetailResponse extends PoliticianListItem {
   detalhe: PoliticianProfileDetail;
 }
 
+export type PoliticianProfileStatus = "pending" | "partial" | "ready_core" | "ready_full" | "failed";
+
+export interface PoliticianProfileInitialResponse {
+  slug: string;
+  nome: string;
+  nomeCompleto: string | null;
+  cargo: string;
+  partido: string | null;
+  partidoNome: string | null;
+  estado: string | null;
+  regiao: string | null;
+  casa: string;
+  fotoUrl: string | null;
+  updatedAt: string;
+  statusAtual: string | null;
+  scoreRisco: number;
+  nivelRisco: string;
+  ideologiaEstimada: string;
+  resumo: string;
+  profileStatus: PoliticianProfileStatus;
+  completenessPercent: number;
+  fontes: Array<{
+    nome: string;
+    url: string | null;
+    tipo: "oficial" | "nao_oficial";
+  }>;
+  alertas: string[];
+}
+
+export interface PoliticianProfileSectionsResponse {
+  slug: string;
+  updatedAt: string;
+  profileStatus: PoliticianProfileStatus;
+  completenessPercent: number;
+  sections: {
+    mandatos: PoliticianMandate[];
+    patrimonioDeclarado: PoliticianSection;
+    historico: PoliticianSection;
+    cargosPoliticos: PoliticianSection;
+    filiacao: PoliticianSection;
+    presencaPlenario: PoliticianSection;
+    desempenhoEleitoral: PoliticianSection;
+    empresasLigadas: PoliticianSection;
+    doacoesRecebidas: PoliticianSection;
+    familiaresLigados: PoliticianSection;
+    contratosPublicos: PoliticianSection;
+    licitacoes: PoliticianSection;
+    historicoDeTrabalho: PoliticianSection;
+    movimentacoesSuspeitas: PoliticianSection;
+    votacoesEComportamento: PoliticianSection;
+    historicoProcessosEInvestigacoes: PoliticianSection;
+    processos: PoliticianSection;
+    usoDeVerbaPublica: PoliticianSection;
+    privilegiosERegalias: PoliticianSection;
+    deteccaoProxyEmpresaFachada: PoliticianSection;
+    analiseNoticiasEscandalos: PoliticianSection;
+    ultimasNoticias: PoliticianNewsItem[];
+    redesSociais: PoliticianSocialProfile[];
+  };
+}
+
 export interface PoliticianEntityResolutionResponse {
   query_original: string;
   nome_encontrado: string | null;
@@ -233,7 +295,7 @@ export interface PoliticianEntityResolutionResponse {
   fonte_principal: string | null;
   fontes_secundarias: string[];
   confidence: number;
-  metodo: "exata" | "alias" | "google" | "fonte_oficial" | "multifonte";
+  metodo: "exata" | "alias" | "fonte_oficial" | "multifonte";
   slug: string | null;
 }
 
