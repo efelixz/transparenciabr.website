@@ -10,6 +10,8 @@ import {
   getPoliticianPhoto,
   getPoliticianResolver,
   getPoliticians,
+  getPoliticianVotes,
+  getPoliticianLegalEvents,
 } from "./routes/politicians";
 import { getCurrentElectedOffices, getElectedOfficeCoverage } from "./routes/electedOffices";
 import {
@@ -21,6 +23,7 @@ import {
 } from "./routes/dossier";
 import { authRoutes } from "./routes/auth";
 import { engagementRoutes } from "./routes/engagement";
+import { listScandals, getScandalDetails } from "./routes/scandals";
 import {
   getCacheNamespaceVersionRoute,
   getInfraStatus,
@@ -31,6 +34,9 @@ import {
   postResetCacheMetrics,
   postRefreshProfileCache,
   postRunEnrichmentWorker,
+  getAutomationJobs,
+  getHealthMetrics,
+  getSystemLogs,
 } from "./routes/infra";
 import { registerScoringRoutes } from "./scoring/scoring-routes";
 import { scheduleScoringMaintenance } from "./scoring/scoring-maintenance";
@@ -90,6 +96,9 @@ export function createServer() {
   app.post("/api/infra/enrichment/enqueue-missing", postEnqueueMissingRequiredFields);
   app.post("/api/infra/enrichment/run-worker", postRunEnrichmentWorker);
   app.post("/api/infra/profile-cache/refresh", postRefreshProfileCache);
+  app.get("/api/infra/automation/jobs", getAutomationJobs);
+  app.get("/api/infra/health/metrics", getHealthMetrics);
+  app.get("/api/infra/logs", getSystemLogs);
 
   app.get("/api/demo", handleDemo);
   app.get("/api/explore", getExploreResults);
@@ -103,7 +112,13 @@ export function createServer() {
   app.get("/api/politicos/cargos-em-exercicio", getCurrentElectedOffices);
   app.get("/api/politicos/cobertura-exercicio", getElectedOfficeCoverage);
   app.get("/api/politicos/:slug/foto", getPoliticianPhoto);
+  app.get("/api/politicos/:slug/votos", getPoliticianVotes);
+  app.get("/api/politicos/:slug/alertas", getPoliticianLegalEvents);
   app.get("/api/politicos/:slug", getPoliticianDetail);
+  
+  // Rotas de escandalos e CPIs
+  app.get("/api/scandals", listScandals);
+  app.get("/api/scandals/:slug", getScandalDetails);
 
   // Rotas de enriquecimento de dossiês
   app.post("/api/dossier/enrich/:slug", enrichSinglePolitician);

@@ -991,6 +991,42 @@ async function getPoliticianRecordFromPostgres(
       detail_json: hydratedRow.detail_json as Partial<PoliticianProfileDetail> | null,
     }),
   );
+
+  // Inject TSE assets
+  const assetsRes = await pool.query<{ asset_year: number, declared_total: number, source_url: string }>(
+    `SELECT asset_year, declared_total, source_url FROM politician_assets WHERE politician_id = $1 ORDER BY asset_year DESC`,
+    [row.id]
+  );
+  if (assetsRes.rows.length > 0) {
+    detail.patrimonioDeclarado = {
+      status: "available",
+      resumo: "Patrimônio declarado ao TSE ao longo das eleições.",
+      itens: assetsRes.rows.map(a => ({
+        label: `Bens declarados em ${a.asset_year}`,
+        value: `R$ ${Number(a.declared_total).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+      }))
+    };
+  }
+
+  // Inject TSE Donations
+  const donationsRes = await pool.query<{ field_value_json: any }>(
+    `SELECT field_value_json FROM politician_field_values WHERE field_key = 'doacoesRecebidas' AND politician_id = $1 LIMIT 1`,
+    [row.id]
+  );
+  if (donationsRes.rows.length > 0) {
+    const doacoes = donationsRes.rows[0].field_value_json as { sumarioTop10: { donor: string, amount: number }[] };
+    if (doacoes?.sumarioTop10?.length > 0) {
+      detail.doacoesRecebidas = {
+        status: "available",
+        resumo: "Maiores doadores de campanha e fontes de recurso registradas pelo TSE.",
+        itens: doacoes.sumarioTop10.map(d => ({
+          label: d.donor,
+          value: `R$ ${Number(d.amount).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+        }))
+      };
+    }
+  }
+
   return { row: hydratedRow, detail };
 }
 

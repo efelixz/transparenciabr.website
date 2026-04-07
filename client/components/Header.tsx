@@ -20,6 +20,15 @@ export default function Header() {
   const navigate = useNavigate();
   const location = useLocation();
 
+  const authUserString = localStorage.getItem("authUser");
+  let isAdmin = false;
+  if (authUserString) {
+    try {
+      const user = JSON.parse(authUserString);
+      isAdmin = user.role === "admin";
+    } catch (e) {}
+  }
+
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (searchQuery.trim()) {
@@ -60,6 +69,19 @@ export default function Header() {
               {link.label}
             </Link>
           ))}
+          {isAdmin && (
+            <Link
+              to="/admin"
+              className={cn(
+                "rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors whitespace-nowrap",
+                isActive("/admin")
+                  ? "bg-amber-500/10 text-amber-500"
+                  : "text-amber-500/70 hover:bg-amber-500/10 hover:text-amber-500"
+              )}
+            >
+              ⚙️ Admin
+            </Link>
+          )}
           <Link
             to="/escandalos"
             className="rounded-full border border-rose-500/50 bg-rose-500/10 px-3 py-1.5 text-sm font-semibold text-rose-400 transition hover:bg-rose-500/20 whitespace-nowrap"
@@ -132,6 +154,20 @@ export default function Header() {
                 {link.label}
               </Link>
             ))}
+            {isAdmin && (
+              <Link
+                to="/admin"
+                className={cn(
+                  "rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors",
+                  isActive("/admin")
+                    ? "bg-amber-500/10 text-amber-500"
+                    : "text-amber-500/70 hover:bg-amber-500/10 hover:text-amber-500"
+                )}
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                ⚙️ Admin
+              </Link>
+            )}
             <Link
               to="/escandalos"
               className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2.5 text-sm font-semibold text-rose-400 transition hover:bg-rose-500/20"

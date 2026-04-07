@@ -64,32 +64,48 @@ async function fetchCamaraProposicoes(): Promise<CamaraDetalhe[]> {
   startPeriod.setMonth(startPeriod.getMonth() - 2); // get last 2 months of proposals
   
   try {
-    const listResponse = await axios.get("https://dadosabertos.camara.leg.br/api/v2/proposicoes", {
-      params: {
-        itens: 30, // Reduzido pra debug // TODO: Aumentar na versao cron completa
-        dataInicio: startPeriod.toISOString().slice(0, 10),
-        ordem: "DESC",
-        ordenarPor: "id"
-      },
-      timeout: 30000,
-      headers: { "User-Agent": "TransBrasil/1.0", Accept: "application/json" }
-    });
+    let pagina = 1;
+    let keepFetching = true;
 
-    const proposicoes = (listResponse.data?.dados ?? []) as CamaraProposicao[];
-    console.log(`[camara] fetched ${proposicoes.length} proposicoes for detail mapping...`);
-    
-    // Batch detail mapping
-    for (const p of proposicoes) {
-      try {
-        const detailResp = await axios.get(`https://dadosabertos.camara.leg.br/api/v2/proposicoes/${p.id}`, {
-          timeout: 10000,
-          headers: { "User-Agent": "TransBrasil/1.0", Accept: "application/json" }
-        });
-        all.push(detailResp.data?.dados as CamaraDetalhe);
-      } catch (err) {
-        console.error(`[camara] Error getting details for ${p.id}`);
+    while (keepFetching) {
+      const listResponse = await axios.get("https://dadosabertos.camara.leg.br/api/v2/proposicoes", {
+        params: {
+          itens: 100,
+          pagina,
+          dataInicio: startPeriod.toISOString().slice(0, 10),
+          ordem: "DESC",
+          ordenarPor: "id"
+        },
+        timeout: 30000,
+        headers: { "User-Agent": "TransBrasil/1.0", Accept: "application/json" }
+      });
+
+      const proposicoes = (listResponse.data?.dados ?? []) as CamaraProposicao[];
+      if (proposicoes.length === 0) break;
+      
+      console.log(`[camara] fetched ${proposicoes.length} proposicoes (pagina ${pagina}) for detail mapping...`);
+      
+      // Batch detail mapping
+      for (const p of proposicoes) {
+        try {
+          const detailResp = await axios.get(`https://dadosabertos.camara.leg.br/api/v2/proposicoes/${p.id}`, {
+            timeout: 10000,
+            headers: { "User-Agent": "TransBrasil/1.0", Accept: "application/json" }
+          });
+          all.push(detailResp.data?.dados as CamaraDetalhe);
+        } catch (err) {
+          console.error(`[camara] Error getting details for ${p.id}`);
+        }
+        await new Promise(r => setTimeout(r, 200)); // Sleep to respect rate limits
       }
-      await new Promise(r => setTimeout(r, 200)); // Sleep to respect rate limits
+      
+      const links = listResponse.data?.links as Array<{ rel?: string }> | undefined;
+      const hasNext = Array.isArray(links) && links.some((link) => link.rel === "next");
+      if (!hasNext || pagina >= 10) { // Limit to 10 pages (~1000 items) to prevent infinite loops in initial sync
+        keepFetching = false;
+      } else {
+        pagina++;
+      }
     }
   } catch (err) {
     console.error("[camara] Failed to list proposicoes", err);
@@ -111,7 +127,7 @@ async function fetchSenadoMaterias(): Promise<SenadoMateria[]> {
     
     const tree = listResponse.data?.PesquisaBasicaMateria?.Materias?.Materia;
     const materias = Array.isArray(tree) ? tree : (tree ? [tree] : []);
-    const limited = materias.slice(0, 30); // Limiting for initial sync
+    const limited = materias.slice(0, 500); // Aumentado para buscar até 500 das materias mais recentes no ano
     
     console.log(`[senado] fetched ${limited.length} materias from top list for detail mapping...`);
     

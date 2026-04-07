@@ -12,55 +12,40 @@
    * A different format will require also updating the theme in tailwind.config.ts.
   */
   :root {
-    /* Dark theme as default */
-    --background: 210 40% 6%;
-    --foreground: 210 40% 98%;
+    /* Premium Dark Theme - Deep Blue & Emerald */
+    --background: 222 47% 4%;
+    --foreground: 213 31% 91%;
 
-    --card: 210 30% 12%;
-    --card-foreground: 210 40% 98%;
+    --card: 222 47% 7%;
+    --card-foreground: 213 31% 91%;
 
-    --popover: 210 30% 12%;
-    --popover-foreground: 210 40% 98%;
+    --popover: 222 47% 6%;
+    --popover-foreground: 213 31% 91%;
 
-    --primary: 217 100% 50%;
-    --primary-foreground: 210 40% 98%;
+    --primary: 158 94% 50%; /* Radiant Emerald */
+    --primary-foreground: 210 40% 2%;
 
-    --secondary: 210 30% 18%;
+    --secondary: 222 47% 12%;
     --secondary-foreground: 210 40% 98%;
 
-    --muted: 210 20% 40%;
-    --muted-foreground: 210 20% 70%;
+    --muted: 217 32% 17%;
+    --muted-foreground: 215 20% 65%;
 
-    --accent: 217 100% 50%;
-    --accent-foreground: 210 40% 98%;
+    --accent: 158 94% 50%;
+    --accent-foreground: 210 40% 2%;
 
     --destructive: 0 84% 60%;
     --destructive-foreground: 210 40% 98%;
 
-    --border: 210 20% 20%;
-    --input: 210 30% 15%;
-    --ring: 217 100% 50%;
+    --border: 217 32% 14%;
+    --input: 217 32% 10%;
+    --ring: 158 94% 50%;
 
-    --radius: 0.5rem;
+    --radius: 1rem;
 
-    /* Alert colors */
-    --alert-critical: 0 84% 60%;
-    --alert-medium: 38 92% 50%;
-    --alert-info: 217 100% 50%;
-
-    /* Status colors */
-    --status-positive: 120 73% 40%;
-    --status-negative: 0 84% 60%;
-    --status-neutral: 38 92% 50%;
-
-    --sidebar-background: 210 40% 6%;
-    --sidebar-foreground: 210 40% 98%;
-    --sidebar-primary: 217 100% 50%;
-    --sidebar-primary-foreground: 210 40% 98%;
-    --sidebar-accent: 210 30% 18%;
-    --sidebar-accent-foreground: 210 40% 98%;
-    --sidebar-border: 210 20% 20%;
-    --sidebar-ring: 217 100% 50%;
+    /* Glass Effects */
+    --glass-bg: rgba(10, 15, 25, 0.7);
+    --glass-border: rgba(255, 255, 255, 0.08);
   }
 
   .dark {
@@ -112,22 +97,19 @@
 }
 
 @layer base {
-  * {
-    @apply border-border;
+  .glass-card {
+    background: var(--glass-bg);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--glass-border);
+    box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
   }
 
-  body {
-    @apply bg-background text-foreground;
+  .premium-gradient {
+    background: linear-gradient(135deg, hsl(var(--primary) / 0.1) 0%, transparent 100%);
   }
 
-  :where(p, span, li, h1, h2, h3, h4, h5, h6, a, button, label, td, th) {
-    overflow-wrap: anywhere;
-    word-break: break-word;
-  }
-
-  pre,
-  code {
-    overflow-x: auto;
-    white-space: pre;
+  .text-glow {
+    text-shadow: 0 0 20px hsl(var(--primary) / 0.4);
   }
 }

@@ -22,6 +22,7 @@ import {
   FieldValidation,
   RecordIntegrityScore,
 } from "./dossier-validation";
+import { aiSummarizer } from "../ai/ai-summarizer";
 
 // ============================================================================
 // TIPOS
@@ -374,7 +375,14 @@ export class PoliticianDossierEnricher {
       }
     }
 
-    // 4. Persiste os dados enriquecidos
+    // 4. Disparar Resumo IA (Gemini) se houver dados novos ou biografia
+    console.log(`[dossier] Gerando resumo IA para ${slug}...`);
+    await aiSummarizer.summarizePolitician(slug).catch(e => console.error(`[dossier] Erro no resumo IA para ${slug}:`, e));
+    
+    console.log(`[dossier] Gerando relatório de conexões IA para ${slug}...`);
+    await aiSummarizer.summarizeConnections(slug).catch(e => console.error(`[dossier] Erro no relatório de conexões para ${slug}:`, e));
+
+    // 5. Persiste os dados enriquecidos
     const updatedCount = await this.persistEnrichment(slug, enrichedData, enrichmentLogs);
 
     // 5. Calcula completude após

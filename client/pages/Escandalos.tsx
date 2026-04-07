@@ -31,6 +31,8 @@ import {
   Zap,
 } from "lucide-react";
 import { EngagementPanel } from "@/components/EngagementPanel";
+import { useEffect } from "react";
+import { ConnectionGraph } from "@/components/ConnectionGraph";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -91,172 +93,6 @@ interface Escandalo {
   mudancasHoje: string[];
 }
 
-// ─── Dados dos escândalos ─────────────────────────────────────────────────────
-
-const ESCANDALOS: Escandalo[] = [
-  {
-    id: "inss-descontos-indevidos",
-    titulo: "Caso INSS",
-    subtitulo: "Fraude em Descontos Indevidos em Benefícios",
-    status: "investigacao",
-    ultimaAtualizacao: "05 abr 2026",
-    valorEnvolvido: "R$ 6,3 bilhões estimados",
-    orgaosEnvolvidos: ["Polícia Federal", "CGU", "TCU", "MPF", "Senado Federal"],
-    resumo30s: "Associações de beneficiários do INSS descontavam automaticamente parcelas dos benefícios de aposentados e pensionistas sem autorização real — em muitos casos, de pessoas que nem sabiam que eram filiadas.",
-    explicacaoSimples: "Imagine que alguém debitasse R$ 30 por mês da sua conta sem você ter pedido. Isso aconteceu com milhões de aposentados, via descontos automáticos de entidades que supostamente eram sindicatos ou associações. O dinheiro saía e as pessoas não sabiam.",
-    explicacaoDetalhada: "O esquema envolveu associações credenciadas pelo INSS que tinham autorização para descontar mensalidades dos benefícios. Entretanto, essas entidades passaram a incluir pessoas sem consentimento real, muitas vezes analfabetas ou com alto grau de vulnerabilidade. A Polícia Federal identificou que parte dos recursos era desviada para enriquecimento ilícito de gestores e que houve corrupção de servidores do INSS para facilitar o credenciamento.",
-    explicacaoTecnica: "O caso envolve os tipos penais de estelionato qualificado (art. 171 §3º CP), corrupção passiva (art. 317 CP), peculato (art. 312 CP) e organização criminosa (Lei 12.850/2013). O TCU instaurou tomada de contas especial. A CGU identificou falhas no sistema de consentimento eletrônico do INSS. O MPF abriu inquéritos civis e criminais. O STJ analisa competências jurisdicionais.",
-    fatosConfirmados: [
-      "Pelo menos 2,8 milhões de beneficiários tiveram descontos sem autorização comprovada",
-      "CGU identificou R$ 6,3 bilhões em descontos questionáveis entre 2019-2024",
-      "Polícia Federal deflagrou Operação Sem Desconto com 100+ mandados em fev/2026",
-      "INSS suspendeu novos credenciamentos de associações em jan/2026",
-      "TCU determinou bloqueio de R$ 1,1 bilhão de entidades investigadas",
-    ],
-    emInvestigacao: [
-      "Envolvimento de servidores ou ex-servidores do INSS no esquema",
-      "Ligações políticas dos donos das entidades credenciadas",
-      "Volume real de recursos desviados (estimativas variam de R$ 2 bi a R$ 6 bi)",
-      "Se há coautoria de agentes públicos de alto escalão",
-    ],
-    narrativasPoliticas: [
-      "Parlamentares ligados ao governo afirmam que o esquema era herança de gestões anteriores",
-      "Oposição responsabiliza a gestão atual por demora em agir após primeiros alertas",
-      "Entidades investigadas negam irregularidades e contestam dados da CGU",
-    ],
-    timeline: [
-      {
-        data: "Jan 2020",
-        titulo: "Primeiros alertas internos",
-        descricao: "Servidores do INSS registram inconsistências no sistema de descontos em ata interna.",
-        tipo: "documento",
-        iaExplica: "Funcionários do próprio INSS perceberam que algo estava errado, mas os alertas não foram levados adiante naquele momento.",
-      },
-      {
-        data: "Mar 2024",
-        titulo: "CGU inicia auditoria",
-        descricao: "Controladoria-Geral da União começa amostragem de beneficiários e identifica padrão de descontos suspeitos.",
-        tipo: "decisao",
-        iaExplica: "A CGU é o órgão federal de controle interno. Quando ela encontra irregularidades, pode recomendar correções ou acionar outros órgãos — foi o que aconteceu aqui.",
-      },
-      {
-        data: "Jan 2026",
-        titulo: "INSS suspende credenciamentos",
-        descricao: "Ministério da Previdência determina suspensão de novos convênios com associações enquanto investigação avança.",
-        tipo: "decisao",
-        iaExplica: "O governo parou de cadastrar novas entidades que poderiam fazer esses descontos — como travar uma torneira enquanto conserta o cano.",
-      },
-      {
-        data: "Fev 2026",
-        titulo: "Operação Sem Desconto — PF",
-        descricao: "Polícia Federal cumpre 108 mandados de busca e apreensão em 12 estados. Celulares, computadores e documentos são recolhidos.",
-        tipo: "denuncia",
-        iaExplica: "A PF bateu na porta de suspeitos para pegar provas físicas. Isso significa que a investigação já tinha informação suficiente para essa etapa.",
-      },
-      {
-        data: "Mar 2026",
-        titulo: "TCU bloqueia R$ 1,1 bilhão",
-        descricao: "Tribunal de Contas da União determina bloqueio preventivo de recursos de 23 entidades credenciadas.",
-        tipo: "decisao",
-        iaExplica: "O TCU bloqueou o dinheiro para que os investigados não pudessem movimentá-lo enquanto o processo corre — como um sequestro de bens.",
-      },
-      {
-        data: "Abr 2026",
-        titulo: "CPi aprovada no Senado",
-        descricao: "Senado aprova abertura de Comissão Parlamentar de Inquérito para investigar o caso.",
-        tipo: "votacao",
-        iaExplica: "Uma CPI é um grupo de senadores que investiga um assunto específico com poderes ampliados — podem convocar qualquer pessoa para depor.",
-      },
-    ],
-    envolvidos: [
-      { nome: "Associações credenciadas pelo INSS", tipo: "empresa", papel: "Entidades que faziam os descontos — investigadas por inclusão fraudulenta de beneficiários", nivelEvidencia: "investigado", fonte: "PF / TCU" },
-      { nome: "Ex-servidores do INSS", tipo: "pessoa", papel: "Suspeitos de facilitar credenciamento irregular em troca de vantagens", nivelEvidencia: "investigado", fonte: "PF" },
-      { nome: "Polícia Federal", tipo: "orgao", papel: "Conduz a investigação criminal — Operação Sem Desconto", nivelEvidencia: "confirmado", fonte: "PF" },
-      { nome: "CGU — Controladoria-Geral da União", tipo: "orgao", papel: "Auditoria que mapeou o volume dos descontos questionáveis", nivelEvidencia: "confirmado", fonte: "CGU" },
-      { nome: "TCU — Tribunal de Contas da União", tipo: "orgao", papel: "Bloqueio preventivo de recursos das entidades investigadas", nivelEvidencia: "confirmado", fonte: "TCU" },
-    ],
-    votos: [
-      { nome: "Senador Rodrigo Pacheco", partido: "PSD", uf: "MG", voto: "sim", descricaoVoto: "Votou a favor da abertura da CPI" },
-      { nome: "Senador Eduardo Girão", partido: "Novo", uf: "CE", voto: "sim", descricaoVoto: "Votou a favor da abertura da CPI" },
-      { nome: "Senadora Damares Alves", partido: "Republicanos", uf: "DF", voto: "sim", descricaoVoto: "Votou a favor da abertura da CPI" },
-      { nome: "Senador Weverton", partido: "PDT", uf: "MA", voto: "nao", descricaoVoto: "Votou contra, alegando duplicidade com investigações já em curso" },
-    ],
-    documentos: [
-      { titulo: "Relatório CGU — Descontos não autorizados INSS", tipo: "Relatório de auditoria", data: "Nov 2024", resumoIA: "Documento que mapeou 2,8 milhões de beneficiários com descontos suspeitos e estimou o volume total em R$ 6,3 bilhões.", url: "https://www.gov.br/cgu" },
-      { titulo: "Portaria MPS nº 41/2026 — Suspensão de credenciamentos", tipo: "Ato normativo", data: "Jan 2026", resumoIA: "Determinou a suspensão imediata de novos convênios com associações enquanto a auditoria estava em andamento.", },
-      { titulo: "Decisão TCU — Medida Cautelar de bloqueio", tipo: "Decisão judicial", data: "Mar 2026", resumoIA: "O TCU bloqueou preventivamente R$ 1,1 bilhão das entidades investigadas para evitar movimentação dos recursos.", },
-    ],
-    glossario: {
-      "INSS": "Instituto Nacional do Seguro Social — paga aposentadorias, pensões e benefícios sociais",
-      "CGU": "Controladoria-Geral da União — órgão de controle interno do governo federal",
-      "TCU": "Tribunal de Contas da União — fiscaliza como o governo gasta dinheiro público",
-      "MPF": "Ministério Público Federal — órgão que pode acusar criminalmente em casos federais",
-      "CPI": "Comissão Parlamentar de Inquérito — grupo de parlamentares que investiga com poderes ampliados",
-      "Tomada de contas especial": "Processo do TCU para apurar dano ao erário e identificar responsáveis",
-      "Medida cautelar": "Decisão provisória para evitar que algo piore enquanto o processo corre",
-      "Credenciamento": "Autorização oficial para uma entidade fazer descontos nos benefícios do INSS",
-    },
-    mudancasHoje: [
-      "CPI do INSS realizou primeira reunião e elegeu relator — Senador Eduardo Girão (Novo-CE)",
-      "PF pediu prorrogação do prazo de investigação por mais 60 dias",
-      "Advogados de entidades investigadas contestaram bloqueio do TCU no STJ",
-    ],
-  },
-  {
-    id: "rachadinha-assembleia",
-    titulo: "Caso Rachadinha",
-    subtitulo: "Desvio de Salários de Funcionários de Gabinete",
-    status: "julgamento",
-    ultimaAtualizacao: "04 abr 2026",
-    valorEnvolvido: "R$ 10 milhões estimados",
-    orgaosEnvolvidos: ["Tribunal Regional Eleitoral", "MPE-RJ", "MPRJ", "PGR"],
-    resumo30s: "Funcionários fantasmas ou reais eram obrigados a devolver parte do salário para uso pessoal do chefe — prática conhecida como 'rachadinha'. O caso mais famoso envolve gabinetes de deputados estaduais do Rio de Janeiro.",
-    explicacaoSimples: "Imagine que você trabalha numa empresa, mas precisa devolver metade do seu salário para o chefe todo mês. Isso é a rachadinha. No caso, funcionários de câmaras legislativas faziam isso — recebiam salário público mas devolviam parte para o político.",
-    explicacaoDetalhada: "Funcionários concursados ou contratados em cargos comissionados em gabinetes legislativos recebiam o salário integral, mas eram obrigados a depositar uma parte de volta ao parlamentar — por Pix, dinheiro em espécie ou transferências bancárias. Em alguns casos, as pessoas nem trabalhavam de fato (funcionários 'fantasmas'). O esquema é crime porque usa dinheiro público para benefício privado.",
-    explicacaoTecnica: "O crime de peculato-furto (art. 312 §1º CP) ou peculato-desvio, associado a lavagem de dinheiro (Lei 9.613/1998) e, em casos eleitorais, ao crime eleitoral de captação ilícita de sufrágio e caixa 2. A competência pode ser da Justiça Eleitoral ou Estadual dependendo da natureza do mandato e do uso dos recursos.",
-    fatosConfirmados: [
-      "MPRJ identificou depósitos regulares de funcionários para contas do investigado",
-      "Extratos bancários mostram padrão consistente de transferências",
-      "Depoimentos de ex-funcionários confirmaram a prática sob coação",
-      "Tribunal de Contas do Estado identificou irregularidades nos registros de ponto",
-    ],
-    emInvestigacao: [
-      "Destino final do dinheiro desviado",
-      "Envolvimento de outros gabinetes na mesma prática",
-      "Se recursos foram usados em campanhas eleitorais",
-    ],
-    narrativasPoliticas: [
-      "Defesa alega que as transferências eram doações voluntárias de servidores partidários",
-      "Acusação diz que havia coação velada e que a posição de chefe tornava impossível uma recusa",
-    ],
-    timeline: [
-      { data: "2019", titulo: "Denúncia inicial", descricao: "Ex-funcionário faz denúncia ao Ministério Público", tipo: "denuncia", iaExplica: "Alguém de dentro do esquema decidiu falar — isso é comum quando a pessoa sai do cargo e não precisa mais do 'chefe'." },
-      { data: "2021", titulo: "Quebra de sigilo bancário", descricao: "Juiz autoriza acesso a extratos bancários dos investigados", tipo: "decisao", iaExplica: "Com os extratos, investigadores podem ver todas as movimentações de dinheiro — isso é uma das ferramentas mais poderosas na investigação de desvios." },
-      { data: "2024", titulo: "Denúncia criminal aceita", descricao: "Tribunal aceita a denúncia formal do MP — processo penal começa oficialmente", tipo: "decisao", iaExplica: "Aceitar a denúncia não é condenar — é o tribunal dizendo 'esse caso tem fundamento suficiente para virar um processo'." },
-      { data: "Abr 2026", titulo: "Fase de instrução processual", descricao: "Testemunhas e réus são ouvidos — fase que antecede julgamento final", tipo: "audiencia", iaExplica: "É a etapa onde todas as provas são apresentadas formalmente e cada lado tem direito de questionar o que foi apresentado." },
-    ],
-    envolvidos: [
-      { nome: "Parlamentar investigado", tipo: "pessoa", papel: "Chefe do gabinete onde ocorria a prática — identificada na denúncia formal", nivelEvidencia: "investigado", fonte: "MPRJ" },
-      { nome: "Ex-funcionários do gabinete", tipo: "pessoa", papel: "Testemunhas e vítimas — fizeram depósitos conforme investigação", nivelEvidencia: "confirmado", fonte: "MPRJ / extrato bancário" },
-      { nome: "MPRJ / MPE-RJ", tipo: "orgao", papel: "Conduziram a investigação e apresentaram a denúncia", nivelEvidencia: "confirmado", fonte: "MPRJ" },
-    ],
-    votos: [],
-    documentos: [
-      { titulo: "Denúncia criminal — MPRJ", tipo: "Peça processual", data: "2023", resumoIA: "Documento formal onde o MP acusa o parlamentar — detalha os crimes, as provas e pede que o Tribunal inicie o processo penal." },
-    ],
-    glossario: {
-      "Rachadinha": "Prática de forçar funcionários públicos a devolver parte do salário ao político que os nomeou",
-      "Funcionário fantasma": "Pessoa que recebe salário público mas não trabalha de fato",
-      "Peculato": "Crime de se apropriar de dinheiro público que estava sob sua responsabilidade",
-      "Denúncia (jurídica)": "Documento onde o MP acusa alguém formalmente — diferente de uma denúncia popular",
-      "Instrução processual": "Fase onde as provas são apresentadas antes do julgamento final",
-    },
-    mudancasHoje: [
-      "Audiência de oitiva de testemunhas realizada no TRE-RJ",
-      "Defesa pediu adiamento alegando falta de acesso a documentos",
-    ],
-  },
-];
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -604,8 +440,13 @@ function DossieDetalhe({ caso }: { caso: Escandalo }) {
           <Card className="border-border/60 p-6">
             <h3 className="mb-4 flex items-center gap-2 font-bold">
               <Network className="h-5 w-5 text-primary" aria-hidden />
-              Mapa de envolvidos
+              Mapa de conexões e envolvidos
             </h3>
+            
+            <div className="mb-6">
+              <ConnectionGraph envolvidos={caso.envolvidos} tituloCaso={caso.titulo} />
+            </div>
+
             <div className="space-y-3">
               {caso.envolvidos.map((e, i) => (
                 <div key={i} className="rounded-xl border border-border/40 bg-secondary/10 p-4">
@@ -759,14 +600,30 @@ function DossieDetalhe({ caso }: { caso: Escandalo }) {
 // ─── Página principal ─────────────────────────────────────────────────────────
 
 export default function Escandalos() {
+  const [scandals, setScandals] = useState<Escandalo[]>([]);
+  const [loading, setLoading] = useState(true);
   const [casoSelecionado, setCasoSelecionado] = useState<string | null>(null);
   const [busca, setBusca] = useState("");
 
-  const caso = casoSelecionado ? ESCANDALOS.find(e => e.id === casoSelecionado) : null;
+  useEffect(() => {
+    fetch("/api/scandals")
+      .then(res => res.json())
+      .then(data => {
+        setScandals(Array.isArray(data) ? data : []);
+        setLoading(false);
+      })
+      .catch(err => {
+        console.error("Falha ao carregar escândalos:", err);
+        setScandals([]);
+        setLoading(false);
+      });
+  }, []);
 
-  const filtrados = ESCANDALOS.filter(e =>
+  const caso = casoSelecionado ? scandals.find(e => e.id === casoSelecionado) : null;
+
+  const filtrados = Array.isArray(scandals) ? scandals.filter(e =>
     !busca || e.titulo.toLowerCase().includes(busca.toLowerCase()) || e.subtitulo.toLowerCase().includes(busca.toLowerCase())
-  );
+  ) : [];
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -800,7 +657,9 @@ export default function Escandalos() {
         </section>
 
         <section className="mx-auto max-w-7xl px-4 py-10 md:px-6 md:py-12">
-          {!caso ? (
+          {loading ? (
+             <div className="py-20 text-center text-muted-foreground">Carregando dossiês de investigação...</div>
+          ) : !caso ? (
             <>
               {/* Busca */}
               <div className="mb-6 flex items-center gap-3">

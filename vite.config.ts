@@ -22,8 +22,7 @@ export default defineConfig(({ mode }) => ({
     outDir: "dist/spa",
   },
   optimizeDeps: {
-    include: ["recharts", "react-dom/client"],
-    noDiscovery: true,
+    include: ["recharts", "react-dom/client", "leaflet", "react-leaflet", "react-force-graph-2d"],
   },
   plugins: [react()],
   resolve: {

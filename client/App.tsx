@@ -20,6 +20,7 @@ import Dashboard from "./pages/Dashboard";
 import CriarConta from "./pages/CriarConta";
 import RecuperarConta from "./pages/RecuperarConta";
 import BackfillAdmin from "./pages/BackfillAdmin";
+import AdminDashboard from "./pages/AdminDashboard";
 import Escandalos from "./pages/Escandalos";
 import Termos from "./pages/Termos";
 import Privacidade from "./pages/Privacidade";
@@ -53,6 +54,7 @@ export default function App() {
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/criar-conta" element={<CriarConta />} />
             <Route path="/recuperar-conta" element={<RecuperarConta />} />
+            <Route path="/admin" element={<AdminDashboard />} />
             <Route path="/admin/backfill" element={<BackfillAdmin />} />
             <Route path="/escandalos" element={<Escandalos />} />
             <Route path="/escandalos/:id" element={<Escandalos />} />

@@ -595,6 +595,7 @@ CREATE TABLE IF NOT EXISTS users (
   birth_date TEXT,
   city TEXT,
   state CHAR(2),
+  role TEXT DEFAULT 'user', -- 'user', 'admin'
   avatar_url TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -622,6 +623,28 @@ CREATE TABLE IF NOT EXISTS reactions (
 
 CREATE INDEX IF NOT EXISTS idx_comments_target ON comments(target_type, target_id);
 CREATE INDEX IF NOT EXISTS idx_reactions_target ON reactions(target_type, target_id);
+
+-- Integridade e Risco Judicial (Fase 3.3)
+CREATE TABLE IF NOT EXISTS politician_legal_events (
+  id BIGSERIAL PRIMARY KEY,
+  politician_id BIGINT NOT NULL REFERENCES politicians(id) ON DELETE CASCADE,
+  case_number TEXT, -- Numero do processo
+  court_name TEXT, -- Tribunal / Instância 
+  event_type TEXT NOT NULL, -- 'PROCESSO', 'CONDENACAO', 'ABSOLVICAO', 'FICHA_LIMPA'
+  status TEXT, -- Status atual (Transitado em Julgado, Em andamento)
+  summary TEXT NOT NULL, -- TL;DR do evento legal
+  severity_score DECIMAL(3,2) DEFAULT 0.0, -- Gravidade para cálculo de ranking (0 a 1)
+  source_name TEXT, -- SICONFI, DataJud, Portal Transparência
+  source_url TEXT,
+  metadata_json JSONB DEFAULT '{}'::jsonb,
+  occurred_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE(politician_id, case_number)
+);
+
+CREATE INDEX IF NOT EXISTS idx_legal_events_politician ON politician_legal_events(politician_id);
+CREATE INDEX IF NOT EXISTS idx_legal_events_type ON politician_legal_events(event_type);
 
 -- Legislative Matters (Fase 1 - Votações)
 CREATE TABLE IF NOT EXISTS legislative_matters (
@@ -671,3 +694,107 @@ CREATE TRIGGER trg_comments_set_updated_at
 BEFORE UPDATE ON comments
 FOR EACH ROW
 EXECUTE FUNCTION set_updated_at();
+
+-- Scandals & CPIs (Fase 4)
+CREATE TABLE IF NOT EXISTS scandals (
+  id BIGSERIAL PRIMARY KEY,
+  slug TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL,
+  subtitle TEXT,
+  status TEXT DEFAULT 'investigacao', -- 'investigacao', 'julgamento', 'encerrado'
+  involved_value TEXT,
+  involved_orgs TEXT[],
+  summary_30s TEXT,
+  explanation_simple TEXT,
+  explanation_detailed TEXT,
+  explanation_technical TEXT,
+  confirmed_facts TEXT[],
+  under_investigation TEXT[],
+  political_narratives TEXT[],
+  timeline_json JSONB DEFAULT '[]'::jsonb,
+  involved_entities_json JSONB DEFAULT '[]'::jsonb,
+  votes_json JSONB DEFAULT '[]'::jsonb,
+  documents_json JSONB DEFAULT '[]'::jsonb,
+  glossary_json JSONB DEFAULT '{}'::jsonb,
+  changes_today TEXT[],
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Automation and Job Tracking (Fase 1/Admin)
+CREATE TABLE IF NOT EXISTS automation_jobs (
+  id TEXT PRIMARY KEY, -- ex: 'camara-federal', 'datajud-cnj'
+  name TEXT NOT NULL,
+  job_type TEXT NOT NULL, -- 'API', 'Scraper', 'IA', 'ETL'
+  status TEXT NOT NULL DEFAULT 'idle', -- 'online', 'idle', 'processing', 'error'
+  description TEXT,
+  last_run_at TIMESTAMPTZ,
+  last_success_at TIMESTAMPTZ,
+  success_rate INTEGER DEFAULT 100,
+  progress_percent INTEGER DEFAULT 0,
+  last_error_message TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Popular dados iniciais dos robôs
+INSERT INTO automation_jobs (id, name, job_type, description, status)
+VALUES
+  ('camara', 'Câmara Federal', 'API', 'Sincronização de mandatos e votações', 'online'),
+  ('senado', 'Senado Federal', 'API', 'Dados parlamentares e cargos', 'online'),
+  ('regional_economy', 'Radar Economia (SICONFI)', 'API', 'Gastos estaduais do Tesouro Nacional', 'idle'),
+  ('tse', 'TSE / Eleições', 'ETL', 'Bases 2022/2024 (Patrimônio/Doações)', 'idle'),
+  ('datajud', 'DataJud CNJ', 'Scraper', 'Processos judiciais e varredura de CPF', 'idle'),
+  ('news', 'News Monitor IA', 'IA', 'Monitoramento semântico de escândalos', 'online'),
+  ('pncp', 'PNCP Contratos', 'API', 'Licitações e contratos assinados', 'error')
+ON CONFLICT (id) DO NOTHING;
+
+DROP TRIGGER IF EXISTS trg_automation_jobs_set_updated_at ON automation_jobs;
+CREATE TRIGGER trg_automation_jobs_set_updated_at
+BEFORE UPDATE ON automation_jobs
+FOR EACH ROW
+EXECUTE FUNCTION set_updated_at();
+
+-- System Events/Logs for Admin UI
+CREATE TABLE IF NOT EXISTS system_logs (
+  id BIGSERIAL PRIMARY KEY,
+  level TEXT NOT NULL, -- 'INFO', 'WARN', 'ERROR', 'JOBS', 'IA'
+  category TEXT NOT NULL, -- 'DB', 'API', 'AUTH', 'SYNC'
+  message TEXT NOT NULL,
+  metadata_json JSONB DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_system_logs_created_at ON system_logs(created_at DESC);
+
+-- Popular logs iniciais de diagnóstico
+INSERT INTO system_logs (level, category, message)
+VALUES
+  ('INFO', 'DB', 'Conexão PostgreSQL estabelecida com sucesso'),
+  ('INFO', 'SYNC', 'Iniciando verificação de pendencias de enriquecimento'),
+  ('INFO', 'API', 'Backend TransBrasil v2.5 operacional')
+ON CONFLICT (id) DO NOTHING;
+
+-- Notificações e Alertas (Fase 6)
+CREATE TABLE IF NOT EXISTS alert_subscriptions (
+  id BIGSERIAL PRIMARY KEY,
+  user_email TEXT NOT NULL,
+  target_id TEXT NOT NULL, -- slug do politico ou tag
+  target_type TEXT NOT NULL, -- 'politician', 'scandal', 'state'
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE(user_email, target_id, target_type)
+);
+
+CREATE TABLE IF NOT EXISTS user_alerts (
+  id BIGSERIAL PRIMARY KEY,
+  subscription_id BIGINT REFERENCES alert_subscriptions(id) ON DELETE CASCADE,
+  user_email TEXT NOT NULL,
+  title TEXT NOT NULL,
+  message TEXT NOT NULL,
+  is_read BOOLEAN DEFAULT false,
+  sent_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_alert_subscriptions_email ON alert_subscriptions(user_email);
+CREATE INDEX IF NOT EXISTS idx_user_alerts_email ON user_alerts(user_email);

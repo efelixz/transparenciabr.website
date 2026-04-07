@@ -2,8 +2,9 @@ import Header from "@/components/Header";
 import ScoringCard from "@/components/ScoringCard";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Info, LogOut, CheckCircle, ExternalLink, Calendar, MapPin, Share2, AlertCircle } from "lucide-react";
+import { Info, LogOut, CheckCircle, ExternalLink, Calendar, MapPin, Share2, AlertCircle, Network } from "lucide-react";
 import { EngagementPanel } from "@/components/EngagementPanel";
+import { ConnectionGraph } from "@/components/ConnectionGraph";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -17,7 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { PoliticianDetailResponse, PoliticianFieldAttempt, PoliticianSection } from "@shared/api";
 
-type TabType = "visao-geral" | "relacoes" | "integridade" | "noticias" | "coleta";
+type TabType = "visao-geral" | "relacoes" | "integridade" | "votacoes" | "noticias" | "coleta";
 
 const SHOW_PUBLIC_LEGITIMACY_INDEX = false;
 const SHOW_PUBLIC_COLLECTION_AUDIT = false;
@@ -383,6 +384,11 @@ export default function PoliticoProfile() {
   const [loading, setLoading] = useState(true);
   const [enriching, setEnriching] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  
+  const [votes, setVotes] = useState<any[]>([]);
+  const [loadingVotes, setLoadingVotes] = useState(false);
+  const [alerts, setAlerts] = useState<any[]>([]);
+  const [loadingAlerts, setLoadingAlerts] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -454,6 +460,19 @@ export default function PoliticoProfile() {
 
     if (id) {
       void load();
+      setLoadingVotes(true);
+      fetch(`/api/politicos/${id}/votos`)
+         .then(res => res.json())
+         .then(data => setVotes(data))
+         .catch(err => console.error("Falha ao buscar votos:", err))
+         .finally(() => setLoadingVotes(false));
+
+      setLoadingAlerts(true);
+      fetch(`/api/politicos/${id}/alertas`)
+         .then(res => res.json())
+         .then(data => setAlerts(data))
+         .catch(err => console.error("Falha ao buscar alertas:", err))
+         .finally(() => setLoadingAlerts(false));
     }
 
     return () => {
@@ -478,17 +497,18 @@ export default function PoliticoProfile() {
     profileImageRef.current.setAttribute("fetchpriority", "high");
   }, [politician?.slug, politician?.updatedAt]);
 
-  const tabs = useMemo(
-    () =>
-      [
-        { id: "visao-geral" as const, label: "Visao geral" },
-        { id: "relacoes" as const, label: "Relacoes" },
-        { id: "integridade" as const, label: "Integridade" },
-        { id: "noticias" as const, label: "Noticias" },
-        ...(SHOW_PUBLIC_COLLECTION_TAB ? [{ id: "coleta" as const, label: "Coleta" }] : []),
-      ] satisfies Array<{ id: TabType; label: string }>,
-    [],
-  );
+  const tabs = useMemo(() => {
+    const defaultTabs = [
+      { id: "visao-geral" as const, label: "Visão geral" },
+      { id: "votacoes" as const, label: "Votações em Plenário" },
+      { id: "relacoes" as const, label: "Relações" },
+      { id: "integridade" as const, label: "Integridade" },
+      { id: "noticias" as const, label: "Notícias" },
+      ...(SHOW_PUBLIC_COLLECTION_TAB ? [{ id: "coleta" as const, label: "Coleta" }] : []),
+    ] satisfies Array<{ id: TabType; label: string }>;
+    
+    return defaultTabs;
+  }, []);
 
   const riskUi = politician ? riskTheme(politician.nivelRisco) : riskTheme("baixo");
   const riskExplanation =
@@ -634,6 +654,12 @@ export default function PoliticoProfile() {
                     <Button variant="outline" className="flex items-center gap-2">
                       <Share2 className="h-4 w-4" />
                       Compartilhar
+                    </Button>
+                    <Button variant="outline" className="flex items-center gap-2" asChild>
+                      <a href={`mailto:contato@transbrasil.org?subject=Sugestão ou Correção: Perfil de ${politician.nome}&body=Gostaria de informar um erro ou sugestão no perfil de ${politician.nome}:%0D%0A%0D%0A[Descreva aqui o erro ou sugestão referente a foto, histórico, etc]%0D%0A%0D%0ALink: ${window.location.href}`}>
+                        <AlertCircle className="h-4 w-4 text-rose-500" />
+                        Reportar Erro / Sugestão
+                      </a>
                     </Button>
                     {politician.fonteUrl ? (
                       <Button asChild>
@@ -1043,28 +1069,69 @@ export default function PoliticoProfile() {
                 ) : null}
 
                 {activeTab === "relacoes" ? (
-                  <div className="grid gap-6 lg:grid-cols-2">
-                    <SectionCard
-                      title="Empresas ligadas"
-                      data={politician.detalhe.empresasLigadas}
-                    />
-                    <SectionCard
-                      title="Doacoes recebidas"
-                      data={politician.detalhe.doacoesRecebidas}
-                    />
-                    <SectionCard
-                      title="Familiares ligados"
-                      data={politician.detalhe.familiaresLigados}
-                    />
-                    <SectionCard
-                      title="Contratos publicos"
-                      data={politician.detalhe.contratosPublicos}
-                    />
-                    <SectionCard title="Licitacoes" data={politician.detalhe.licitacoes} />
-                    <SectionCard
-                      title="Historico de trabalho"
-                      data={politician.detalhe.historicoDeTrabalho}
-                    />
+                  <div className="space-y-8">
+                    {/* Relatório de Conexões IA */}
+                    {politician.detalhe.ai_connections_report && (
+                      <Card className="border border-amber-500/30 bg-amber-950/20 p-6">
+                        <div className="mb-4 flex items-center gap-2">
+                          <Network className="h-5 w-5 text-amber-400" />
+                          <h3 className="text-lg font-bold text-amber-100">Analise de Conexoes (IA)</h3>
+                        </div>
+                        <p className="leading-7 text-amber-50/80">
+                          {politician.detalhe.ai_connections_report}
+                        </p>
+                      </Card>
+                    )}
+
+                    {/* Grafo de Conexões */}
+                    <Card className="p-6">
+                      <div className="mb-6 flex items-center justify-between">
+                        <div>
+                          <h3 className="text-lg font-bold">Mapa de Influencia e Conexoes</h3>
+                          <p className="text-sm text-muted-foreground">Vizualização interativa da rede de relacionamentos (Político, Empresas, Doadores e Casos).</p>
+                        </div>
+                        <Badge variant="outline" className="border-primary/30 text-primary">Beta</Badge>
+                      </div>
+                      
+                      <div className="h-[450px] w-full">
+                        <ConnectionGraph 
+                          envolvidos={alerts.map(a => ({
+                            nome: a.court_name || a.tipo,
+                            tipo: a.tipo.includes('CONTRATO') ? 'empresa' : 'orgao' as any,
+                            papel: a.resumo
+                          }))}
+                          tituloCaso={politician.nome}
+                        />
+                      </div>
+                      
+                      <p className="mt-4 text-xs text-muted-foreground italic">
+                        * O grafo representa visualmente as entidades citadas nos registros de integridade, contratos e doações.
+                      </p>
+                    </Card>
+
+                    <div className="grid gap-6 lg:grid-cols-2">
+                      <SectionCard
+                        title="Empresas ligadas"
+                        data={politician.detalhe.empresasLigadas}
+                      />
+                      <SectionCard
+                        title="Doacoes recebidas"
+                        data={politician.detalhe.doacoesRecebidas}
+                      />
+                      <SectionCard
+                        title="Familiares ligados"
+                        data={politician.detalhe.familiaresLigados}
+                      />
+                      <SectionCard
+                        title="Contratos publicos"
+                        data={politician.detalhe.contratosPublicos}
+                      />
+                      <SectionCard title="Licitacoes" data={politician.detalhe.licitacoes} />
+                      <SectionCard
+                        title="Historico de trabalho"
+                        data={politician.detalhe.historicoDeTrabalho}
+                      />
+                    </div>
                   </div>
                 ) : null}
 
@@ -1095,6 +1162,75 @@ export default function PoliticoProfile() {
                       title="Deteccao proxy de empresa de fachada"
                       data={politician.detalhe.deteccaoProxyEmpresaFachada}
                     />
+                    
+                    <Card className="p-6 lg:col-span-2">
+                      <h3 className="mb-4 flex items-center gap-2 text-lg font-bold">
+                        <AlertCircle className="h-5 w-5 text-rose-500" />
+                         Alertas de Integridade e Risco Judicial
+                      </h3>
+                      {loadingAlerts ? (
+                         <p className="py-4 text-center text-sm text-muted-foreground">Buscando alertas judiciais e infrações...</p>
+                      ) : alerts.length > 0 ? (
+                        <div className="space-y-4">
+                          {alerts.map((alert, i) => (
+                            <div key={i} className="flex gap-4 p-4 rounded-lg border border-rose-500/20 bg-rose-500/5">
+                              <div className="flex-shrink-0">
+                                <Badge variant="destructive" className="uppercase">{alert.status}</Badge>
+                              </div>
+                              <div>
+                                <p className="font-semibold text-rose-200">{alert.tipo.replace(/_/g, ' ')}</p>
+                                <p className="mt-1 text-sm leading-6 text-muted-foreground">{alert.resumo}</p>
+                                <div className="mt-2 flex items-center gap-3">
+                                  <span className="text-xs text-muted-foreground">{new Date(alert.data).toLocaleDateString('pt-BR')}</span>
+                                  {alert.url && (
+                                    <a href={alert.url} target="_blank" rel="noreferrer" className="text-xs text-primary flex items-center gap-1">
+                                      <ExternalLink className="h-3 w-3" /> Ver fonte
+                                    </a>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="py-8 text-center text-sm text-muted-foreground border border-dashed rounded-lg">
+                          Nenhum alerta de integridade ou processo estruturado foi vinculado a este perfil nas fontes integradas.
+                        </div>
+                      )}
+                    </Card>
+                  </div>
+                ) : null}
+
+                {activeTab === "votacoes" ? (
+                  <div className="space-y-6">
+                    <Card className="p-6">
+                      <h3 className="mb-4 text-lg font-bold">Registro de Votos em Plenário</h3>
+                      <p className="mb-4 text-sm text-muted-foreground">Últimas 100 votações registradas oficialmente.</p>
+                      {loadingVotes ? (
+                         <div className="py-8 text-center text-sm text-muted-foreground">Carregando votações...</div>
+                      ) : votes.length > 0 ? (
+                        <div className="space-y-4">
+                          {votes.map((v, i) => (
+                            <div key={i} className="flex flex-col md:flex-row gap-4 p-4 rounded-lg border border-border/40 hover:bg-secondary/10 transition">
+                              <div className="flex-shrink-0 w-24">
+                                <Badge variant={v.escolha.toLowerCase().includes('sim') ? 'default' : v.escolha.toLowerCase().includes('não') ? 'destructive' : 'secondary'} className="w-full justify-center">
+                                  {v.escolha}
+                                </Badge>
+                                <p className="mt-2 text-xs text-center text-muted-foreground">{new Date(v.data).toLocaleDateString('pt-BR')}</p>
+                              </div>
+                              <div className="flex-grow">
+                                <a href={v.link} target="_blank" rel="noreferrer" className="font-semibold text-primary hover:underline">{v.materia}</a>
+                                <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                                  {v.ementa || "Sem ementa disponível."}
+                                </p>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                         <div className="py-8 text-center text-sm text-muted-foreground border rounded-lg border-dashed">Nenhuma votação documentada ou vinculada a este parlamentar até o momento.</div>
+                      )}
+                    </Card>
                   </div>
                 ) : null}
 

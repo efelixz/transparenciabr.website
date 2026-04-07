@@ -11,6 +11,8 @@ import {
   listPoliticians,
   updatePoliticianPhotoUrlBySlug,
 } from "../postgres/politiciansReadAdapter";
+import { getPoliticianVotesBySlug } from "../postgres/politicianVotesAdapter";
+import { getPoliticianLegalEventsBySlug } from "../postgres/politicianLegalEventsAdapter";
 import { resolveOfficialPoliticianPhoto } from "../postgres/officialPhotoResolver";
 import { fetchWikipediaPhotoByName } from "../postgres/wikipediaPhoto";
 import { resolvePhotoByCargoAndNome } from "../postgres/photoSearchPipeline";
@@ -104,6 +106,30 @@ export const getPoliticianDetail: RequestHandler = async (req, res) => {
   } catch (error) {
     console.error("Erro ao carregar dossiÃª do polÃ­tico:", error);
     res.status(500).json({ error: "Erro ao carregar dossiÃª do polÃ­tico." });
+  }
+};
+
+export const getPoliticianVotes: RequestHandler = async (req, res) => {
+  try {
+    const slug = Array.isArray(req.params.slug) ? req.params.slug[0] : req.params.slug;
+    const votes = await getPoliticianVotesBySlug(slug);
+    res.setHeader("Cache-Control", "public, max-age=60");
+    res.json(votes);
+  } catch (error) {
+    console.error("Erro ao carregar votos do político:", error);
+    res.status(500).json({ error: "Erro ao carregar votos do político." });
+  }
+};
+
+export const getPoliticianLegalEvents: RequestHandler = async (req, res) => {
+  try {
+    const slug = Array.isArray(req.params.slug) ? req.params.slug[0] : req.params.slug;
+    const events = await getPoliticianLegalEventsBySlug(slug);
+    res.setHeader("Cache-Control", "public, max-age=60");
+    res.json(events);
+  } catch (error) {
+    console.error("Erro ao carregar alertas do político:", error);
+    res.status(500).json({ error: "Erro ao carregar alertas do político." });
   }
 };
 

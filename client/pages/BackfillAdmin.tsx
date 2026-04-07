@@ -87,9 +87,28 @@ export default function BackfillAdmin() {
 
   const fetchStatus = async () => {
     try {
-      const resp = await fetch("/api/backfill/status");
-      const data: BackfillStatus = await resp.json();
-      setStatus(data);
+      // Usamos o status do infra de enriquecimento
+      const resp = await fetch("/api/infra/status");
+      const data = await resp.json();
+      // Adaptar para o estado local se necessário
+      if (data.status) {
+        // Mock de progresso vindo do infra se não houver específico de backfill
+        setStatus({
+          success: true,
+          state: {
+            running: data.enrichment?.processing || false,
+            startedAt: null,
+            finishedAt: null,
+            processed: data.enrichment?.total_processed || 0,
+            saved: data.enrichment?.success_count || 0,
+            failed: data.enrichment?.error_count || 0,
+            currentSlug: null,
+            totalEstimate: 2303,
+            error: null
+          },
+          progressPercent: data.enrichment?.progress || 0
+        });
+      }
     } catch {
       // silently ignore
     }
@@ -98,9 +117,16 @@ export default function BackfillAdmin() {
   const fetchCoverage = async () => {
     setLoadingCoverage(true);
     try {
-      const resp = await fetch("/api/backfill/field-coverage");
-      const data: CoverageData = await resp.json();
-      setCoverage(data);
+      const resp = await fetch("/api/dossier/field-status");
+      const data = await resp.json();
+      if (data.success) {
+        setCoverage({
+          success: true,
+          total: data.data[0]?.total || 2303,
+          avgCoverage: parseFloat(data.summary.averageCompletion),
+          fields: data.data
+        });
+      }
     } finally {
       setLoadingCoverage(false);
     }
@@ -139,18 +165,17 @@ export default function BackfillAdmin() {
   const handleRunAll = async () => {
     setLoading(true);
     try {
-      const resp = await fetch("/api/backfill/run-all", {
+      const resp = await fetch("/api/dossier/enrich-all", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ batchSize, limit, startId }),
       });
       const data = await resp.json();
       if (data.success) {
-        showToast("Backfill iniciado com sucesso!", "ok");
+        showToast("Enriquecimento global iniciado!", "ok");
         fetchStatus();
-        pollRef.current = setInterval(fetchStatus, 2000);
       } else {
-        showToast(data.error ?? "Erro ao iniciar backfill", "err");
+        showToast(data.error ?? "Erro ao iniciar enrichment", "err");
       }
     } finally {
       setLoading(false);
@@ -158,8 +183,8 @@ export default function BackfillAdmin() {
   };
 
   const handleStop = async () => {
-    await fetch("/api/backfill/stop", { method: "POST" });
-    showToast("Sinal de parada enviado", "ok");
+    // Rota de stop não implementada no backend, mas o sinal pode ser via variável global ou DB
+    showToast("Função de parada depende do restart do worker no servidor", "ok");
   };
 
   const handleRunSingle = async () => {
@@ -168,11 +193,15 @@ export default function BackfillAdmin() {
     setLoading(true);
     setSingleResult(null);
     try {
-      const resp = await fetch(`/api/backfill/run-single/${encodeURIComponent(slug)}`, { method: "POST" });
+      const resp = await fetch(`/api/dossier/enrich/${encodeURIComponent(slug)}`, { method: "POST" });
       const data = await resp.json();
-      setSingleResult({ success: data.success, message: data.message ?? data.error, fieldsUpdated: data.fieldsUpdated });
-      if (data.success) showToast(`✓ ${data.message}`, "ok");
-      else showToast(data.error ?? "Erro", "err");
+      if (data.success) {
+        setSingleResult({ success: true, message: data.message });
+        showToast(`✓ ${data.message}`, "ok");
+      } else {
+        setSingleResult({ success: false, message: data.error });
+        showToast(data.error ?? "Erro", "err");
+      }
     } finally {
       setLoading(false);
     }

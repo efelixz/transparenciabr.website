@@ -168,26 +168,33 @@ export default function Index() {
 
       <main id="main-content" className="pt-24 md:pt-28">
 
-        {/* Hero */}
-        <section className="border-b border-border/30 bg-gradient-to-b from-secondary/30 to-background py-16 md:py-24" aria-labelledby="hero-heading">
-          <div className="mx-auto max-w-7xl px-4 md:px-6">
-            <div className="mx-auto max-w-3xl text-center">
-              <Badge variant="outline" className="mb-4 border-primary/30 bg-primary/10 text-primary">
-                Dados públicos em tempo real
+        {/* Hero Section Premium */}
+        <section className="relative overflow-hidden border-b border-white/5 bg-background py-20 lg:py-32" aria-labelledby="hero-heading">
+          {/* Animated Background Blobs */}
+          <div className="absolute top-0 -left-20 h-96 w-96 rounded-full bg-primary/20 blur-[120px] animate-pulse" />
+          <div className="absolute bottom-0 -right-20 h-96 w-96 rounded-full bg-blue-600/10 blur-[120px]" />
+          
+          <div className="relative mx-auto max-w-7xl px-4 md:px-6">
+            <div className="mx-auto max-w-4xl text-center">
+              <Badge variant="outline" className="mb-6 border-primary/20 bg-primary/5 px-4 py-1 text-primary backdrop-blur-sm">
+                <span className="mr-2 h-1.5 w-1.5 animate-pulse rounded-full bg-primary"></span>
+                Dados Públicos em Tempo Real
               </Badge>
-              <h1 id="hero-heading" className="mb-4 text-4xl font-bold tracking-tight sm:text-5xl md:text-6xl">
-                O Brasil em dados.<br />
-                <span className="text-primary">Transparente.</span>
+              <h1 id="hero-heading" className="mb-6 text-5xl font-extrabold tracking-tight sm:text-6xl md:text-7xl lg:text-8xl">
+                O Brasil em <br />
+                <span className="text-glow animate-text-shimmer bg-gradient-to-r from-emerald-400 via-primary to-emerald-500 bg-clip-text text-transparent">
+                  Inteligência de Dados
+                </span>
               </h1>
-              <p className="text-lg leading-8 text-muted-foreground">
-                Indicadores econômicos do BCB e IBGE, votações da Câmara e Senado, dossiês de políticos e verificação de informações — tudo com fonte oficial rastreável.
+              <p className="mx-auto max-w-2xl text-lg leading-relaxed text-muted-foreground/80 md:text-xl">
+                A plataforma definitiva de transparência. Monitore indicadores do BCB, IBGE, votações no Congresso e dossiês investigativos de políticos com fontes rastreáveis.
               </p>
-              <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-                <Button asChild size="lg">
-                  <Link to="/explorar">Explorar dados</Link>
+              <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
+                <Button asChild size="lg" className="h-12 px-8 bg-primary text-primary-foreground hover:shadow-lg hover:shadow-primary/20 transition-all duration-300">
+                  <Link to="/explorar">Explorar o Radar</Link>
                 </Button>
-                <Button asChild variant="outline" size="lg">
-                  <Link to="/politicos">Ver políticos</Link>
+                <Button asChild variant="outline" size="lg" className="h-12 px-8 border-white/10 bg-white/5 backdrop-blur-md hover:bg-white/10 transition-all">
+                  <Link to="/politicos">Dossiês Investigativos</Link>
                 </Button>
               </div>
             </div>
@@ -299,24 +306,35 @@ export default function Index() {
           </div>
         </section>
 
-        {/* Ações Rápidas */}
-        <section className="py-12 md:py-16" aria-labelledby="acoes-heading">
+        {/* Ações Rápidas Premium */}
+        <section className="py-20 md:py-32" aria-labelledby="acoes-heading">
           <div className="mx-auto max-w-7xl px-4 md:px-6">
-            <h2 id="acoes-heading" className="mb-8 text-2xl font-bold sm:text-3xl">
-              Explore o TRANSPARÊNCIABR
-            </h2>
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+            <div className="mb-12 text-center md:text-left">
+              <h2 id="acoes-heading" className="text-3xl font-bold md:text-4xl">
+                Inteligência e Transparência
+              </h2>
+              <p className="mt-2 text-muted-foreground">Ferramentas avançadas de controle social para cidadãos e investidores.</p>
+            </div>
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
               {quickActions.map((action) => (
                 <Link
                   key={action.href}
                   to={action.href}
-                  className="group flex flex-col items-center gap-3 rounded-xl border border-border bg-card p-5 text-center transition hover:border-primary/50 hover:bg-secondary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:p-8"
+                  className="glass-card group relative overflow-hidden rounded-2xl p-8 transition-all duration-500 hover:-translate-y-2 hover:shadow-2xl hover:shadow-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   aria-label={action.label}
                 >
-                  <span className="text-primary transition group-hover:scale-110">{action.icon}</span>
+                  <div className="absolute -right-4 -top-4 text-primary opacity-5 transition-all group-hover:scale-150">
+                    {action.icon}
+                  </div>
+                  <div className="mb-6 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary transition-all group-hover:bg-primary group-hover:text-primary-foreground">
+                    {action.icon}
+                  </div>
                   <div>
-                    <p className="font-semibold text-foreground">{action.label}</p>
-                    <p className="mt-1 text-xs text-muted-foreground">{action.desc}</p>
+                    <p className="text-lg font-bold text-foreground">{action.label}</p>
+                    <p className="mt-2 text-sm leading-relaxed text-muted-foreground/80">{action.desc}</p>
+                  </div>
+                  <div className="mt-6 flex items-center text-xs font-semibold text-primary opacity-0 transition-all group-hover:opacity-100">
+                    Acessar módulo <span className="ml-2">→</span>
                   </div>
                 </Link>
               ))}

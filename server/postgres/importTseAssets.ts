@@ -1,179 +1,153 @@
+import "dotenv/config";
+import axios from "axios";
+import AdmZip from "adm-zip";
 import { getPgPool } from "./client";
 
-const UFS = [
-  "AC", "AL", "AM", "AP", "BA", "CE", "DF", "ES", "GO", "MA", "MG", "MS", "MT",
-  "PA", "PB", "PE", "PI", "PR", "RJ", "RN", "RO", "RR", "RS", "SC", "SE", "SP", "TO"
-];
+const [electionYearRaw] = process.argv.slice(2);
+const electionYear = electionYearRaw || "2022";
+const TSE_ZIP_URL = `https://cdn.tse.jus.br/estatistica/sead/odsele/bem_candidato/bem_candidato_${electionYear}.zip`;
 
-// Helper to normalize names for comparison
-function normalizeName(name: string | null | undefined): string {
-  if (!name) return "";
-  return name
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, "");
-}
+async function importAssets() {
+  console.log(`[TSE] Iniciando importação de patrimônios para o ano ${electionYear}...`);
+  console.log(`[TSE] Baixando ${TSE_ZIP_URL}`);
 
-function formatCurrency(value: number): string {
-  return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
-}
-
-async function fetchJsonSafely(url: string, retries = 2) {
-  for (let i = 0; i <= retries; i++) {
-    try {
-      const res = await fetch(url, {
-        headers: {
-          'Accept': 'application/json',
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' // bypass simple blocks
-        }
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return await res.json();
-    } catch (e) {
-      if (i === retries) {
-        console.warn(`[TSE] Failed to fetch ${url}: ${e}`);
-        return null;
-      }
-      await new Promise(r => setTimeout(r, 1000 * (i + 1)));
-    }
-  }
-}
-
-export async function runTseAssetsImport() {
-  console.log(`[TSE Import] Starting TSE Assets sync for 2022 Federal Elections...`);
   const pool = getPgPool();
-  let matchedCount = 0;
-  let updatedCount = 0;
+  try {
+    const res = await axios.get(TSE_ZIP_URL, {
+      responseType: "arraybuffer",
+      timeout: 120000,
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko)",
+        Accept: "*/*",
+      },
+    });
 
-  for (const uf of UFS) {
-    console.log(`\n[TSE Import] Processing State: ${uf}`);
+    console.log(`[TSE] Download concluído. Processando arquivo ZIP...`);
+    const zip = new AdmZip(res.data);
+    const entries = zip.getEntries();
     
-    // Fetch Federal Deputies (6) and Senators (5)
-    const [deputadosReq, senadoresReq] = await Promise.all([
-      fetchJsonSafely(`https://divulgacandcontas.tse.jus.br/divulga/rest/v1/candidatura/listar/2022/${uf}/2040602022/6/candidatos`),
-      fetchJsonSafely(`https://divulgacandcontas.tse.jus.br/divulga/rest/v1/candidatura/listar/2022/${uf}/2040602022/5/candidatos`)
-    ]);
+    const targetFile = `bem_candidato_${electionYear}_BRASIL.csv`;
+    const csvEntry = entries.find((e) => e.entryName === targetFile);
 
-    const candidates = [
-      ...(deputadosReq?.candidatos || []),
-      ...(senadoresReq?.candidatos || [])
-    ];
-
-    if (candidates.length === 0) {
-      console.log(`[TSE Import] No candidates found or API error for ${uf}. Skipping...`);
-      continue;
+    if (!csvEntry) {
+      throw new Error(`Arquivo ${targetFile} não encontrado no ZIP do TSE.`);
     }
 
-    // Build a lookup map of normalized name -> candidate
-    const candidateMap = new Map();
-    for (const cand of candidates) {
-      const normFull = normalizeName(cand.nomeCompleto);
-      const normUrna = normalizeName(cand.nomeUrna);
-      if (normFull) candidateMap.set(normFull, cand);
-      if (normUrna && normUrna !== normFull) candidateMap.set(normUrna, cand);
+    const content = csvEntry.getData().toString("latin1");
+    const lines = content.split(/\r?\n/);
+    
+    if (lines.length < 2) {
+      console.log(`[TSE] Arquivo CSV vazio.`);
+      return;
     }
 
-    // Fetch politicians in our DB for this UF
-    const pgPoliticiansRes = await pool.query(
-      `SELECT id, display_name, full_name, slug 
-       FROM politicians 
-       WHERE state = $1 AND source_house IN ('camara', 'senado')`,
-      [uf]
-    );
+    const headerParts = lines[0].split(";").map((h) => h.replace(/^"|"$/g, ""));
+    const sqCandidatoIndex = headerParts.indexOf("SQ_CANDIDATO");
+    const vrBemIndex = headerParts.indexOf("VR_BEM_CANDIDATO");
 
-    const ufPoliticians = pgPoliticiansRes.rows;
-    console.log(`[TSE Import] Found ${ufPoliticians.length} politicians in DB for ${uf}. Matching...`);
+    if (sqCandidatoIndex === -1 || vrBemIndex === -1) {
+      throw new Error(`Índices esperados (SQ_CANDIDATO, VR_BEM_CANDIDATO) não encontrados no CSV.`);
+    }
 
-    for (const pol of ufPoliticians) {
-      const normFull = normalizeName(pol.full_name);
-      const normUrna = normalizeName(pol.display_name);
+    // Accumulate value per candidate
+    const assetsBySq = new Map<string, number>();
 
-      let matchedCand = candidateMap.get(normFull) || candidateMap.get(normUrna);
+    let processedCount = 0;
+    for (let i = 1; i < lines.length; i++) {
+      const line = lines[i].trim();
+      if (!line) continue;
+      
+      const parts = line.split(";").map((p) => p.replace(/^"|"$/g, ""));
+      const sqCandidato = parts[sqCandidatoIndex];
+      const vrBemStr = parts[vrBemIndex];
+      
+      if (!sqCandidato || !vrBemStr) continue;
 
-      // If strict match fails, try a fuzzy match:
-      // (sometimes DB full_name is truncated or missing Middle Names, so we check if DB name is contained in TSE name)
-      if (!matchedCand && normFull.length > 10) {
-        for (const [key, cand] of candidateMap.entries()) {
-          if (key.includes(normFull) || normFull.includes(key)) {
-            matchedCand = cand;
-            break;
-          }
+      // VR_BEM_CANDIDATO is typically "150000,00"
+      const vrBem = parseFloat(vrBemStr.replace(",", "."));
+      if (isNaN(vrBem)) continue;
+
+      const current = assetsBySq.get(sqCandidato) || 0;
+      assetsBySq.set(sqCandidato, current + vrBem);
+      processedCount++;
+    }
+
+    console.log(`[TSE] ${processedCount} itens patrimoniais processados, agrupados em ${assetsBySq.size} candidatos.`);
+    
+    // Now bulk import into DB for politicians that map to these external_ids
+    const sqs = Array.from(assetsBySq.keys());
+    console.log(`[TSE] Mapeando contra políticos do nosso banco de dados...`);
+    
+    // Limit to chunks because of SQL param limit (65535 parameters max)
+    const chunkSize = 2000;
+    let mappedCount = 0;
+    const mappedToInsert: { polId: number; total: number; sourceUrl: string }[] = [];
+
+    for (let i = 0; i < sqs.length; i += chunkSize) {
+      const chunkSqs = sqs.slice(i, i + chunkSize);
+      
+      const politiciansRes = await pool.query<{id: number, external_id: string}>(`
+        SELECT id, external_id FROM politicians 
+        WHERE source IN ('tse_consulta_cand_2022', 'tse_consulta_cand_2024') 
+        AND external_id = ANY($1)
+      `, [chunkSqs]);
+
+      for (const row of politiciansRes.rows) {
+        if (row.external_id) {
+          const total = assetsBySq.get(row.external_id) || 0;
+          mappedToInsert.push({
+            polId: row.id,
+            total,
+            sourceUrl: `${TSE_ZIP_URL}#${row.external_id}`
+          });
         }
       }
+    }
 
-      if (matchedCand) {
-        matchedCount++;
+    console.log(`[TSE] Foram encontrados ${mappedToInsert.length} políticos correspondentes.`);
+
+    if (mappedToInsert.length > 0) {
+      // First clean old assets for these politicians + year
+      const polIds = mappedToInsert.map(m => m.polId);
+      await pool.query(`DELETE FROM politician_assets WHERE asset_year = $1 AND politician_id = ANY($2)`, [Number(electionYear), polIds]);
+      
+      // Bulk insert
+      const insertVals: any[] = [];
+      const insertParams: any[] = [];
+      let paramCounter = 1;
+      
+      // PostgreSQL limit is 65535, we use 4 params per row = 16383 rows max per batch
+      const maxRowsPerBatch = 15000;
+      for (let i = 0; i < mappedToInsert.length; i++) {
+        const p = mappedToInsert[i];
+        insertVals.push(`($${paramCounter}, $${paramCounter+1}, $${paramCounter+2}, $${paramCounter+3})`);
+        insertParams.push(p.polId, Number(electionYear), p.total, p.sourceUrl);
+        paramCounter += 4;
         
-        // Let's fetch the detail for this candidate (which includes assets/bens)
-        const detailUrl = `https://divulgacandcontas.tse.jus.br/divulga/rest/v1/candidatura/buscar/2022/${uf}/2040602022/candidato/${matchedCand.id}`;
-        const candDetail = await fetchJsonSafely(detailUrl);
-
-        if (candDetail && candDetail.bens && candDetail.totalDeBens !== undefined) {
+        if (insertVals.length === maxRowsPerBatch || i === mappedToInsert.length - 1) {
+          await pool.query(`
+            INSERT INTO politician_assets (politician_id, asset_year, declared_total, source_url)
+            VALUES ${insertVals.join(", ")}
+          `, insertParams);
           
-          let resumoTse = `Declarou ao TSE um total de ${formatCurrency(candDetail.totalDeBens)} em bens no ano de 2022.`;
-          if (candDetail.totalDeBens === 0) {
-             resumoTse = "Declarou ao TSE que não possui bens a declarar no ano de 2022.";
-          }
-
-          const bensTop = candDetail.bens
-            .sort((a: any, b: any) => b.valor - a.valor)
-            .slice(0, 10);
-
-          const itensPatrimonio = bensTop.map((bem: any) => ({
-            label: bem.descricaoDeTipoDeBem || "Ativo financeiro / Bem patrimonial",
-            descricao: bem.descricao?.substring(0, 150) || "Sem descrição",
-            value: formatCurrency(bem.valor),
-            origemDados: "TSE - DivulgaCandContas",
-            confiabilidade: "alta"
-          }));
-
-          const patrimonioDeclaradoPayload = {
-            status: "available",
-            resumo: resumoTse,
-            itens: itensPatrimonio
-          };
-
-          // Also pull Campaign Donations if we easily can (TSE endpoint for donations exists, but let's stick to the main detail data given this is Assets backfill. If they have 'gastoCampanha' or similar in candDetail we can use it)
-          const updateQuery = `
-            UPDATE politicians 
-            SET
-               detail_json = jsonb_set(
-                  COALESCE(detail_json, '{}'::jsonb), 
-                  '{patrimonioDeclarado}', 
-                  $1::jsonb
-               ),
-               external_id = COALESCE(external_id, $2)
-            WHERE id = $3
-          `;
-
-          await pool.query(updateQuery, [
-            JSON.stringify(patrimonioDeclaradoPayload),
-            String(matchedCand.id),
-            pol.id
-          ]);
-          
-          updatedCount++;
-          process.stdout.write("."); // progress indicator
-        } else {
-           process.stdout.write("v"); // value empty
+          insertVals.length = 0;
+          insertParams.length = 0;
+          paramCounter = 1;
         }
-      } else {
-         process.stdout.write("x"); // miss
       }
-      // slight delay to not kill TSE
-      await new Promise(r => setTimeout(r, 100));
+      mappedCount = mappedToInsert.length;
     }
-  }
 
-  console.log(`\n\n[TSE Import] Sync complete!`);
-  console.log(`Matched politicians: ${matchedCount}`);
-  console.log(`Successfully updated with assets: ${updatedCount}`);
-  process.exit(0);
+    console.log(`[TSE] Importação finalizada com sucesso! Salvos dados de bens de ${mappedCount} políticos.`);
+  } catch (error) {
+    console.error("[TSE] Erro crítico:", error);
+  } finally {
+    const end = performance.now();
+    console.log(`Tempo de execução: ${(end / 1000).toFixed(2)}s`);
+  }
 }
 
-// Auto-run if executed directly
-runTseAssetsImport().catch(err => {
-  console.error("Fatal error:", err);
+importAssets().catch((err) => {
+  console.error("Unhandeled falha na importacao do TSE:", err);
   process.exit(1);
 });

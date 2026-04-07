@@ -28,6 +28,7 @@ import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
+import { InteractiveMap } from "@/components/InteractiveMap";
 
 type SourceKind = "oficial" | "estimado" | "ia" | "alerta" | "editorial";
 
@@ -460,6 +461,36 @@ const radarData: Record<string, RadarState> = {
   },
 };
 
+const stateCoords: Record<string, [number, number]> = {
+  SP: [-23.5505, -46.6333],
+  RJ: [-22.9068, -43.1729],
+  DF: [-15.7938, -47.8828],
+  MG: [-19.9167, -43.9345],
+  RS: [-30.0331, -51.2300],
+  BA: [-12.9714, -38.5014],
+  AM: [-3.1190, -60.0217],
+  AC: [-9.9747, -67.8111],
+  AL: [-9.6658, -35.7350],
+  AP: [0.0340, -51.0660],
+  CE: [-3.7172, -38.5433],
+  ES: [-20.3155, -40.3128],
+  GO: [-16.6869, -49.2648],
+  MA: [-2.5307, -44.3068],
+  MS: [-20.4428, -54.6464],
+  MT: [-15.6010, -56.0974],
+  PA: [-1.4550, -48.4902],
+  PB: [-7.1153, -34.8611],
+  PE: [-8.0578, -34.8830],
+  PI: [-5.0920, -42.8038],
+  PR: [-25.4284, -49.2733],
+  RN: [-5.7945, -35.2110],
+  RO: [-8.7612, -63.9039],
+  RR: [2.8235, -60.6758],
+  SC: [-27.5954, -48.5491],
+  SE: [-10.9111, -37.0717],
+  TO: [-10.2491, -48.3243],
+};
+
 const citiesByState: Record<string, string[]> = {
   SP: ["Sao Paulo", "Campinas", "Sorocaba", "Sao Bernardo do Campo"],
   RJ: ["Rio de Janeiro", "Niteroi", "Nova Iguacu", "Duque de Caxias"],
@@ -744,6 +775,19 @@ export default function RadarRegional() {
                       <div className="flex items-center justify-between text-xs uppercase tracking-[0.22em] text-cyan-100/70">
                         <span>Lat/Long sync</span>
                         <span>{data.latLong}</span>
+                      </div>
+
+                      <div className="w-full h-[250px] rounded-2xl overflow-hidden border border-slate-700/50">
+                        <InteractiveMap 
+                          center={stateCoords[selectedState] || stateCoords.SP} 
+                          zoom={6}
+                          markers={data.works.map(w => ({
+                            position: [stateCoords[selectedState][0] + (Math.random() - 0.5) * 0.5, stateCoords[selectedState][1] + (Math.random() - 0.5) * 0.5],
+                            title: w.nome,
+                            description: `${w.valor} | ${w.orgao}`,
+                            type: w.status === 'Critico' ? 'alerta' : 'obra'
+                          }))}
+                        />
                       </div>
 
                       <div className="grid grid-cols-3 gap-3">

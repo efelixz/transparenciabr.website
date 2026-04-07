@@ -50,6 +50,43 @@ type ResolveOptions = {
   idPolitico?: string | number | null;
   persist?: boolean;
   sourceSlug?: string | null;
+  state?: string | null;
+};
+
+const UF_ASSEMBLY_DOMAINS: Record<string, string> = {
+  "AC": "al.ac.leg.br",
+  "AL": "al.al.leg.br",
+  "AM": "sapl.al.am.leg.br",
+  "AP": "al.ap.gov.br",
+  "BA": "al.ba.gov.br",
+  "CE": "al.ce.gov.br",
+  "DF": "cl.df.gov.br",
+  "ES": "al.es.gov.br",
+  "GO": "portal.al.go.leg.br",
+  "MA": "al.ma.leg.br",
+  "MG": "almg.gov.br",
+  "MS": "assembleia.ms.gov.br",
+  "MT": "al.mt.gov.br",
+  "PA": "alepa.pa.gov.br",
+  "PB": "al.pb.leg.br",
+  "PE": "alepe.pe.gov.br",
+  "PI": "al.pi.leg.br",
+  "PR": "assembleia.pr.leg.br",
+  "RJ": "alerj.rj.gov.br",
+  "RN": "al.rn.leg.br",
+  "RO": "al.ro.leg.br",
+  "RR": "al.rr.leg.br",
+  "RS": "al.rs.gov.br",
+  "SC": "alesc.sc.gov.br",
+  "SE": "aleselegis.al.se.leg.br",
+  "SP": "al.sp.gov.br",
+  "TO": "al.to.leg.br",
+};
+
+const CITY_COUNCIL_DOMAINS: Record<string, Record<string, string>> = {
+  "AC": {
+    "RIO BRANCO": "riobranco.ac.leg.br"
+  }
 };
 
 const OFFICIAL_DOMAINS = [
@@ -78,12 +115,37 @@ function sanitizeInput(value: string, fallback: string) {
   return cleaned.slice(0, 180);
 }
 
-function buildPrimaryQuery(cargo: string, nomeCompleto: string) {
+function buildPrimaryQuery(cargo: string, nomeCompleto: string, state?: string | null) {
+  const isDeputadoEstadual = cargo.toLowerCase().includes("deputado estadual");
+  const isVereador = cargo.toLowerCase().includes("vereador");
+
+  if (isDeputadoEstadual && state) {
+    const domain = UF_ASSEMBLY_DOMAINS[state.toUpperCase()];
+    if (domain) {
+      return `${cargo} ${nomeCompleto} site:${domain}`;
+    }
+  }
+
+  // Experimental fallback base for known city councils
+  if (isVereador && state) {
+    const cityMap = CITY_COUNCIL_DOMAINS[state.toUpperCase()];
+    // Sem a cidade exata na options, tentamos mapear se soubermos a baseEleitoral. No momento não temos, mas serve de extensão futura.
+    // Vamos checar pelo menos a capital do AC conforme o link fornecido
+    if (cityMap && state.toUpperCase() === "AC") {
+       return `${cargo} ${nomeCompleto} site:${cityMap["RIO BRANCO"]}`;
+    }
+  }
+
   return `${cargo} ${nomeCompleto}`.trim();
 }
 
-function buildFallbackQueries(nomeCompleto: string) {
-  return [`${nomeCompleto} político`, `${nomeCompleto} foto oficial`, `${nomeCompleto} candidato`];
+function buildFallbackQueries(nomeCompleto: string, cargo: string) {
+  return [
+    `${cargo} ${nomeCompleto}`.trim(), 
+    `${nomeCompleto} político`, 
+    `${nomeCompleto} foto oficial`, 
+    `${nomeCompleto} candidato`
+  ];
 }
 
 function cacheKeyForQuery(query: string, idPolitico: string | null) {
@@ -547,7 +609,7 @@ export async function resolvePhotoByCargoAndNome(
   const nomeCompleto = sanitizeInput(nomeCompletoInput, "Nao informado");
   const cargo = sanitizeInput(cargoInput, "Nao informado");
   const idPolitico = options.idPolitico != null ? String(options.idPolitico) : null;
-  const query = buildPrimaryQuery(cargo, nomeCompleto);
+  const query = buildPrimaryQuery(cargo, nomeCompleto, options.state);
   const requestId = crypto.randomUUID();
   const startedAt = Date.now();
 
@@ -591,7 +653,7 @@ export async function resolvePhotoByCargoAndNome(
     return fromCache;
   }
 
-  const allQueries = [query, ...buildFallbackQueries(nomeCompleto)];
+  const allQueries = [query, ...buildFallbackQueries(nomeCompleto, cargo)];
 
   let winner: PhotoSearchResult = {
     id_politico: idPolitico,
@@ -777,6 +839,7 @@ export async function processQueuedPhotoSearchJobs(batchSize = 100) {
     display_name: string | null;
     full_name: string | null;
     office_title: string | null;
+    state: string | null;
   };
 
   let jobs: JobRow[] = [];
@@ -785,7 +848,7 @@ export async function processQueuedPhotoSearchJobs(batchSize = 100) {
     await client.query("BEGIN");
     const result = await client.query<JobRow>(
       `
-        SELECT ej.id, ej.politician_id, ej.attempts, p.slug, p.display_name, p.full_name, p.office_title
+        SELECT ej.id, ej.politician_id, ej.attempts, p.slug, p.display_name, p.full_name, p.office_title, p.state
         FROM enrichment_jobs ej
         INNER JOIN politicians p ON p.id = ej.politician_id
         WHERE ej.status = 'queued'
@@ -838,6 +901,7 @@ export async function processQueuedPhotoSearchJobs(batchSize = 100) {
             idPolitico: job.politician_id,
             persist: true,
             sourceSlug: job.slug,
+            state: job.state,
           });
 
           if (result.image_url) {
