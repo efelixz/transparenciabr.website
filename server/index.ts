@@ -36,6 +36,7 @@ import {
   postRunEnrichmentWorker,
   getAutomationJobs,
   getHealthMetrics,
+  getAiSummaryMetrics,
   getSystemLogs,
 } from "./routes/infra";
 import { registerScoringRoutes } from "./scoring/scoring-routes";
@@ -98,6 +99,7 @@ export function createServer() {
   app.post("/api/infra/profile-cache/refresh", postRefreshProfileCache);
   app.get("/api/infra/automation/jobs", getAutomationJobs);
   app.get("/api/infra/health/metrics", getHealthMetrics);
+  app.get("/api/infra/ai/summary-metrics", getAiSummaryMetrics);
   app.get("/api/infra/logs", getSystemLogs);
 
   app.get("/api/demo", handleDemo);

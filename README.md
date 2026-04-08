@@ -1,191 +1,339 @@
-# TransBrasil
+# TRANSPARENCIABR - Documentacao Completa Unificada
 
-## Rodando em desenvolvimento
+Este documento e a referencia unica do projeto para produto, engenharia, operacao e colaboracao.
 
-Este projeto roda frontend e backend em processos separados no desenvolvimento:
+## 1. O que e o projeto
 
-- Frontend (Vite): `http://localhost:8080`
-- Backend (Express API): `http://localhost:3001`
+TRANSPARENCIABR e uma plataforma de transparencia publica que consolida dados de politicos, votacoes, contratos, processos e indicadores para facilitar o acompanhamento cidadao com leitura simples, rapida e auditavel.
 
-O frontend usa proxy para `/api/*`, então os `fetch('/api/...')` continuam funcionando sem mudança no client.
+## 2. Missao
+
+Transformar dados publicos dispersos e tecnicos em informacao confiavel, compreensivel e acionavel para qualquer pessoa.
+
+## 3. Visao de produto
+
+- Exibir dados politicos com contexto e rastreabilidade.
+- Reduzir friccao para fiscalizacao publica.
+- Unificar fontes oficiais em uma experiencia unica (perfil, votacoes, escandalos, radar regional e economia).
+
+## 4. Stack e arquitetura
+
+- Frontend: React 18, React Router 6, Vite, Tailwind.
+- Backend: Express + TypeScript.
+- Dados: PostgreSQL como base principal.
+- Cache: Redis opcional.
+- IA: Gemini/OpenAI-like pipeline via modulo de sumarizacao com fallback deterministico.
+
+Arquitetura em alto nivel:
+
+- Cliente SPA em [client/App.tsx](client/App.tsx).
+- Servidor e rotas em [server/index.ts](server/index.ts).
+- Pipeline de IA em [server/ai/ai-summarizer.ts](server/ai/ai-summarizer.ts) e [server/ai/narrative-summary.ts](server/ai/narrative-summary.ts).
+- Roadmap vivo consolidado neste proprio README (seção 14).
+
+## 5. Como instalar
+
+Pre-requisitos:
+
+- Node.js 20+.
+- Corepack habilitado.
+- PostgreSQL (recomendado para ambiente real de dev).
+- Redis opcional.
+
+Instalacao:
+
+```bash
+corepack pnpm install
+```
+
+## 6. Configuracao de ambiente
+
+Variaveis minimas:
+
+```bash
+DB_PROVIDER=postgres
+POSTGRES_URL=postgresql://transbrasil:transbrasil@127.0.0.1:5432/transbrasil
+REDIS_ENABLED=false
+REDIS_URL=redis://127.0.0.1:6379
+```
+
+Para IA de resumo narrativo:
+
+```bash
+GOOGLE_GEMINI_API_KEY=coloque_sua_chave
+AI_SUMMARY_MODEL=gemini-1.5-flash
+
+# estimativas de custo por 1M tokens (ajuste conforme provedor)
+AI_INPUT_COST_USD_PER_1M=0.2
+AI_OUTPUT_COST_USD_PER_1M=0.6
+```
+
+Observacao:
+
+- Sem `GOOGLE_GEMINI_API_KEY`, o sistema usa fallback deterministico para manter resposta estavel.
+
+## 7. Como rodar o projeto
+
+Desenvolvimento completo (frontend + backend):
+
+```bash
+corepack pnpm dev
+```
+
+Somente frontend:
+
+```bash
+corepack pnpm run dev:client
+```
+
+Somente backend:
+
+```bash
+corepack pnpm run dev:server
+```
+
+Build e execucao:
+
+```bash
+corepack pnpm build
+corepack pnpm start
+```
+
+Typecheck e testes:
+
+```bash
+corepack pnpm typecheck
+corepack pnpm test
+```
+
+## 8. Login para testes
+
+Credencial administrativa de desenvolvimento (fallback no backend):
+
+- Email: `admin@transbrasil.org`
+- Senha: `admin123`
+
+Referencia da regra:
+
+- [server/routes/auth.ts](server/routes/auth.ts)
+
+Importante:
+
+- Este login e apenas para dev/teste.
+- O modulo atual de auth e mock e usa senha sem hash para fluxo local.
+
+## 9. Como usar (fluxo rapido)
+
+1. Abra a home e use a busca para localizar politico.
+2. Entre no perfil do politico para ver dossie, votos e alertas.
+3. Use Escandalos para linha do tempo, documentos e mapa de envolvidos.
+4. Use Radar Regional para comparar indicadores por UF.
+5. Use Economia e Votacoes para contexto macro e legislativo.
+
+## 10. Funcionalidades atuais
+
+- Busca e exploracao de politicos.
+- Perfil detalhado com dados de atuacao, votos, alertas e enriquecimento.
+- Sistema de engajamento (reacoes e comentarios).
+- Escandalos com estrutura de caso, timeline e grafo.
+- Radar regional com indicadores de estado.
+- Modulo de scoring de confiabilidade.
+- Operacao/admin para enriquecimento, cache e observabilidade.
+- Pipeline de IA com validacao, fallback e metadados de custo/latencia.
+
+## 11. Paginas e rotas da aplicacao
+
+Rotas SPA principais:
+
+- `/` Home.
+- `/explorar` Explore.
+- `/politicos` Lista de politicos.
+- `/politicos/:id` Perfil do politico.
+- `/votacoes` Lista de votacoes.
+- `/votacoes/:id` Detalhe da votacao.
+- `/radar-regional` Indicadores regionais.
+- `/verificador` Verificador.
+- `/economia` Modulo de economia.
+- `/escandalos` Casos e dossies.
+- `/escandalos/:id` Detalhe de caso.
+- `/login`, `/criar-conta`, `/recuperar-conta` Fluxo de autenticacao.
+- `/admin`, `/admin/backfill` Operacao e backfill.
+- `/termos`, `/privacidade` Juridico.
+
+Fonte de verdade das rotas:
+
+- [client/App.tsx](client/App.tsx)
+
+## 12. APIs principais
+
+Base:
+
+- `GET /api/ping`
+
+Politicos:
+
+- `GET /api/politicos`
+- `GET /api/politicos/:slug`
+- `GET /api/politicos/:slug/votos`
+- `GET /api/politicos/:slug/alertas`
+- `GET /api/politicos/cobertura-exercicio`
+
+Escandalos:
+
+- `GET /api/scandals`
+- `GET /api/scandals/:slug`
+
+Dossie e enriquecimento:
+
+- `POST /api/dossier/enrich/:slug`
+- `POST /api/dossier/enrich-batch`
+- `POST /api/dossier/enrich-all`
+
+Infra/operacao:
+
+- `GET /api/infra/status`
+- `GET /api/infra/cache/metrics`
+- `GET /api/infra/ai/summary-metrics?limit=500`
+- `POST /api/infra/cache/namespace/bump`
+- `POST /api/infra/enrichment/run-worker`
+
+Auth/engajamento:
+
+- `POST /api/auth/register`
+- `POST /api/auth/login`
+- `POST /api/engagement/reactions`
+- `POST /api/engagement/comments`
+
+Referencia de montagem das rotas:
+
+- [server/index.ts](server/index.ts)
+
+## 13. Dados externos e integracoes
+
+Fontes principais:
+
+- Camara dos Deputados (dadosabertos).
+- Senado Federal (dados legislativos e parlamentares).
+- TSE (candidaturas, patrimonio e doacoes 2022/2024).
+- Portal da Transparencia/CGU (ex.: CEIS/CNEP).
+- PNCP (contratos e licitacoes).
+- CNJ DataJud (eventos judiciais).
+- SICONFI/Tesouro (indicadores macro).
+- RSS/News para contexto de noticias.
+
+Scripts de ingestao e jobs estao em `server/postgres/*` e tarefas `db:pg:*` no [package.json](package.json).
+
+## 14. Roadmap consolidado
+
+Fase 1 - Backend e integracao de dados: concluida.
+
+Fase 2 - Engajamento: concluida.
+
+Fase 3 - Dossie completo:
+
+- 3.1 e 3.2 concluidas.
+- 3.3 concluida.
+- 3.4 em hardening de qualidade de IA (validacao, fallback, custo, latencia e operacao).
+
+Fase 4 - Escandalos e CPIs:
+
+- Backend e UI base concluidos (estrutura de casos e grafos entregues).
+- Proxima evolucao: filtros avancados de grafo, legenda de evidencia e drill-down.
+
+Fase 5 - Radar regional: concluida.
+
+Detalhamento oficial:
+
+- Consolidado neste proprio README (seção 14).
+
+## 15. Checklist operacional
+
+Checklist de setup local:
+
+- [ ] Instalar dependencias com `corepack pnpm install`.
+- [ ] Configurar variaveis de ambiente.
+- [ ] Rodar migracao com `corepack pnpm run db:pg:migrate`.
+- [ ] Subir app com `corepack pnpm dev`.
+- [ ] Validar `GET /api/ping`.
+
+Checklist antes de commit:
+
+- [ ] `corepack pnpm typecheck` sem erros.
+- [ ] `corepack pnpm test` sem falhas.
+- [ ] Revisar mudancas em docs quando impactar produto/API.
+
+Checklist pre-release:
+
+- [ ] Verificar status de cache e infraestrutura em `/api/infra/status`.
+- [ ] Validar jobs de enriquecimento.
+- [ ] Validar metricas de latencia e fallback de IA.
+
+## 16. Criterios de aceite da IA (Fase 3.4)
+
+- Prompt estruturado com resposta JSON.
+- Validacao automatica de tamanho, neutralidade e cobertura minima factual.
+- Fallback deterministico para indisponibilidade/saida invalida.
+- Persistencia de metadados de execucao (`latencyMs`, estimativa de tokens e custo).
+- Testes automatizados de aceite do resumo narrativo.
+
+Referencias:
+
+- [server/ai/ai-summarizer.ts](server/ai/ai-summarizer.ts)
+- [server/ai/narrative-summary.ts](server/ai/narrative-summary.ts)
+- [server/ai/narrative-summary.spec.ts](server/ai/narrative-summary.spec.ts)
+
+## 17. Proximos passos e proximas funcionalidades
+
+Prioridade alta:
+
+- Definir SLO de latencia p95 para IA e monitoramento continuo.
+- Definir teto de custo mensal por geracao com alertas.
+- Rodar avaliacao amostral de qualidade para reduzir fallback e elevar score medio.
+
+Prioridade media:
+
+- Evoluir visualizacao de grafos de escandalos (filtros, legenda, drill-down).
+- Expandir cobertura de dados municipais e normalizacao cruzada de entidades.
+- Endurecer autenticacao para producao (hash de senha, sessao/JWT robusto, controles de acesso).
+
+## 18. Dicas de GitHub para o time
+
+Fluxo recomendado:
+
+1. Criar branch por tema (`feat/*`, `fix/*`, `docs/*`, `chore/*`).
+2. Commits pequenos e objetivos, com mensagem descritiva.
+3. Abrir PR com contexto: problema, solucao, impacto e teste executado.
+4. Sempre anexar checklist do que foi validado localmente.
+
+Padrao de PR:
+
+- Resumo da mudanca.
+- Evidencia de teste (`typecheck`, `test`, teste manual).
+- Riscos e rollback.
+- Itens de documentacao atualizados.
+
+## 19. Troubleshooting rapido
+
+`pnpm` nao reconhecido no Windows:
 
 ```bash
 corepack pnpm install
 corepack pnpm dev
 ```
 
-Depois disso, abra:
+Porta 8080 ocupada:
 
-```text
-http://localhost:8080
-```
+- O Vite troca automaticamente para outra porta (ex.: 8081).
 
-O backend fica disponível em porta própria, por exemplo:
+Falha de resumo IA:
 
-```text
-GET http://localhost:3001/api/ping
-```
+- Verifique `GOOGLE_GEMINI_API_KEY`.
+- Sem chave, o fallback deterministico continua funcionando.
 
-Endpoints úteis do módulo político:
+## 20. Referencias essenciais
 
-```text
-GET /api/politicos?activeOnly=true
-GET /api/politicos/cobertura-exercicio
-GET /api/politicos/cargos-em-exercicio?officeCode=vereador
-```
-
-## PostgreSQL + Redis (base da nova arquitetura)
-
-O projeto continua compatível com SQLite, mas já possui a base para operar com PostgreSQL e cache Redis.
-
-### Variáveis de ambiente
-
-```bash
-DB_PROVIDER=sqlite # sqlite ou postgres
-
-# PostgreSQL
-POSTGRES_URL=postgresql://transbrasil:transbrasil@127.0.0.1:5432/transbrasil
-# Alternativa sem URL única:
-# POSTGRES_HOST=127.0.0.1
-# POSTGRES_PORT=5432
-# POSTGRES_USER=transbrasil
-# POSTGRES_PASSWORD=transbrasil
-# POSTGRES_DB=transbrasil
-
-# Redis (opcional)
-REDIS_ENABLED=false
-REDIS_URL=redis://127.0.0.1:6379
-```
-
-### Aplicar schema PostgreSQL
-
-```bash
-npm run db:pg:migrate
-```
-
-### Bootstrap de dados legados
-
-O fluxo de bootstrap a partir de SQLite foi desativado no modo PostgreSQL-only.
-
-### Refresh do cache materializado de perfil
-
-```bash
-npm run db:pg:profile-cache:refresh
-```
-
-### Processar fila de enriquecimento manualmente
-
-```bash
-npm run db:pg:enrichment:run
-```
-
-### Smoke test PostgreSQL
-
-```bash
-npm run test:smoke:postgres
-```
-
-Esse teste valida os caminhos principais com `DB_PROVIDER=postgres` e fallback SQLite desativado em:
-
-- listagem de políticos
-- cargos eletivos em exercício
-- rota de explorar
-
-O schema criado inclui:
-
-- tabela principal `politicians` otimizada para leitura
-- rastreabilidade em `politician_field_values` e `politician_field_attempts`
-- catálogo de fontes (`source_catalog`)
-- auditoria e histórico de score (`politician_score_history`, `politician_score_factors`)
-- ingestão raw (`raw_source_payloads`)
-- fila de enriquecimento (`enrichment_jobs`)
-- cache materializado de perfil (`politician_profile_cache`)
-
-Leitura de politicos (PostgreSQL-only):
-
-- quando `DB_PROVIDER=postgres`, as rotas de politicos usam PostgreSQL como caminho primario
-- em caso de erro de consulta PostgreSQL, o backend responde erro (sem fallback SQLite)
-- requisicoes de detalhe com `enrich=full` continuam usando o pipeline legado para manter compatibilidade durante a migracao
-- os endpoints de cargos eletivos (`/api/politicos/cobertura-exercicio` e `/api/politicos/cargos-em-exercicio`) tambem operam em PostgreSQL-first com fallback para SQLite
-- sempre que a sincronizacao de cargos em exercicio roda, o backend faz bump automatico do namespace `elected-offices`, invalidando cache antigo sem scan
-- no modo PostgreSQL-first, o backend sincroniza automaticamente os dados de cargos de SQLite -> PostgreSQL antes da leitura (com throttle)
-- scoring e indicadores já suportam persistência/consulta PostgreSQL-first mantendo fallback seguro para SQLite quando necessário
-- no pipeline de enriquecimento de perfil, `sync_state`, `source_catalog`, `politician_field_values`, `politician_field_attempts` e updates de `detail_json`/`photo_url` já fazem escrita best-effort em PostgreSQL, preservando SQLite como fallback
-- durante o sync de índice, `parties` e `politicians` (upsert principal de índice) também já realizam escrita best-effort em PostgreSQL para reduzir drift entre bases
-- a semeadura de figuras públicas notáveis também foi ligada ao write best-effort em PostgreSQL (por lote), mantendo SQLite como caminho resiliente
-- o estado de sincronização dos cargos eletivos (`sync_state`) também já é espelhado em PostgreSQL para reduzir divergência operacional
-- quando `DB_PROVIDER=postgres`, a leitura de `sync_state` dos cargos eletivos também tenta PostgreSQL primeiro, com fallback automático para SQLite
-- as sementes TSE (2022 nacional/estadual e 2024 municipal) de `politicians` usadas no fluxo de cargos eletivos também fazem escrita best-effort em PostgreSQL
-- no sincronizador SQLite -> PostgreSQL de cargos eletivos, um fingerprint de conteúdo evita `TRUNCATE + recarga` quando os dados efetivos não mudaram
-- no sincronizador SQLite -> PostgreSQL de cargos eletivos, o fingerprint é o critério primário para decidir recarga (não apenas `MAX(updated_at)`)
-- as rotas de diagnóstico do dossiê (`/api/dossier/field-status` e `/api/dossier/attempts/:slug`) já operam em PostgreSQL-first com fallback para SQLite
-- no módulo de scoring, o fallback para SQLite reduz tentativas repetidas de leitura PostgreSQL quando a conexão está indisponível
-- o resolvedor de campos do dossiê (`server/dossier/dossier-field-resolver.ts`) já tenta PostgreSQL primeiro nas estratégias de aliases e fuzzy, com fallback para SQLite
-- o enriquecedor principal do dossiê (`server/dossier/dossier-enricher.ts`) já tenta PostgreSQL primeiro para busca/persistência e mantém fallback SQLite
-
-### Endpoint de diagnóstico de infraestrutura
-
-```text
-GET /api/infra/status
-```
-
-Esse endpoint informa provedor de banco ativo, status de conexão com PostgreSQL (quando habilitado) e status do Redis.
-
-Endpoints operacionais adicionais (quando `DB_PROVIDER=postgres`):
-
-```text
-GET  /api/infra/enrichment/missing-required?limit=200
-POST /api/infra/enrichment/enqueue-missing?limit=2000
-POST /api/infra/enrichment/run-worker?batchSize=100
-POST /api/infra/profile-cache/refresh
-```
-
-Endpoints de observabilidade de cache:
-
-```text
-GET  /api/infra/cache/metrics
-POST /api/infra/cache/metrics/reset
-GET  /api/infra/cache/namespace?namespace=politicians
-POST /api/infra/cache/namespace/bump?namespace=politicians
-POST /api/infra/cache/namespace/bump?namespaces=politicians,explore,legislative,indicadores
-```
-
-Worker automatico opcional no backend:
-
-```bash
-ENRICHMENT_WORKER_ENABLED=true
-ENRICHMENT_WORKER_INTERVAL_MS=30000
-ENRICHMENT_WORKER_BATCH_SIZE=100
-```
-
-TTL de cache Redis para leituras de politicos (opcional):
-
-```bash
-REDIS_POLITICIANS_LIST_TTL_SECONDS=30
-REDIS_POLITICIANS_DETAIL_TTL_SECONDS=120
-REDIS_POLITICIANS_FACETS_TTL_SECONDS=300
-REDIS_POLITICIANS_RESOLVER_TTL_SECONDS=120
-```
-
-TTL de cache Redis para Explore e Legislativo (opcional):
-
-```bash
-REDIS_EXPLORE_RESULTS_TTL_SECONDS=30
-REDIS_EXPLORE_SUGGESTIONS_TTL_SECONDS=45
-
-REDIS_LEGISLATIVE_LIST_TTL_SECONDS=45
-REDIS_LEGISLATIVE_MATTER_TTL_SECONDS=120
-REDIS_LEGISLATIVE_AGENDA_TTL_SECONDS=60
-REDIS_INDICADORES_TTL_SECONDS=120
-REDIS_ELECTED_OFFICES_COVERAGE_TTL_SECONDS=120
-REDIS_ELECTED_OFFICES_LIST_TTL_SECONDS=120
-
-# throttle da sincronizacao SQLite -> PostgreSQL para cargos eletivos
-PG_ELECTED_OFFICES_SYNC_MIN_INTERVAL_MS=30000
-```
-
-## Observações
-
-- O arquivo `client/pages/RadarRegional.tsx` precisa permanecer em UTF-8.
-- O `vite.config.ts` usa `optimizeDeps.noDiscovery = true` para evitar travamentos e alto consumo de memória no `vite dev`.
-- A cobertura de cargos eletivos em exercício ainda é parcial em volume total, mas já cobre todos os tipos de cargo: Câmara, Senado, TSE 2022 (presidência, governos estaduais, deputado estadual e distrital) e parte do municipal derivado do TSE 2024 já indexado.
+- Documento mestre atual: [README.md](README.md)
+- Roadmap oficial: consolidado neste README (seção 14)
+- Setup tecnico e comandos: [README.md](README.md)
+- Entrada de rotas frontend: [client/App.tsx](client/App.tsx)
+- Entrada de rotas backend: [server/index.ts](server/index.ts)

@@ -250,6 +250,139 @@ function parseNamespace(raw: unknown) {
   return value;
 }
 
+function toNumber(value: unknown): number | null {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function percentile(values: number[], p: number): number | null {
+  if (!values.length) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const idx = Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1));
+  return sorted[idx];
+}
+
+export const getAiSummaryMetrics: RequestHandler = async (req, res) => {
+  if (!requirePostgresProvider(res)) {
+    return;
+  }
+
+  const limitRaw = Number(req.query.limit || 500);
+  const limit = Math.max(10, Math.min(5000, Number.isFinite(limitRaw) ? limitRaw : 500));
+
+  try {
+    const pool = getPgPool();
+    const result = await pool.query(
+      `
+        SELECT
+          slug,
+          updated_at,
+          detail_json -> 'ai_summary_meta' AS summary_meta,
+          detail_json -> 'ai_connections_report_meta' AS connections_meta
+        FROM politicians
+        WHERE detail_json ? 'ai_summary_meta' OR detail_json ? 'ai_connections_report_meta'
+        ORDER BY updated_at DESC NULLS LAST
+        LIMIT $1
+      `,
+      [limit],
+    );
+
+    const summaryLatencies: number[] = [];
+    const summaryQualityScores: number[] = [];
+    let summaryFallbackCount = 0;
+    let summaryCostTotal = 0;
+    let summarySamples = 0;
+
+    const connectionsLatencies: number[] = [];
+    let connectionsFallbackCount = 0;
+    let connectionsCostTotal = 0;
+    let connectionsSamples = 0;
+
+    for (const row of result.rows) {
+      const summaryMeta = row.summary_meta as Record<string, unknown> | null;
+      if (summaryMeta && typeof summaryMeta === "object") {
+        summarySamples += 1;
+        const latency = toNumber(summaryMeta.latencyMs);
+        const quality = toNumber(summaryMeta.qualityScore);
+        const cost = toNumber(summaryMeta.costUsdEstimate);
+        const fallbackUsed = Boolean(summaryMeta.fallbackUsed);
+
+        if (latency !== null) summaryLatencies.push(latency);
+        if (quality !== null) summaryQualityScores.push(quality);
+        if (cost !== null) summaryCostTotal += cost;
+        if (fallbackUsed) summaryFallbackCount += 1;
+      }
+
+      const connectionsMeta = row.connections_meta as Record<string, unknown> | null;
+      if (connectionsMeta && typeof connectionsMeta === "object") {
+        connectionsSamples += 1;
+        const latency = toNumber(connectionsMeta.latencyMs);
+        const cost = toNumber(connectionsMeta.costUsdEstimate);
+        const fallbackUsed = Boolean(connectionsMeta.fallbackUsed);
+
+        if (latency !== null) connectionsLatencies.push(latency);
+        if (cost !== null) connectionsCostTotal += cost;
+        if (fallbackUsed) connectionsFallbackCount += 1;
+      }
+    }
+
+    const avgQuality =
+      summaryQualityScores.length > 0
+        ? Number((summaryQualityScores.reduce((acc, cur) => acc + cur, 0) / summaryQualityScores.length).toFixed(2))
+        : null;
+
+    res.json({
+      window: {
+        rowsAnalyzed: result.rows.length,
+        limit,
+        generatedAt: new Date().toISOString(),
+      },
+      summaryNarrative: {
+        samples: summarySamples,
+        fallbackRatePercent:
+          summarySamples > 0 ? Number(((summaryFallbackCount / summarySamples) * 100).toFixed(2)) : null,
+        quality: {
+          avgScore: avgQuality,
+          samples: summaryQualityScores.length,
+        },
+        latencyMs: {
+          p50: percentile(summaryLatencies, 50),
+          p95: percentile(summaryLatencies, 95),
+          p99: percentile(summaryLatencies, 99),
+          samples: summaryLatencies.length,
+        },
+        estimatedCostUsd: {
+          total: Number(summaryCostTotal.toFixed(6)),
+          avgPerGeneration:
+            summarySamples > 0 ? Number((summaryCostTotal / summarySamples).toFixed(6)) : null,
+        },
+      },
+      connectionsReport: {
+        samples: connectionsSamples,
+        fallbackRatePercent:
+          connectionsSamples > 0
+            ? Number(((connectionsFallbackCount / connectionsSamples) * 100).toFixed(2))
+            : null,
+        latencyMs: {
+          p50: percentile(connectionsLatencies, 50),
+          p95: percentile(connectionsLatencies, 95),
+          p99: percentile(connectionsLatencies, 99),
+          samples: connectionsLatencies.length,
+        },
+        estimatedCostUsd: {
+          total: Number(connectionsCostTotal.toFixed(6)),
+          avgPerGeneration:
+            connectionsSamples > 0 ? Number((connectionsCostTotal / connectionsSamples).toFixed(6)) : null,
+        },
+      },
+    });
+  } catch (error) {
+    res.status(500).json({
+      error: error instanceof Error ? error.message : "Falha ao carregar métricas de IA",
+    });
+  }
+};
+
 export const getCacheNamespaceVersionRoute: RequestHandler = async (req, res) => {
   const namespace = parseNamespace(req.query.namespace);
   if (!namespace) {

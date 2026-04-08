@@ -85,6 +85,7 @@ export async function importDataJudEvents() {
   }
 }
 
-if (require.main === module) {
+import { fileURLToPath } from "url";
+if (fileURLToPath(import.meta.url) === process.argv[1]) {
   importDataJudEvents().then(() => process.exit(0));
 }

@@ -50,6 +50,7 @@ export default function AdminDashboard() {
   const [loading, setLoading] = useState(false);
   const [automationJobs, setAutomationJobs] = useState<AutomationJob[]>(JOBS_METRIC_MOCK);
   const [healthMetrics, setHealthMetrics] = useState<any>(null);
+  const [aiSummaryMetrics, setAiSummaryMetrics] = useState<any>(null);
   const [systemLogs, setSystemLogs] = useState<any[]>([]);
 
   useEffect(() => {
@@ -95,6 +96,13 @@ export default function AdminDashboard() {
         .catch(err => console.error("Falha ao carregar health metrics:", err));
     };
 
+    const loadAiSummaryMetrics = () => {
+      fetch("/api/infra/ai/summary-metrics?limit=500")
+        .then(res => res.json())
+        .then(data => setAiSummaryMetrics(data))
+        .catch(err => console.error("Falha ao carregar métricas de IA:", err));
+    };
+
     // Carregar logs reais do sistema
     const loadLogs = () => {
       fetch("/api/infra/logs?limit=40")
@@ -105,10 +113,12 @@ export default function AdminDashboard() {
 
     loadJobs();
     loadHealth();
+    loadAiSummaryMetrics();
     loadLogs();
     const interval = setInterval(() => {
       loadJobs();
       loadHealth();
+      loadAiSummaryMetrics();
       loadLogs();
     }, 10000); // Atualiza a cada 10s
 
@@ -332,10 +342,14 @@ export default function AdminDashboard() {
                         </div>
                      </Card>
                      <Card className="p-6 border-slate-800 bg-slate-900/20">
-                        <h4 className="text-slate-500 text-xs font-bold uppercase mb-2">Latência de IA</h4>
+                      <h4 className="text-slate-500 text-xs font-bold uppercase mb-2">IA p95 (Resumo)</h4>
                         <div className="flex items-baseline gap-2">
-                           <span className="text-3xl font-bold text-blue-400">{healthMetrics?.iaLatency?.avg || '1.2'}s</span>
-                           <span className="text-xs text-slate-600">avg response</span>
+                        <span className="text-3xl font-bold text-blue-400">
+                          {aiSummaryMetrics?.summaryNarrative?.latencyMs?.p95
+                           ? `${(Number(aiSummaryMetrics.summaryNarrative.latencyMs.p95) / 1000).toFixed(2)}s`
+                           : `${healthMetrics?.iaLatency?.avg || '1.2'}s`}
+                        </span>
+                        <span className="text-xs text-slate-600">latência p95</span>
                         </div>
                      </Card>
                      <Card className="p-6 border-slate-800 bg-slate-900/20">
@@ -345,6 +359,44 @@ export default function AdminDashboard() {
                            <span className="text-xs text-slate-600">+{healthMetrics?.news?.today || '0'} hoje</span>
                         </div>
                      </Card>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <Card className="p-6 border-slate-800 bg-slate-900/20">
+                      <h4 className="text-slate-500 text-xs font-bold uppercase mb-2">Fallback IA</h4>
+                      <div className="flex items-baseline gap-2">
+                        <span className="text-3xl font-bold text-amber-400">
+                          {aiSummaryMetrics?.summaryNarrative?.fallbackRatePercent != null
+                            ? `${aiSummaryMetrics.summaryNarrative.fallbackRatePercent}%`
+                            : '—'}
+                        </span>
+                        <span className="text-xs text-slate-600">resumo narrativo</span>
+                      </div>
+                    </Card>
+
+                    <Card className="p-6 border-slate-800 bg-slate-900/20">
+                      <h4 className="text-slate-500 text-xs font-bold uppercase mb-2">Qualidade Média</h4>
+                      <div className="flex items-baseline gap-2">
+                        <span className="text-3xl font-bold text-emerald-400">
+                          {aiSummaryMetrics?.summaryNarrative?.quality?.avgScore != null
+                            ? `${aiSummaryMetrics.summaryNarrative.quality.avgScore}`
+                            : '—'}
+                        </span>
+                        <span className="text-xs text-slate-600">score 0-100</span>
+                      </div>
+                    </Card>
+
+                    <Card className="p-6 border-slate-800 bg-slate-900/20">
+                      <h4 className="text-slate-500 text-xs font-bold uppercase mb-2">Custo Médio</h4>
+                      <div className="flex items-baseline gap-2">
+                        <span className="text-3xl font-bold text-fuchsia-400">
+                          {aiSummaryMetrics?.summaryNarrative?.estimatedCostUsd?.avgPerGeneration != null
+                            ? `$${Number(aiSummaryMetrics.summaryNarrative.estimatedCostUsd.avgPerGeneration).toFixed(6)}`
+                            : '—'}
+                        </span>
+                        <span className="text-xs text-slate-600">por geração</span>
+                      </div>
+                    </Card>
                   </div>
                   
                   <Card className="border-slate-800 bg-slate-900/40 p-8 flex flex-col items-center justify-center text-center">

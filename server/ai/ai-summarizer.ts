@@ -1,15 +1,48 @@
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { getPgPool } from "../postgres/client";
+import {
+  buildConnectionsPrompt,
+  buildFallbackConnectionsReport,
+  buildFallbackPoliticianSummary,
+  buildPoliticianSummaryPrompt,
+  estimateCostUsd,
+  estimateTokenCount,
+  extractJsonObject,
+  type NarrativeEvent,
+  type PoliticianNarrativeContext,
+  validateConnectionsReport,
+  validateNarrativeSummary,
+} from "./narrative-summary";
 
 const genAI = new GoogleGenerativeAI(process.env.GOOGLE_GEMINI_API_KEY || "");
 
 export class AISummarizer {
+  private readonly modelName = process.env.AI_SUMMARY_MODEL || "gemini-1.5-flash";
+
+  private hasApiKey(): boolean {
+    return Boolean((process.env.GOOGLE_GEMINI_API_KEY || "").trim());
+  }
+
+  private async persistDetailJsonPatch(slug: string, patch: Record<string, unknown>) {
+    const pool = getPgPool();
+    await pool.query(
+      `
+        UPDATE politicians
+        SET detail_json = jsonb_strip_nulls(COALESCE(detail_json, '{}'::jsonb) || $1::jsonb),
+            updated_at = NOW()
+        WHERE slug = $2
+      `,
+      [JSON.stringify(patch), slug],
+    );
+  }
+
   /**
    * Gera um resumo humano e imparcial para um político baseado em seus dados reais.
    */
   async summarizePolitician(slug: string): Promise<string | null> {
     const pool = getPgPool();
-    
+    const startedAt = Date.now();
+
     // 1. Coletar todos os dados brutos que alimentam a IA
     const politicianResult = await pool.query(`
       SELECT full_name, office_title, party_sigla, state_sigla, biography, 
@@ -30,52 +63,88 @@ export class AISummarizer {
       LIMIT 10
     `, [slug]);
 
-    const eventsText = eventsResult.rows.map(e => `- [${e.event_type}] ${e.summary} (${e.court_name})`).join('\n');
+    const events: NarrativeEvent[] = eventsResult.rows.map((e) => ({
+      eventType: String(e.event_type || "OUTROS"),
+      summary: String(e.summary || ""),
+      courtName: e.court_name || null,
+      status: e.status || null,
+    }));
 
-    // 3. Prompt para o Gemini
-    const prompt = `
-      Você é um assistente de transparência política especializado em dados públicos brasileiros.
-      Sua tarefa é gerar um resumo EXTREMAMENTE IMPARCIAL, DIRETO e INFORMATIVO sobre o político abaixo.
-      
-      DADOS DO POLÍTICO:
-      - Nome: ${p.full_name}
-      - Cargo: ${p.office_title}
-      - Partido: ${p.party_sigla} - ${p.state_sigla}
-      - Biografia: ${p.biography || 'Não informada'}
-      
-      REGISTROS DE INTEGRIDADE (DataJud/PNCP):
-      ${eventsText || 'Nenhum registro judicial ou de contrato público identificado até o momento.'}
-      
-      REGRAS:
-      1. Use um tom jornalístico e neutro.
-      2. Não emita opiniões, apenas relate fatos.
-      3. Se houver processos, cite o número total e o status principal.
-      4. Se houver contratos públicos, mencione a existência.
-      5. Máximo de 4-5 linhas (aprox. 100 palavras).
-      6. Se não houver dados de integridade, foque na atuação parlamentar básica.
-      
-      RESUMO:
-    `;
+    const context: PoliticianNarrativeContext = {
+      fullName: p.full_name,
+      officeTitle: p.office_title,
+      partySigla: p.party_sigla,
+      stateSigla: p.state_sigla,
+      biography: p.biography || null,
+      processCount: Number(p.processos_count || 0),
+      contractCount: Number(p.contratos_count || 0),
+      events,
+    };
+
+    const prompt = buildPoliticianSummaryPrompt(context);
+    const fallbackSummary = buildFallbackPoliticianSummary(context);
+
+    let outputText = fallbackSummary;
+    let provider = "fallback";
+    let validation = validateNarrativeSummary(outputText, context);
+    let generationError: string | null = null;
 
     try {
-      const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
-      const result = await model.generateContent(prompt);
-      const response = await result.response;
-      const text = response.text();
-      
-      // 4. Salvar o resumo gerado na tabela politicians
-      await pool.query(`
-        UPDATE politicians 
-        SET detail_json = jsonb_set(COALESCE(detail_json, '{}'::jsonb), '{ai_summary}', $1::jsonb),
-            updated_at = NOW()
-        WHERE slug = $2
-      `, [JSON.stringify(text.trim()), slug]);
+      if (this.hasApiKey()) {
+        const model = genAI.getGenerativeModel({ model: this.modelName });
+        const result = await model.generateContent(prompt);
+        const response = await result.response;
+        const rawText = response.text() || "";
+        const payload = extractJsonObject(rawText);
+        const candidate = typeof payload?.summary === "string" ? payload.summary : rawText;
+        const candidateValidation = validateNarrativeSummary(candidate, context);
 
-      return text.trim();
+        if (candidateValidation.isValid) {
+          outputText = candidateValidation.normalizedText;
+          validation = candidateValidation;
+          provider = this.modelName;
+        } else {
+          generationError = `Resumo IA invalido: ${candidateValidation.reasons.join(" | ")}`;
+        }
+      } else {
+        generationError = "GOOGLE_GEMINI_API_KEY ausente.";
+      }
     } catch (error) {
-      console.error("[ai-summarizer] Erro Gemini resumir politico:", error);
-      return null;
+      generationError = error instanceof Error ? error.message : String(error);
     }
+
+    const endedAt = Date.now();
+    const inputTokensEstimate = estimateTokenCount(prompt);
+    const outputTokensEstimate = estimateTokenCount(outputText);
+    const costUsdEstimate = estimateCostUsd(inputTokensEstimate, outputTokensEstimate);
+
+    await this.persistDetailJsonPatch(slug, {
+      ai_summary: outputText,
+      ai_summary_meta: {
+        provider,
+        model: provider === "fallback" ? null : this.modelName,
+        promptVersion: "v2-json-validation",
+        generatedAt: new Date(endedAt).toISOString(),
+        latencyMs: endedAt - startedAt,
+        inputTokensEstimate,
+        outputTokensEstimate,
+        costUsdEstimate,
+        qualityScore: validation.qualityScore,
+        validation: {
+          isValid: validation.isValid,
+          reasons: validation.reasons,
+          checks: validation.checks,
+        },
+        fallbackUsed: provider === "fallback",
+        error: generationError,
+      },
+    });
+
+    if (generationError) {
+      console.warn("[ai-summarizer] summarizePolitician fallback aplicado:", generationError);
+    }
+
+    return outputText;
   }
 
   /**
@@ -83,6 +152,7 @@ export class AISummarizer {
    */
   async summarizeConnections(slug: string): Promise<string | null> {
     const pool = getPgPool();
+    const startedAt = Date.now();
     
     // Buscar político e seus eventos de risco (DataJud/PNCP)
     const dataResult = await pool.query(`
@@ -95,42 +165,74 @@ export class AISummarizer {
     const p = dataResult.rows[0];
     if (!p) return null;
 
-    const events = p.events || [];
-    const eventsText = events.map((e: any) => `- [${e.event_type}] ${e.summary} em ${e.court_name}`).join('\n');
+    const events = (p.events || []) as Array<Record<string, unknown>>;
+    const normalizedEvents: NarrativeEvent[] = events.map((event) => ({
+      eventType: String(event.event_type || "OUTROS"),
+      summary: String(event.summary || ""),
+      courtName: (event.court_name as string | null) || null,
+      status: (event.status as string | null) || null,
+    }));
 
-    const prompt = `
-      Analise as conexões do político ${p.full_name} (${p.party_sigla}) com base nos registros abaixo:
-      
-      REGISTROS DE INTEGRIDADE:
-      ${eventsText || 'Nenhum registro encontrado.'}
-      
-      TAREFA:
-      Identifique se existe algum padrão de conexão (ex: múltiplos contratos com o mesmo órgão, vários processos no mesmo tribunal, relação com empresas citadas).
-      Gere um "Relatório de Ligações" em 2 frases curtas. 
-      Seja 100% técnico e evite juízo de valor. Se não houver nada, diga que não foram identificados vínculos suspeitos.
-      
-      RELATÓRIO:
-    `;
+    const prompt = buildConnectionsPrompt(p.full_name, p.party_sigla, normalizedEvents);
+    let outputText = buildFallbackConnectionsReport(p.full_name, normalizedEvents);
+    let provider = "fallback";
+    let validation = validateConnectionsReport(outputText);
+    let generationError: string | null = null;
 
     try {
-      const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
-      const result = await model.generateContent(prompt);
-      const response = await result.response;
-      const text = response.text();
+      if (this.hasApiKey()) {
+        const model = genAI.getGenerativeModel({ model: this.modelName });
+        const result = await model.generateContent(prompt);
+        const response = await result.response;
+        const rawText = response.text() || "";
+        const payload = extractJsonObject(rawText);
+        const candidate = typeof payload?.report === "string" ? payload.report : rawText;
+        const candidateValidation = validateConnectionsReport(candidate);
 
-      // Salvar na tabela politicians em um campo específico de conexões
-      await pool.query(`
-        UPDATE politicians 
-        SET detail_json = jsonb_set(COALESCE(detail_json, '{}'::jsonb), '{ai_connections_report}', $1::jsonb),
-            updated_at = NOW()
-        WHERE slug = $2
-      `, [JSON.stringify(text.trim()), slug]);
-
-      return text.trim();
+        if (candidateValidation.isValid) {
+          outputText = candidateValidation.normalizedText;
+          validation = candidateValidation;
+          provider = this.modelName;
+        } else {
+          generationError = `Relatorio IA invalido: ${candidateValidation.reasons.join(" | ")}`;
+        }
+      } else {
+        generationError = "GOOGLE_GEMINI_API_KEY ausente.";
+      }
     } catch (error) {
-      console.error("[ai-summarizer] Erro Gemini resumo conexões:", error);
-      return null;
+      generationError = error instanceof Error ? error.message : String(error);
     }
+
+    const endedAt = Date.now();
+    const inputTokensEstimate = estimateTokenCount(prompt);
+    const outputTokensEstimate = estimateTokenCount(outputText);
+    const costUsdEstimate = estimateCostUsd(inputTokensEstimate, outputTokensEstimate);
+
+    await this.persistDetailJsonPatch(slug, {
+      ai_connections_report: outputText,
+      ai_connections_report_meta: {
+        provider,
+        model: provider === "fallback" ? null : this.modelName,
+        promptVersion: "v2-json-validation",
+        generatedAt: new Date(endedAt).toISOString(),
+        latencyMs: endedAt - startedAt,
+        inputTokensEstimate,
+        outputTokensEstimate,
+        costUsdEstimate,
+        validation: {
+          isValid: validation.isValid,
+          reasons: validation.reasons,
+        },
+        fallbackUsed: provider === "fallback",
+        error: generationError,
+      },
+    });
+
+    if (generationError) {
+      console.warn("[ai-summarizer] summarizeConnections fallback aplicado:", generationError);
+    }
+
+    return outputText;
   }
 }
 

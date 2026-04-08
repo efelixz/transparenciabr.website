@@ -72,6 +72,7 @@ export async function importRegionalIndicators() {
   console.log("[regional] Sincronização SICONFI finalizada.");
 }
 
-if (require.main === module) {
+import { fileURLToPath } from "url";
+if (fileURLToPath(import.meta.url) === process.argv[1]) {
   importRegionalIndicators().then(() => process.exit(0));
 }

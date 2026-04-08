@@ -1,5 +1,6 @@
 import axios from "axios";
 import { getPgPool } from "./client";
+import { fileURLToPath } from "url";
 
 const PNCP_BASE_URL = "https://pncp.gov.br/api/pncp/v1";
 
@@ -81,6 +82,6 @@ export async function importPncpContracts() {
   }
 }
 
-if (require.main === module) {
+if (fileURLToPath(import.meta.url) === process.argv[1]) {
   importPncpContracts().then(() => process.exit(0));
 }
