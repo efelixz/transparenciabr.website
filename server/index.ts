@@ -23,7 +23,18 @@ import {
 } from "./routes/dossier";
 import { authRoutes } from "./routes/auth";
 import { engagementRoutes } from "./routes/engagement";
-import { listScandals, getScandalDetails } from "./routes/scandals";
+import {
+  listScandals,
+  getScandalDetails,
+  getScandalSections,
+  getScandalGeography,
+  postRefreshScandalGeography,
+  getScandalLearningProgress,
+  postScandalLearningProgress,
+  postScandalFeatureEvent,
+  getScandalFeatureMetricsRoute,
+} from "./routes/scandals";
+import { getPlatformHealth, postReindexScandals, getScandalSearch, getScandalFeatureMetricsSnapshotRoute } from "./routes/platform";
 import {
   getCacheNamespaceVersionRoute,
   getInfraStatus,
@@ -121,6 +132,17 @@ export function createServer() {
   // Rotas de escandalos e CPIs
   app.get("/api/scandals", listScandals);
   app.get("/api/scandals/:slug", getScandalDetails);
+  app.get("/api/scandals/:slug/sections", getScandalSections);
+  app.get("/api/scandals/:slug/geography", getScandalGeography);
+  app.post("/api/scandals/:slug/geography/refresh", postRefreshScandalGeography);
+  app.get("/api/scandals/:slug/learning-progress", getScandalLearningProgress);
+  app.post("/api/scandals/:slug/learning-progress", postScandalLearningProgress);
+  app.post("/api/scandals/:slug/feature-events", postScandalFeatureEvent);
+  app.get("/api/scandals/:slug/feature-metrics", getScandalFeatureMetricsRoute);
+  app.get("/api/platform/health", getPlatformHealth);
+  app.post("/api/platform/reindex/scandals", postReindexScandals);
+  app.get("/api/platform/search/scandals", getScandalSearch);
+  app.get("/api/platform/metrics/scandal-features", getScandalFeatureMetricsSnapshotRoute);
 
   // Rotas de enriquecimento de dossiês
   app.post("/api/dossier/enrich/:slug", enrichSinglePolitician);

@@ -721,6 +721,76 @@ CREATE TABLE IF NOT EXISTS scandals (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+CREATE TABLE IF NOT EXISTS scandal_ingestion_runs (
+  id BIGSERIAL PRIMARY KEY,
+  slug TEXT NOT NULL,
+  status TEXT NOT NULL,
+  search_indexed BOOLEAN NOT NULL DEFAULT false,
+  graph_synced BOOLEAN NOT NULL DEFAULT false,
+  artifact_stored BOOLEAN NOT NULL DEFAULT false,
+  entities_total INTEGER NOT NULL DEFAULT 0,
+  documents_total INTEGER NOT NULL DEFAULT 0,
+  timeline_total INTEGER NOT NULL DEFAULT 0,
+  graph_nodes_total INTEGER NOT NULL DEFAULT 0,
+  graph_links_total INTEGER NOT NULL DEFAULT 0,
+  money_flow_total INTEGER NOT NULL DEFAULT 0,
+  warnings_json JSONB DEFAULT '[]'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_scandal_ingestion_runs_slug_created_at ON scandal_ingestion_runs(slug, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS scandal_editorial_queue (
+  id BIGSERIAL PRIMARY KEY,
+  slug TEXT NOT NULL,
+  item_type TEXT NOT NULL,
+  item_id TEXT NOT NULL,
+  severity TEXT NOT NULL,
+  payload_json JSONB NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE(slug, item_type, item_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_scandal_editorial_queue_slug ON scandal_editorial_queue(slug);
+CREATE INDEX IF NOT EXISTS idx_scandal_editorial_queue_item_type ON scandal_editorial_queue(item_type);
+
+CREATE TABLE IF NOT EXISTS scandal_geo_points (
+  id BIGSERIAL PRIMARY KEY,
+  slug TEXT NOT NULL,
+  flow_id TEXT NOT NULL,
+  route_id TEXT NOT NULL,
+  role TEXT NOT NULL,
+  label TEXT NOT NULL,
+  city TEXT,
+  state TEXT,
+  lat DOUBLE PRECISION,
+  lng DOUBLE PRECISION,
+  confidence TEXT NOT NULL DEFAULT 'estimated',
+  geocoder TEXT NOT NULL DEFAULT 'heuristic',
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE(slug, route_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_scandal_geo_points_slug_flow ON scandal_geo_points(slug, flow_id);
+
+CREATE TABLE IF NOT EXISTS scandal_learning_progress (
+  id BIGSERIAL PRIMARY KEY,
+  slug TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  track TEXT NOT NULL DEFAULT 'iniciante',
+  checkpoints_json JSONB NOT NULL DEFAULT '{}'::jsonb,
+  score_best INTEGER NOT NULL DEFAULT 0,
+  score_last INTEGER NOT NULL DEFAULT 0,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE(slug, user_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_scandal_learning_progress_slug_user ON scandal_learning_progress(slug, user_id);
+
 -- Automation and Job Tracking (Fase 1/Admin)
 CREATE TABLE IF NOT EXISTS automation_jobs (
   id TEXT PRIMARY KEY, -- ex: 'camara-federal', 'datajud-cnj'

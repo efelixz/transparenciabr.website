@@ -1,26 +1,21 @@
 import { getPgPool } from "./client";
+import type { ScandalCaseDetail } from "@shared/api";
+import type { ScandalStatus } from "@shared/api";
 
-export interface Scandal {
-  id: string;
-  titulo: string;
-  subtitulo: string;
-  status: string;
-  ultimaAtualizacao: string;
-  valorEnvolvido: string;
-  orgaosEnvolvidos: string[];
-  resumo30s: string;
-  explicacaoSimples: string;
-  explicacaoDetalhada: string;
-  explicacaoTecnica: string;
-  fatosConfirmados: string[];
-  emInvestigacao: string[];
-  narrativasPoliticas: string[];
-  timeline: any[];
-  envolvidos: any[];
-  votos: any[];
-  documentos: any[];
-  glossario: Record<string, string>;
-  mudancasHoje: string[];
+export interface Scandal extends ScandalCaseDetail {
+  apelidoOperacao?: string | null;
+  processos?: string[];
+  fluxoFinanceiro?: any[];
+  reacoesPublicas?: any[];
+}
+
+export function normalizeScandalStatus(value: unknown): ScandalStatus {
+  const normalized = String(value || "investigacao").toLowerCase();
+  if (normalized === "denunciado" || normalized === "julgamento" || normalized === "condenado" || normalized === "anulado" || normalized === "arquivado" || normalized === "encerrado") {
+    return normalized;
+  }
+
+  return "investigacao";
 }
 
 export async function getScandals() {
@@ -30,11 +25,16 @@ export async function getScandals() {
     id: row.slug,
     titulo: row.title,
     subtitulo: row.subtitle,
-    status: row.status,
+    status: normalizeScandalStatus(row.status),
     ultimaAtualizacao: row.updated_at.toLocaleDateString('pt-BR'),
     valorEnvolvido: row.involved_value,
     orgaosEnvolvidos: row.involved_orgs || [],
     resumo30s: row.summary_30s,
+    apelidoOperacao: row.operation_alias || row.apelido_operacao || null,
+    cidade: row.city || row.cidade || null,
+    estado: row.state || row.estado || null,
+    tipoFraude: row.fraud_type || row.tipo_fraude || null,
+    faseProcessual: row.process_stage || row.fase_processual || null,
     explicacaoSimples: row.explanation_simple,
     explicacaoDetalhada: row.explanation_detailed,
     explicacaoTecnica: row.explanation_technical,
@@ -46,7 +46,10 @@ export async function getScandals() {
     votos: row.votes_json || [],
     documentos: row.documents_json || [],
     glossario: row.glossary_json || {},
-    mudancasHoje: row.changes_today || []
+    mudancasHoje: row.changes_today || [],
+    processos: row.processes_json || [],
+    fluxoFinanceiro: row.fluxo_financeiro_json || [],
+    reacoesPublicas: row.reacoes_publicas_json || []
   }));
 }
 
@@ -59,11 +62,16 @@ export async function getScandalBySlug(slug: string) {
     id: row.slug,
     titulo: row.title,
     subtitulo: row.subtitle,
-    status: row.status,
+    status: normalizeScandalStatus(row.status),
     ultimaAtualizacao: row.updated_at.toLocaleDateString('pt-BR'),
     valorEnvolvido: row.involved_value,
     orgaosEnvolvidos: row.involved_orgs || [],
     resumo30s: row.summary_30s,
+    apelidoOperacao: row.operation_alias || row.apelido_operacao || null,
+    cidade: row.city || row.cidade || null,
+    estado: row.state || row.estado || null,
+    tipoFraude: row.fraud_type || row.tipo_fraude || null,
+    faseProcessual: row.process_stage || row.fase_processual || null,
     explicacaoSimples: row.explanation_simple,
     explicacaoDetalhada: row.explanation_detailed,
     explicacaoTecnica: row.explanation_technical,
@@ -75,6 +83,9 @@ export async function getScandalBySlug(slug: string) {
     votos: row.votes_json || [],
     documentos: row.documents_json || [],
     glossario: row.glossary_json || {},
-    mudancasHoje: row.changes_today || []
+    mudancasHoje: row.changes_today || [],
+    processos: row.processes_json || [],
+    fluxoFinanceiro: row.fluxo_financeiro_json || [],
+    reacoesPublicas: row.reacoes_publicas_json || []
   };
 }

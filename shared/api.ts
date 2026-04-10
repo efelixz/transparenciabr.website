@@ -618,6 +618,244 @@ export interface ExploreResponse {
   };
 }
 
+export type ScandalStatus =
+  | "investigacao"
+  | "denunciado"
+  | "julgamento"
+  | "condenado"
+  | "anulado"
+  | "arquivado"
+  | "encerrado";
+
+export type ScandalEntityType =
+  | "pessoa"
+  | "empresa"
+  | "orgao"
+  | "operador"
+  | "familiar"
+  | "intermediario"
+  | "testemunha"
+  | "conta"
+  | "contrato"
+  | "imovel";
+
+export type ScandalEventType =
+  | "decisao"
+  | "denuncia"
+  | "prisao"
+  | "busca"
+  | "delacao"
+  | "recurso"
+  | "votacao"
+  | "relatorio"
+  | "bloqueio"
+  | "soltura"
+  | "anulacao"
+  | "condenacao"
+  | "audiencia"
+  | "documento"
+  | "outro";
+
+export interface ScandalTimelineEvent {
+  data: string;
+  tipo: ScandalEventType;
+  titulo: string;
+  descricao: string;
+  envolvidosRelacionados?: string[];
+  documentoAssociado?: string | null;
+  orgaoRelacionado?: string | null;
+  impacto?: string | null;
+  iaExplica: string;
+}
+
+export interface ScandalEntity {
+  id: string;
+  nome: string;
+  aliases: string[];
+  tipo: ScandalEntityType;
+  subtipo?: string | null;
+  cargo?: string | null;
+  organizacao?: string | null;
+  papel: string;
+  statusJuridico: string;
+  grauCentralidade: number;
+  relacoesPrincipais: string[];
+  documentosCitados: string[];
+  eventosRelacionados: string[];
+  fontes: string[];
+  miniBio?: string | null;
+  fatosConfirmados?: string[];
+  pontosEmDisputa?: string[];
+  observacaoJuridica?: string | null;
+}
+
+export interface ScandalDocument {
+  id: string;
+  titulo: string;
+  tipo: string;
+  subtipo?: string | null;
+  numeroProcesso?: string | null;
+  data: string;
+  orgaoFonte: string;
+  resumoIA: string;
+  trechosChave: string[];
+  envolvidosCitados: string[];
+  grauRelevancia: "alta" | "media" | "baixa";
+  linkOrigem?: string | null;
+  confiabilidade: "alta" | "media" | "baixa";
+  textoOriginal?: string | null;
+  textoExplicado?: string | null;
+  versaoOriginal?: string | null;
+  versaoExplicada?: string | null;
+}
+
+export interface ScandalMoneyFlowStep {
+  id: string;
+  origem: string;
+  intermediario?: string | null;
+  destino: string;
+  valor?: string | null;
+  data?: string | null;
+  tipo: string;
+  observacoes?: string | null;
+  ativoAdquirido?: string | null;
+}
+
+export interface ScandalEvidenceItem {
+  frase: string;
+  nivelEvidencia: "confirmado" | "investigado" | "citado" | "contestado";
+  fonte: string;
+  data: string;
+  observacaoLegal: string;
+  categoria: "fato_confirmado" | "investigacao" | "disputa" | "narrativa";
+}
+
+export interface ScandalPublicContextItem {
+  tipo: "nota_oficial" | "imprensa" | "manifestacao" | "fala_publica" | "repercussao";
+  fonte: string;
+  data: string;
+  texto: string;
+}
+
+export interface ScandalLiveUpdate {
+  tipo: "decisao" | "documento" | "ator" | "status" | "conexao" | "correcao" | "editorial";
+  data: string;
+  texto: string;
+}
+
+export interface ScandalGraphNode {
+  id: string;
+  label: string;
+  kind: "case" | ScandalEntityType | "evento" | "conta" | "contrato" | "imovel";
+  group: string;
+  size: number;
+  status?: string | null;
+}
+
+export interface ScandalGraphLink {
+  source: string;
+  target: string;
+  relation: string;
+  label: string;
+  kind: "financa" | "institucional" | "factual" | "temporal" | "juridico";
+  confirmacao: "confirmado" | "investigado" | "citado" | "contestado";
+  temporalidade?: string | null;
+}
+
+export interface ScandalOverviewBlock {
+  title: string;
+  value: string;
+  description: string;
+}
+
+export interface ScandalSectionsResponse {
+  overview: {
+    status: ScandalStatus;
+    quickSummary: string;
+    blocks: ScandalOverviewBlock[];
+    principalActors: string[];
+    criticalPoints: string[];
+    legalAlerts: string[];
+  };
+  timeline: {
+    items: ScandalTimelineEvent[];
+    filters: string[];
+  };
+  entities: {
+    items: ScandalEntity[];
+    visibleCount: number;
+    totalCount: number;
+  };
+  graph: {
+    nodes: ScandalGraphNode[];
+    links: ScandalGraphLink[];
+  };
+  documents: {
+    items: ScandalDocument[];
+    documentTypes: string[];
+  };
+  moneyFlow: {
+    items: ScandalMoneyFlowStep[];
+    mapLegend: string[];
+  };
+  evidence: {
+    confirmed: ScandalEvidenceItem[];
+    disputed: ScandalEvidenceItem[];
+    narratives: ScandalEvidenceItem[];
+  };
+  ai: {
+    summary: string;
+    prompts: string[];
+    compareHints: string[];
+  };
+  publicContext: {
+    items: ScandalPublicContextItem[];
+  };
+  updates: {
+    items: ScandalLiveUpdate[];
+  };
+}
+
+export interface ScandalCaseSummary {
+  id: string;
+  titulo: string;
+  subtitulo: string;
+  status: ScandalStatus;
+  ultimaAtualizacao: string;
+  valorEnvolvido: string;
+  orgaosEnvolvidos: string[];
+  resumo30s: string;
+  apelidoOperacao?: string | null;
+  cidade?: string | null;
+  estado?: string | null;
+  tipoFraude?: string | null;
+  faseProcessual?: string | null;
+}
+
+export interface ScandalCaseDetail extends ScandalCaseSummary {
+  explicacaoSimples: string;
+  explicacaoDetalhada: string;
+  explicacaoTecnica: string;
+  fatosConfirmados: string[];
+  emInvestigacao: string[];
+  narrativasPoliticas: string[];
+  timeline: ScandalTimelineEvent[];
+  envolvidos: ScandalEntity[];
+  votos: Array<{
+    nome: string;
+    partido: string;
+    uf: string;
+    voto: "sim" | "nao" | "abstencao" | "ausente";
+    descricaoVoto?: string;
+  }>;
+  documentos: ScandalDocument[];
+  glossario: Record<string, string>;
+  mudancasHoje: string[];
+  processos?: string[];
+  fluxoFinanceiro?: ScandalMoneyFlowStep[];
+  reacoesPublicas?: ScandalPublicContextItem[];
+}
+
 export interface ExploreSuggestionsResponse {
   query: string;
   suggestions: ExploreSuggestion[];

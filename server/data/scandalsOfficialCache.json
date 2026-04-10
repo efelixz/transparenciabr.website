@@ -1,0 +1,3381 @@
+{
+  "generatedAt": "2026-04-10T14:59:03.776Z",
+  "totalScandals": 25,
+  "scandals": [
+    {
+      "id": "cgu-cgu-da-inicio-a-seminario-sobre-integridade-com-foco-em-cooperacao-e-confianca-no-setor-publico",
+      "titulo": "CGU dá início a seminário sobre integridade com foco em cooperação e confiança no setor público",
+      "subtitulo": "Monitoramento automatico de Controladoria-Geral da União (10/04/2026)",
+      "status": "investigacao",
+      "ultimaAtualizacao": "10/04/2026",
+      "valorEnvolvido": "Nao estimado",
+      "orgaosEnvolvidos": [
+        "Controladoria-Geral da União"
+      ],
+      "resumo30s": "CGU dá início a seminário sobre integridade com foco em cooperação e confiança no setor público",
+      "apelidoOperacao": "CGU dá início a seminário sobre integridade com foco em cooperação e confiança no setor público",
+      "cidade": null,
+      "estado": null,
+      "tipoFraude": "irregularidades em apuracao",
+      "faseProcessual": "investigacao preliminar",
+      "explicacaoSimples": "Caso identificado em publicacao oficial e estruturado automaticamente para acompanhamento civico inicial.",
+      "explicacaoDetalhada": "CGU dá início a seminário sobre integridade com foco em cooperação e confiança no setor público Fonte: https://www.gov.br/cgu/pt-br/assuntos/noticias/cgu-da-inicio-a-seminario-sobre-integridade-com-foco-em-cooperacao-e-confianca-no-setor-publico",
+      "explicacaoTecnica": "Registro capturado por crawler oficial, classificado por heuristicas semanticas e preparado para validacao editorial humana.",
+      "fatosConfirmados": [
+        "Publicacao oficial detectada em 10/04/2026 por Controladoria-Geral da União.",
+        "Origem rastreavel: https://www.gov.br/cgu/pt-br/assuntos/noticias/cgu-da-inicio-a-seminario-sobre-integridade-com-foco-em-cooperacao-e-confianca-no-setor-publico"
+      ],
+      "emInvestigacao": [
+        "Quantificacao de dano financeiro total ainda em consolidacao.",
+        "Mapeamento completo de atores e conexoes processuais em andamento."
+      ],
+      "narrativasPoliticas": [
+        "Classificacao automatica sujeita a revisao editorial para evitar inferencias indevidas."
+      ],
+      "timeline": [
+        {
+          "data": "10/04/2026",
+          "tipo": "documento",
+          "titulo": "Publicacao oficial identificada",
+          "descricao": "CGU dá início a seminário sobre integridade com foco em cooperação e confiança no setor público",
+          "orgaoRelacionado": "Controladoria-Geral da União",
+          "iaExplica": "Item capturado automaticamente de fonte oficial para acompanhamento do caso.",
+          "documentoAssociado": "CGU dá início a seminário sobre integridade com foco em cooperação e confiança no setor público"
+        },
+        {
+          "data": "10/04/2026",
+          "tipo": "relatorio",
+          "titulo": "Triagem automatizada concluida",
+          "descricao": "Classificacao inicial definida como irregularidades em apuracao em fase investigacao preliminar.",
+          "orgaoRelacionado": "Controladoria-Geral da União",
+          "iaExplica": "A triagem automatica organiza os dados para facilitar auditoria e acompanhamento publico.",
+          "documentoAssociado": "CGU dá início a seminário sobre integridade com foco em cooperação e confiança no setor público"
+        }
+      ],
+      "envolvidos": [
+        {
+          "id": "controladoria-geral-da-uniao-1",
+          "nome": "Controladoria-Geral da União",
+          "aliases": [
+            "Controladoria-Geral da União"
+          ],
+          "tipo": "orgao",
+          "papel": "Orgao fonte da publicacao oficial",
+          "statusJuridico": "investigado",
+          "grauCentralidade": 88,
+          "relacoesPrincipais": [
+            "Vinculo com publicacao oficial"
+          ],
+          "documentosCitados": [
+            "cgu-cgu-da-inicio-a-seminario-sobre-integridade-com-foco-em-cooperacao-e-confianca-no-setor-publico"
+          ],
+          "eventosRelacionados": [
+            "Publicacao oficial identificada"
+          ],
+          "fontes": [
+            "https://www.gov.br/cgu/pt-br/assuntos/noticias/cgu-da-inicio-a-seminario-sobre-integridade-com-foco-em-cooperacao-e-confianca-no-setor-publico"
+          ],
+          "miniBio": null,
+          "fatosConfirmados": [
+            "Presenca nominal na fonte oficial coletada."
+          ],
+          "pontosEmDisputa": [],
+          "observacaoJuridica": "Mencao institucional nao implica responsabilidade individual."
+        }
+      ],
+      "votos": [],
+      "documentos": [
+        {
+          "id": "cgu-cgu-da-inicio-a-seminario-sobre-integridade-com-foco-em-cooperacao-e-confianca-no-setor-publico",
+          "titulo": "CGU dá início a seminário sobre integridade com foco em cooperação e confiança no setor público",
+          "tipo": "Publicacao oficial",
+          "data": "10/04/2026",
+          "orgaoFonte": "Controladoria-Geral da União",
+          "resumoIA": "CGU dá início a seminário sobre integridade com foco em cooperação e confiança no setor público",
+          "linkOrigem": "https://www.gov.br/cgu/pt-br/assuntos/noticias/cgu-da-inicio-a-seminario-sobre-integridade-com-foco-em-cooperacao-e-confianca-no-setor-publico",
+          "confiabilidade": "alta",
+          "grauRelevancia": "media",
+          "trechosChave": [
+            "CGU dá início a seminário sobre integridade com foco em cooperação e confiança no setor público"
+          ],
+          "envolvidosCitados": [
+            "Controladoria-Geral da União"
+          ]
+        }
+      ],
+      "glossario": {
+        "Fonte oficial": "Comunicado ou registro publicado por orgao publico com rastreabilidade de origem."
+      },
+      "mudancasHoje": [
+        "Novo item capturado automaticamente de fonte oficial.",
+        "Classificacao inicial: irregularidades em apuracao (investigacao preliminar)."
+      ],
+      "processos": [],
+      "fluxoFinanceiro": [
+        {
+          "id": "cgu-cgu-da-inicio-a-seminario-sobre-integridade-com-foco-em-cooperacao-e-confianca-no-setor-publico-flow-1",
+          "origem": "Controladoria-Geral da União",
+          "intermediario": null,
+          "destino": "CGU dá início a seminário sobre integridade com foco em cooperação e confiança no setor público",
+          "valor": "Nao estimado",
+          "data": "10/04/2026",
+          "tipo": "irregularidades em apuracao",
+          "observacoes": "Fluxo preliminar inferido a partir da narrativa da fonte oficial.",
+          "ativoAdquirido": null
+        }
+      ],
+      "reacoesPublicas": [
+        {
+          "tipo": "nota_oficial",
+          "fonte": "Controladoria-Geral da União",
+          "data": "10/04/2026",
+          "texto": "Comunicado oficial utilizado como base inicial de acompanhamento do caso."
+        }
+      ]
+    },
+    {
+      "id": "cgu-participacao-do-ministro-no-10-seminario-caminhos-contra-a-corrupcao-limitou-se-a-debate-sobre-integridade-no-setor-",
+      "titulo": "Participação do ministro no 10º Seminário \"Caminhos Contra a Corrupção\" limitou-se a debate sobre integridade no setor de saúde",
+      "subtitulo": "Monitoramento automatico de Controladoria-Geral da União (10/04/2026)",
+      "status": "investigacao",
+      "ultimaAtualizacao": "10/04/2026",
+      "valorEnvolvido": "Nao estimado",
+      "orgaosEnvolvidos": [
+        "Controladoria-Geral da União"
+      ],
+      "resumo30s": "Participação do ministro no 10º Seminário \"Caminhos Contra a Corrupção\" limitou-se a debate sobre integridade no setor de saúde",
+      "apelidoOperacao": null,
+      "cidade": null,
+      "estado": null,
+      "tipoFraude": "corrupcao",
+      "faseProcessual": "investigacao preliminar",
+      "explicacaoSimples": "Caso identificado em publicacao oficial e estruturado automaticamente para acompanhamento civico inicial.",
+      "explicacaoDetalhada": "Participação do ministro no 10º Seminário \"Caminhos Contra a Corrupção\" limitou-se a debate sobre integridade no setor de saúde Fonte: https://www.gov.br/cgu/pt-br/assuntos/noticias/2026/04/participacao-do-ministro-no-10o-seminario-201ccaminhos-contra-a-corrupcao201d-limitou-se-a-debate-sobre-integridade-no-setor-de-saude",
+      "explicacaoTecnica": "Registro capturado por crawler oficial, classificado por heuristicas semanticas e preparado para validacao editorial humana.",
+      "fatosConfirmados": [
+        "Publicacao oficial detectada em 10/04/2026 por Controladoria-Geral da União.",
+        "Origem rastreavel: https://www.gov.br/cgu/pt-br/assuntos/noticias/2026/04/participacao-do-ministro-no-10o-seminario-201ccaminhos-contra-a-corrupcao201d-limitou-se-a-debate-sobre-integridade-no-setor-de-saude"
+      ],
+      "emInvestigacao": [
+        "Quantificacao de dano financeiro total ainda em consolidacao.",
+        "Mapeamento completo de atores e conexoes processuais em andamento."
+      ],
+      "narrativasPoliticas": [
+        "Classificacao automatica sujeita a revisao editorial para evitar inferencias indevidas."
+      ],
+      "timeline": [
+        {
+          "data": "10/04/2026",
+          "tipo": "documento",
+          "titulo": "Publicacao oficial identificada",
+          "descricao": "Participação do ministro no 10º Seminário \"Caminhos Contra a Corrupção\" limitou-se a debate sobre integridade no setor de saúde",
+          "orgaoRelacionado": "Controladoria-Geral da União",
+          "iaExplica": "Item capturado automaticamente de fonte oficial para acompanhamento do caso.",
+          "documentoAssociado": "Participação do ministro no 10º Seminário \"Caminhos Contra a Corrupção\" limitou-se a debate sobre integridade no setor de saúde"
+        },
+        {
+          "data": "10/04/2026",
+          "tipo": "relatorio",
+          "titulo": "Triagem automatizada concluida",
+          "descricao": "Classificacao inicial definida como corrupcao em fase investigacao preliminar.",
+          "orgaoRelacionado": "Controladoria-Geral da União",
+          "iaExplica": "A triagem automatica organiza os dados para facilitar auditoria e acompanhamento publico.",
+          "documentoAssociado": "Participação do ministro no 10º Seminário \"Caminhos Contra a Corrupção\" limitou-se a debate sobre integridade no setor de saúde"
+        }
+      ],
+      "envolvidos": [
+        {
+          "id": "controladoria-geral-da-uniao-1",
+          "nome": "Controladoria-Geral da União",
+          "aliases": [
+            "Controladoria-Geral da União"
+          ],
+          "tipo": "orgao",
+          "papel": "Orgao fonte da publicacao oficial",
+          "statusJuridico": "investigado",
+          "grauCentralidade": 88,
+          "relacoesPrincipais": [
+            "Vinculo com publicacao oficial"
+          ],
+          "documentosCitados": [
+            "cgu-participacao-do-ministro-no-10-seminario-caminhos-contra-a-corrupcao-limitou-se-a-debate-sobre-integridade-no-setor-"
+          ],
+          "eventosRelacionados": [
+            "Publicacao oficial identificada"
+          ],
+          "fontes": [
+            "https://www.gov.br/cgu/pt-br/assuntos/noticias/2026/04/participacao-do-ministro-no-10o-seminario-201ccaminhos-contra-a-corrupcao201d-limitou-se-a-debate-sobre-integridade-no-setor-de-saude"
+          ],
+          "miniBio": null,
+          "fatosConfirmados": [
+            "Presenca nominal na fonte oficial coletada."
+          ],
+          "pontosEmDisputa": [],
+          "observacaoJuridica": "Mencao institucional nao implica responsabilidade individual."
+        }
+      ],
+      "votos": [],
+      "documentos": [
+        {
+          "id": "cgu-participacao-do-ministro-no-10-seminario-caminhos-contra-a-corrupcao-limitou-se-a-debate-sobre-integridade-no-setor-",
+          "titulo": "Participação do ministro no 10º Seminário \"Caminhos Contra a Corrupção\" limitou-se a debate sobre integridade no setor de saúde",
+          "tipo": "Publicacao oficial",
+          "data": "10/04/2026",
+          "orgaoFonte": "Controladoria-Geral da União",
+          "resumoIA": "Participação do ministro no 10º Seminário \"Caminhos Contra a Corrupção\" limitou-se a debate sobre integridade no setor de saúde",
+          "linkOrigem": "https://www.gov.br/cgu/pt-br/assuntos/noticias/2026/04/participacao-do-ministro-no-10o-seminario-201ccaminhos-contra-a-corrupcao201d-limitou-se-a-debate-sobre-integridade-no-setor-de-saude",
+          "confiabilidade": "alta",
+          "grauRelevancia": "media",
+          "trechosChave": [
+            "Participação do ministro no 10º Seminário \"Caminhos Contra a Corrupção\" limitou-se a debate sobre integridade no setor de saúde"
+          ],
+          "envolvidosCitados": [
+            "Controladoria-Geral da União"
+          ]
+        }
+      ],
+      "glossario": {
+        "Fonte oficial": "Comunicado ou registro publicado por orgao publico com rastreabilidade de origem.",
+        "Corrupcao": "Pratica de obter vantagem indevida por meio de abuso de funcao publica ou privada."
+      },
+      "mudancasHoje": [
+        "Novo item capturado automaticamente de fonte oficial.",
+        "Classificacao inicial: corrupcao (investigacao preliminar)."
+      ],
+      "processos": [],
+      "fluxoFinanceiro": [
+        {
+          "id": "cgu-participacao-do-ministro-no-10-seminario-caminhos-contra-a-corrupcao-limitou-se-a-debate-sobre-integridade-no-setor--flow-1",
+          "origem": "Controladoria-Geral da União",
+          "intermediario": null,
+          "destino": "Participação do ministro no 10º Seminário \"Caminhos Contra a Corrupção\" limitou-se a debate sobre integridade no setor de saúde",
+          "valor": "Nao estimado",
+          "data": "10/04/2026",
+          "tipo": "corrupcao",
+          "observacoes": "Fluxo preliminar inferido a partir da narrativa da fonte oficial.",
+          "ativoAdquirido": null
+        }
+      ],
+      "reacoesPublicas": [
+        {
+          "tipo": "nota_oficial",
+          "fonte": "Controladoria-Geral da União",
+          "data": "10/04/2026",
+          "texto": "Comunicado oficial utilizado como base inicial de acompanhamento do caso."
+        }
+      ]
+    },
+    {
+      "id": "cgu-cgu-e-pf-desarticulam-esquema-suspeito-de-desvio-de-recursos-publicos-da-educacao-em-municipio-baiano",
+      "titulo": "CGU e PF desarticulam esquema suspeito de desvio de recursos públicos da educação em município baiano",
+      "subtitulo": "Monitoramento automatico de Controladoria-Geral da União (10/04/2026)",
+      "status": "investigacao",
+      "ultimaAtualizacao": "10/04/2026",
+      "valorEnvolvido": "Nao estimado",
+      "orgaosEnvolvidos": [
+        "Controladoria-Geral da União",
+        "Polícia Federal"
+      ],
+      "resumo30s": "CGU e PF desarticulam esquema suspeito de desvio de recursos públicos da educação em município baiano",
+      "apelidoOperacao": null,
+      "cidade": null,
+      "estado": "BA",
+      "tipoFraude": "desvio de recursos publicos",
+      "faseProcessual": "investigacao preliminar",
+      "explicacaoSimples": "Caso identificado em publicacao oficial e estruturado automaticamente para acompanhamento civico inicial.",
+      "explicacaoDetalhada": "CGU e PF desarticulam esquema suspeito de desvio de recursos públicos da educação em município baiano Fonte: https://www.gov.br/cgu/pt-br/assuntos/noticias/2026/04/cgu-e-pf-desarticulam-esquema-suspeito-de-desvio-de-recursos-publicos-da-educacao-em-municipio-baiano",
+      "explicacaoTecnica": "Registro capturado por crawler oficial, classificado por heuristicas semanticas e preparado para validacao editorial humana.",
+      "fatosConfirmados": [
+        "Publicacao oficial detectada em 10/04/2026 por Controladoria-Geral da União.",
+        "Origem rastreavel: https://www.gov.br/cgu/pt-br/assuntos/noticias/2026/04/cgu-e-pf-desarticulam-esquema-suspeito-de-desvio-de-recursos-publicos-da-educacao-em-municipio-baiano"
+      ],
+      "emInvestigacao": [
+        "Quantificacao de dano financeiro total ainda em consolidacao.",
+        "Mapeamento completo de atores e conexoes processuais em andamento."
+      ],
+      "narrativasPoliticas": [
+        "Classificacao automatica sujeita a revisao editorial para evitar inferencias indevidas."
+      ],
+      "timeline": [
+        {
+          "data": "10/04/2026",
+          "tipo": "documento",
+          "titulo": "Publicacao oficial identificada",
+          "descricao": "CGU e PF desarticulam esquema suspeito de desvio de recursos públicos da educação em município baiano",
+          "orgaoRelacionado": "Controladoria-Geral da União",
+          "iaExplica": "Item capturado automaticamente de fonte oficial para acompanhamento do caso.",
+          "documentoAssociado": "CGU e PF desarticulam esquema suspeito de desvio de recursos públicos da educação em município baiano"
+        },
+        {
+          "data": "10/04/2026",
+          "tipo": "relatorio",
+          "titulo": "Triagem automatizada concluida",
+          "descricao": "Classificacao inicial definida como desvio de recursos publicos em fase investigacao preliminar.",
+          "orgaoRelacionado": "Controladoria-Geral da União",
+          "iaExplica": "A triagem automatica organiza os dados para facilitar auditoria e acompanhamento publico.",
+          "documentoAssociado": "CGU e PF desarticulam esquema suspeito de desvio de recursos públicos da educação em município baiano"
+        }
+      ],
+      "envolvidos": [
+        {
+          "id": "controladoria-geral-da-uniao-1",
+          "nome": "Controladoria-Geral da União",
+          "aliases": [
+            "Controladoria-Geral da União"
+          ],
+          "tipo": "orgao",
+          "papel": "Orgao fonte da publicacao oficial",
+          "statusJuridico": "investigado",
+          "grauCentralidade": 88,
+          "relacoesPrincipais": [
+            "Vinculo com publicacao oficial"
+          ],
+          "documentosCitados": [
+            "cgu-cgu-e-pf-desarticulam-esquema-suspeito-de-desvio-de-recursos-publicos-da-educacao-em-municipio-baiano"
+          ],
+          "eventosRelacionados": [
+            "Publicacao oficial identificada"
+          ],
+          "fontes": [
+            "https://www.gov.br/cgu/pt-br/assuntos/noticias/2026/04/cgu-e-pf-desarticulam-esquema-suspeito-de-desvio-de-recursos-publicos-da-educacao-em-municipio-baiano"
+          ],
+          "miniBio": null,
+          "fatosConfirmados": [
+            "Presenca nominal na fonte oficial coletada."
+          ],
+          "pontosEmDisputa": [],
+          "observacaoJuridica": "Mencao institucional nao implica responsabilidade individual."
+        },
+        {
+          "id": "policia-federal-2",
+          "nome": "Polícia Federal",
+          "aliases": [
+            "Polícia Federal"
+          ],
+          "tipo": "orgao",
+          "papel": "Orgao citado na publicacao oficial",
+          "statusJuridico": "investigado",
+          "grauCentralidade": 72,
+          "relacoesPrincipais": [
+            "Vinculo com publicacao oficial"
+          ],
+          "documentosCitados": [
+            "cgu-cgu-e-pf-desarticulam-esquema-suspeito-de-desvio-de-recursos-publicos-da-educacao-em-municipio-baiano"
+          ],
+          "eventosRelacionados": [
+            "Publicacao oficial identificada"
+          ],
+          "fontes": [
+            "https://www.gov.br/cgu/pt-br/assuntos/noticias/2026/04/cgu-e-pf-desarticulam-esquema-suspeito-de-desvio-de-recursos-publicos-da-educacao-em-municipio-baiano"
+          ],
+          "miniBio": null,
+          "fatosConfirmados": [
+            "Presenca nominal na fonte oficial coletada."
+          ],
+          "pontosEmDisputa": [],
+          "observacaoJuridica": "Mencao institucional nao implica responsabilidade individual."
+        }
+      ],
+      "votos": [],
+      "documentos": [
+        {
+          "id": "cgu-cgu-e-pf-desarticulam-esquema-suspeito-de-desvio-de-recursos-publicos-da-educacao-em-municipio-baiano",
+          "titulo": "CGU e PF desarticulam esquema suspeito de desvio de recursos públicos da educação em município baiano",
+          "tipo": "Publicacao oficial",
+          "data": "10/04/2026",
+          "orgaoFonte": "Controladoria-Geral da União",
+          "resumoIA": "CGU e PF desarticulam esquema suspeito de desvio de recursos públicos da educação em município baiano",
+          "linkOrigem": "https://www.gov.br/cgu/pt-br/assuntos/noticias/2026/04/cgu-e-pf-desarticulam-esquema-suspeito-de-desvio-de-recursos-publicos-da-educacao-em-municipio-baiano",
+          "confiabilidade": "alta",
+          "grauRelevancia": "media",
+          "trechosChave": [
+            "CGU e PF desarticulam esquema suspeito de desvio de recursos públicos da educação em município baiano"
+          ],
+          "envolvidosCitados": [
+            "Controladoria-Geral da União",
+            "Polícia Federal"
+          ]
+        }
+      ],
+      "glossario": {
+        "Fonte oficial": "Comunicado ou registro publicado por orgao publico com rastreabilidade de origem."
+      },
+      "mudancasHoje": [
+        "Novo item capturado automaticamente de fonte oficial.",
+        "Classificacao inicial: desvio de recursos publicos (investigacao preliminar)."
+      ],
+      "processos": [],
+      "fluxoFinanceiro": [
+        {
+          "id": "cgu-cgu-e-pf-desarticulam-esquema-suspeito-de-desvio-de-recursos-publicos-da-educacao-em-municipio-baiano-flow-1",
+          "origem": "Controladoria-Geral da União",
+          "intermediario": "Polícia Federal",
+          "destino": "CGU e PF desarticulam esquema suspeito de desvio de recursos públicos da educação em município baiano",
+          "valor": "Nao estimado",
+          "data": "10/04/2026",
+          "tipo": "desvio de recursos publicos",
+          "observacoes": "Fluxo preliminar inferido a partir da narrativa da fonte oficial.",
+          "ativoAdquirido": null
+        }
+      ],
+      "reacoesPublicas": [
+        {
+          "tipo": "nota_oficial",
+          "fonte": "Controladoria-Geral da União",
+          "data": "10/04/2026",
+          "texto": "Comunicado oficial utilizado como base inicial de acompanhamento do caso."
+        }
+      ]
+    },
+    {
+      "id": "cgu-investigacao-da-cgu-contribui-para-operacao-da-pf-contra-fraudes-e-corrupcao-em-municipio-do-pa",
+      "titulo": "Investigação da CGU contribui para operação da PF contra fraudes e corrupção em município do PA",
+      "subtitulo": "Monitoramento automatico de Controladoria-Geral da União (10/04/2026)",
+      "status": "investigacao",
+      "ultimaAtualizacao": "10/04/2026",
+      "valorEnvolvido": "Nao estimado",
+      "orgaosEnvolvidos": [
+        "Controladoria-Geral da União",
+        "Polícia Federal"
+      ],
+      "resumo30s": "Investigação da CGU contribui para operação da PF contra fraudes e corrupção em município do PA",
+      "apelidoOperacao": "Investigação da CGU contribui para operação da PF contra fraudes e corrupção em município do PA",
+      "cidade": null,
+      "estado": "PA",
+      "tipoFraude": "fraude administrativa",
+      "faseProcessual": "investigacao preliminar",
+      "explicacaoSimples": "Caso identificado em publicacao oficial e estruturado automaticamente para acompanhamento civico inicial.",
+      "explicacaoDetalhada": "Investigação da CGU contribui para operação da PF contra fraudes e corrupção em município do PA Fonte: https://www.gov.br/cgu/pt-br/assuntos/noticias/2026/03/investigacao-da-cgu-contribui-para-operacao-da-pf-contra-fraudes-e-corrupcao-em-municipio-do-pa",
+      "explicacaoTecnica": "Registro capturado por crawler oficial, classificado por heuristicas semanticas e preparado para validacao editorial humana.",
+      "fatosConfirmados": [
+        "Publicacao oficial detectada em 10/04/2026 por Controladoria-Geral da União.",
+        "Origem rastreavel: https://www.gov.br/cgu/pt-br/assuntos/noticias/2026/03/investigacao-da-cgu-contribui-para-operacao-da-pf-contra-fraudes-e-corrupcao-em-municipio-do-pa"
+      ],
+      "emInvestigacao": [
+        "Quantificacao de dano financeiro total ainda em consolidacao.",
+        "Mapeamento completo de atores e conexoes processuais em andamento."
+      ],
+      "narrativasPoliticas": [
+        "Classificacao automatica sujeita a revisao editorial para evitar inferencias indevidas."
+      ],
+      "timeline": [
+        {
+          "data": "10/04/2026",
+          "tipo": "documento",
+          "titulo": "Publicacao oficial identificada",
+          "descricao": "Investigação da CGU contribui para operação da PF contra fraudes e corrupção em município do PA",
+          "orgaoRelacionado": "Controladoria-Geral da União",
+          "iaExplica": "Item capturado automaticamente de fonte oficial para acompanhamento do caso.",
+          "documentoAssociado": "Investigação da CGU contribui para operação da PF contra fraudes e corrupção em município do PA"
+        },
+        {
+          "data": "10/04/2026",
+          "tipo": "relatorio",
+          "titulo": "Triagem automatizada concluida",
+          "descricao": "Classificacao inicial definida como fraude administrativa em fase investigacao preliminar.",
+          "orgaoRelacionado": "Controladoria-Geral da União",
+          "iaExplica": "A triagem automatica organiza os dados para facilitar auditoria e acompanhamento publico.",
+          "documentoAssociado": "Investigação da CGU contribui para operação da PF contra fraudes e corrupção em município do PA"
+        }
+      ],
+      "envolvidos": [
+        {
+          "id": "controladoria-geral-da-uniao-1",
+          "nome": "Controladoria-Geral da União",
+          "aliases": [
+            "Controladoria-Geral da União"
+          ],
+          "tipo": "orgao",
+          "papel": "Orgao fonte da publicacao oficial",
+          "statusJuridico": "investigado",
+          "grauCentralidade": 88,
+          "relacoesPrincipais": [
+            "Vinculo com publicacao oficial"
+          ],
+          "documentosCitados": [
+            "cgu-investigacao-da-cgu-contribui-para-operacao-da-pf-contra-fraudes-e-corrupcao-em-municipio-do-pa"
+          ],
+          "eventosRelacionados": [
+            "Publicacao oficial identificada"
+          ],
+          "fontes": [
+            "https://www.gov.br/cgu/pt-br/assuntos/noticias/2026/03/investigacao-da-cgu-contribui-para-operacao-da-pf-contra-fraudes-e-corrupcao-em-municipio-do-pa"
+          ],
+          "miniBio": null,
+          "fatosConfirmados": [
+            "Presenca nominal na fonte oficial coletada."
+          ],
+          "pontosEmDisputa": [],
+          "observacaoJuridica": "Mencao institucional nao implica responsabilidade individual."
+        },
+        {
+          "id": "policia-federal-2",
+          "nome": "Polícia Federal",
+          "aliases": [
+            "Polícia Federal"
+          ],
+          "tipo": "orgao",
+          "papel": "Orgao citado na publicacao oficial",
+          "statusJuridico": "investigado",
+          "grauCentralidade": 72,
+          "relacoesPrincipais": [
+            "Vinculo com publicacao oficial"
+          ],
+          "documentosCitados": [
+            "cgu-investigacao-da-cgu-contribui-para-operacao-da-pf-contra-fraudes-e-corrupcao-em-municipio-do-pa"
+          ],
+          "eventosRelacionados": [
+            "Publicacao oficial identificada"
+          ],
+          "fontes": [
+            "https://www.gov.br/cgu/pt-br/assuntos/noticias/2026/03/investigacao-da-cgu-contribui-para-operacao-da-pf-contra-fraudes-e-corrupcao-em-municipio-do-pa"
+          ],
+          "miniBio": null,
+          "fatosConfirmados": [
+            "Presenca nominal na fonte oficial coletada."
+          ],
+          "pontosEmDisputa": [],
+          "observacaoJuridica": "Mencao institucional nao implica responsabilidade individual."
+        }
+      ],
+      "votos": [],
+      "documentos": [
+        {
+          "id": "cgu-investigacao-da-cgu-contribui-para-operacao-da-pf-contra-fraudes-e-corrupcao-em-municipio-do-pa",
+          "titulo": "Investigação da CGU contribui para operação da PF contra fraudes e corrupção em município do PA",
+          "tipo": "Publicacao oficial",
+          "data": "10/04/2026",
+          "orgaoFonte": "Controladoria-Geral da União",
+          "resumoIA": "Investigação da CGU contribui para operação da PF contra fraudes e corrupção em município do PA",
+          "linkOrigem": "https://www.gov.br/cgu/pt-br/assuntos/noticias/2026/03/investigacao-da-cgu-contribui-para-operacao-da-pf-contra-fraudes-e-corrupcao-em-municipio-do-pa",
+          "confiabilidade": "alta",
+          "grauRelevancia": "media",
+          "trechosChave": [
+            "Investigação da CGU contribui para operação da PF contra fraudes e corrupção em município do PA"
+          ],
+          "envolvidosCitados": [
+            "Controladoria-Geral da União",
+            "Polícia Federal"
+          ]
+        }
+      ],
+      "glossario": {
+        "Fonte oficial": "Comunicado ou registro publicado por orgao publico com rastreabilidade de origem.",
+        "Corrupcao": "Pratica de obter vantagem indevida por meio de abuso de funcao publica ou privada.",
+        "Fraude": "Ato de enganar para obter ganho indevido, inclusive em contratos e execucao de politicas publicas."
+      },
+      "mudancasHoje": [
+        "Novo item capturado automaticamente de fonte oficial.",
+        "Classificacao inicial: fraude administrativa (investigacao preliminar)."
+      ],
+      "processos": [],
+      "fluxoFinanceiro": [
+        {
+          "id": "cgu-investigacao-da-cgu-contribui-para-operacao-da-pf-contra-fraudes-e-corrupcao-em-municipio-do-pa-flow-1",
+          "origem": "Controladoria-Geral da União",
+          "intermediario": "Polícia Federal",
+          "destino": "Investigação da CGU contribui para operação da PF contra fraudes e corrupção em município do PA",
+          "valor": "Nao estimado",
+          "data": "10/04/2026",
+          "tipo": "fraude administrativa",
+          "observacoes": "Fluxo preliminar inferido a partir da narrativa da fonte oficial.",
+          "ativoAdquirido": null
+        }
+      ],
+      "reacoesPublicas": [
+        {
+          "tipo": "nota_oficial",
+          "fonte": "Controladoria-Geral da União",
+          "data": "10/04/2026",
+          "texto": "Comunicado oficial utilizado como base inicial de acompanhamento do caso."
+        }
+      ]
+    },
+    {
+      "id": "cgu-cgu-esclarece-que-dados-sobre-alertas-nao-representam-indicios-de-desvio-de-recursos-publicos",
+      "titulo": "CGU esclarece que dados sobre alertas não representam indícios de desvio de recursos públicos",
+      "subtitulo": "Monitoramento automatico de Controladoria-Geral da União (10/04/2026)",
+      "status": "investigacao",
+      "ultimaAtualizacao": "10/04/2026",
+      "valorEnvolvido": "Nao estimado",
+      "orgaosEnvolvidos": [
+        "Controladoria-Geral da União"
+      ],
+      "resumo30s": "CGU esclarece que dados sobre alertas não representam indícios de desvio de recursos públicos",
+      "apelidoOperacao": null,
+      "cidade": null,
+      "estado": null,
+      "tipoFraude": "desvio de recursos publicos",
+      "faseProcessual": "investigacao preliminar",
+      "explicacaoSimples": "Caso identificado em publicacao oficial e estruturado automaticamente para acompanhamento civico inicial.",
+      "explicacaoDetalhada": "CGU esclarece que dados sobre alertas não representam indícios de desvio de recursos públicos Fonte: https://www.gov.br/cgu/pt-br/assuntos/noticias/2026/03/cgu-esclarece-que-dados-sobre-alertas-nao-representam-indicios-de-desvio-de-recursos-publicos",
+      "explicacaoTecnica": "Registro capturado por crawler oficial, classificado por heuristicas semanticas e preparado para validacao editorial humana.",
+      "fatosConfirmados": [
+        "Publicacao oficial detectada em 10/04/2026 por Controladoria-Geral da União.",
+        "Origem rastreavel: https://www.gov.br/cgu/pt-br/assuntos/noticias/2026/03/cgu-esclarece-que-dados-sobre-alertas-nao-representam-indicios-de-desvio-de-recursos-publicos"
+      ],
+      "emInvestigacao": [
+        "Quantificacao de dano financeiro total ainda em consolidacao.",
+        "Mapeamento completo de atores e conexoes processuais em andamento."
+      ],
+      "narrativasPoliticas": [
+        "Classificacao automatica sujeita a revisao editorial para evitar inferencias indevidas."
+      ],
+      "timeline": [
+        {
+          "data": "10/04/2026",
+          "tipo": "documento",
+          "titulo": "Publicacao oficial identificada",
+          "descricao": "CGU esclarece que dados sobre alertas não representam indícios de desvio de recursos públicos",
+          "orgaoRelacionado": "Controladoria-Geral da União",
+          "iaExplica": "Item capturado automaticamente de fonte oficial para acompanhamento do caso.",
+          "documentoAssociado": "CGU esclarece que dados sobre alertas não representam indícios de desvio de recursos públicos"
+        },
+        {
+          "data": "10/04/2026",
+          "tipo": "relatorio",
+          "titulo": "Triagem automatizada concluida",
+          "descricao": "Classificacao inicial definida como desvio de recursos publicos em fase investigacao preliminar.",
+          "orgaoRelacionado": "Controladoria-Geral da União",
+          "iaExplica": "A triagem automatica organiza os dados para facilitar auditoria e acompanhamento publico.",
+          "documentoAssociado": "CGU esclarece que dados sobre alertas não representam indícios de desvio de recursos públicos"
+        }
+      ],
+      "envolvidos": [
+        {
+          "id": "controladoria-geral-da-uniao-1",
+          "nome": "Controladoria-Geral da União",
+          "aliases": [
+            "Controladoria-Geral da União"
+          ],
+          "tipo": "orgao",
+          "papel": "Orgao fonte da publicacao oficial",
+          "statusJuridico": "investigado",
+          "grauCentralidade": 88,
+          "relacoesPrincipais": [
+            "Vinculo com publicacao oficial"
+          ],
+          "documentosCitados": [
+            "cgu-cgu-esclarece-que-dados-sobre-alertas-nao-representam-indicios-de-desvio-de-recursos-publicos"
+          ],
+          "eventosRelacionados": [
+            "Publicacao oficial identificada"
+          ],
+          "fontes": [
+            "https://www.gov.br/cgu/pt-br/assuntos/noticias/2026/03/cgu-esclarece-que-dados-sobre-alertas-nao-representam-indicios-de-desvio-de-recursos-publicos"
+          ],
+          "miniBio": null,
+          "fatosConfirmados": [
+            "Presenca nominal na fonte oficial coletada."
+          ],
+          "pontosEmDisputa": [],
+          "observacaoJuridica": "Mencao institucional nao implica responsabilidade individual."
+        }
+      ],
+      "votos": [],
+      "documentos": [
+        {
+          "id": "cgu-cgu-esclarece-que-dados-sobre-alertas-nao-representam-indicios-de-desvio-de-recursos-publicos",
+          "titulo": "CGU esclarece que dados sobre alertas não representam indícios de desvio de recursos públicos",
+          "tipo": "Publicacao oficial",
+          "data": "10/04/2026",
+          "orgaoFonte": "Controladoria-Geral da União",
+          "resumoIA": "CGU esclarece que dados sobre alertas não representam indícios de desvio de recursos públicos",
+          "linkOrigem": "https://www.gov.br/cgu/pt-br/assuntos/noticias/2026/03/cgu-esclarece-que-dados-sobre-alertas-nao-representam-indicios-de-desvio-de-recursos-publicos",
+          "confiabilidade": "alta",
+          "grauRelevancia": "media",
+          "trechosChave": [
+            "CGU esclarece que dados sobre alertas não representam indícios de desvio de recursos públicos"
+          ],
+          "envolvidosCitados": [
+            "Controladoria-Geral da União"
+          ]
+        }
+      ],
+      "glossario": {
+        "Fonte oficial": "Comunicado ou registro publicado por orgao publico com rastreabilidade de origem."
+      },
+      "mudancasHoje": [
+        "Novo item capturado automaticamente de fonte oficial.",
+        "Classificacao inicial: desvio de recursos publicos (investigacao preliminar)."
+      ],
+      "processos": [],
+      "fluxoFinanceiro": [
+        {
+          "id": "cgu-cgu-esclarece-que-dados-sobre-alertas-nao-representam-indicios-de-desvio-de-recursos-publicos-flow-1",
+          "origem": "Controladoria-Geral da União",
+          "intermediario": null,
+          "destino": "CGU esclarece que dados sobre alertas não representam indícios de desvio de recursos públicos",
+          "valor": "Nao estimado",
+          "data": "10/04/2026",
+          "tipo": "desvio de recursos publicos",
+          "observacoes": "Fluxo preliminar inferido a partir da narrativa da fonte oficial.",
+          "ativoAdquirido": null
+        }
+      ],
+      "reacoesPublicas": [
+        {
+          "tipo": "nota_oficial",
+          "fonte": "Controladoria-Geral da União",
+          "data": "10/04/2026",
+          "texto": "Comunicado oficial utilizado como base inicial de acompanhamento do caso."
+        }
+      ]
+    },
+    {
+      "id": "cgu-secretaria-executiva-da-cgu-reforca-atuacao-brasileira-na-prevencao-e-no-combate-a-corrupcao-durante-forum-global-da",
+      "titulo": "Secretaria-Executiva da CGU reforça atuação brasileira na prevenção e no combate à corrupção durante Fórum Global da OCDE",
+      "subtitulo": "Monitoramento automatico de Controladoria-Geral da União (10/04/2026)",
+      "status": "investigacao",
+      "ultimaAtualizacao": "10/04/2026",
+      "valorEnvolvido": "Nao estimado",
+      "orgaosEnvolvidos": [
+        "Controladoria-Geral da União"
+      ],
+      "resumo30s": "Secretaria-Executiva da CGU reforça atuação brasileira na prevenção e no combate à corrupção durante Fórum Global da OCDE",
+      "apelidoOperacao": null,
+      "cidade": null,
+      "estado": null,
+      "tipoFraude": "corrupcao",
+      "faseProcessual": "investigacao preliminar",
+      "explicacaoSimples": "Caso identificado em publicacao oficial e estruturado automaticamente para acompanhamento civico inicial.",
+      "explicacaoDetalhada": "Secretaria-Executiva da CGU reforça atuação brasileira na prevenção e no combate à corrupção durante Fórum Global da OCDE Fonte: https://www.gov.br/cgu/pt-br/assuntos/noticias/2026/03/secretaria-executiva-da-cgu-reforca-atuacao-brasileira-na-prevencao-e-no-combate-a-corrupcao-durante-forum-global-da-ocde",
+      "explicacaoTecnica": "Registro capturado por crawler oficial, classificado por heuristicas semanticas e preparado para validacao editorial humana.",
+      "fatosConfirmados": [
+        "Publicacao oficial detectada em 10/04/2026 por Controladoria-Geral da União.",
+        "Origem rastreavel: https://www.gov.br/cgu/pt-br/assuntos/noticias/2026/03/secretaria-executiva-da-cgu-reforca-atuacao-brasileira-na-prevencao-e-no-combate-a-corrupcao-durante-forum-global-da-ocde"
+      ],
+      "emInvestigacao": [
+        "Quantificacao de dano financeiro total ainda em consolidacao.",
+        "Mapeamento completo de atores e conexoes processuais em andamento."
+      ],
+      "narrativasPoliticas": [
+        "Classificacao automatica sujeita a revisao editorial para evitar inferencias indevidas."
+      ],
+      "timeline": [
+        {
+          "data": "10/04/2026",
+          "tipo": "documento",
+          "titulo": "Publicacao oficial identificada",
+          "descricao": "Secretaria-Executiva da CGU reforça atuação brasileira na prevenção e no combate à corrupção durante Fórum Global da OCDE",
+          "orgaoRelacionado": "Controladoria-Geral da União",
+          "iaExplica": "Item capturado automaticamente de fonte oficial para acompanhamento do caso.",
+          "documentoAssociado": "Secretaria-Executiva da CGU reforça atuação brasileira na prevenção e no combate à corrupção durante Fórum Global da OCDE"
+        },
+        {
+          "data": "10/04/2026",
+          "tipo": "relatorio",
+          "titulo": "Triagem automatizada concluida",
+          "descricao": "Classificacao inicial definida como corrupcao em fase investigacao preliminar.",
+          "orgaoRelacionado": "Controladoria-Geral da União",
+          "iaExplica": "A triagem automatica organiza os dados para facilitar auditoria e acompanhamento publico.",
+          "documentoAssociado": "Secretaria-Executiva da CGU reforça atuação brasileira na prevenção e no combate à corrupção durante Fórum Global da OCDE"
+        }
+      ],
+      "envolvidos": [
+        {
+          "id": "controladoria-geral-da-uniao-1",
+          "nome": "Controladoria-Geral da União",
+          "aliases": [
+            "Controladoria-Geral da União"
+          ],
+          "tipo": "orgao",
+          "papel": "Orgao fonte da publicacao oficial",
+          "statusJuridico": "investigado",
+          "grauCentralidade": 88,
+          "relacoesPrincipais": [
+            "Vinculo com publicacao oficial"
+          ],
+          "documentosCitados": [
+            "cgu-secretaria-executiva-da-cgu-reforca-atuacao-brasileira-na-prevencao-e-no-combate-a-corrupcao-durante-forum-global-da"
+          ],
+          "eventosRelacionados": [
+            "Publicacao oficial identificada"
+          ],
+          "fontes": [
+            "https://www.gov.br/cgu/pt-br/assuntos/noticias/2026/03/secretaria-executiva-da-cgu-reforca-atuacao-brasileira-na-prevencao-e-no-combate-a-corrupcao-durante-forum-global-da-ocde"
+          ],
+          "miniBio": null,
+          "fatosConfirmados": [
+            "Presenca nominal na fonte oficial coletada."
+          ],
+          "pontosEmDisputa": [],
+          "observacaoJuridica": "Mencao institucional nao implica responsabilidade individual."
+        }
+      ],
+      "votos": [],
+      "documentos": [
+        {
+          "id": "cgu-secretaria-executiva-da-cgu-reforca-atuacao-brasileira-na-prevencao-e-no-combate-a-corrupcao-durante-forum-global-da",
+          "titulo": "Secretaria-Executiva da CGU reforça atuação brasileira na prevenção e no combate à corrupção durante Fórum Global da OCDE",
+          "tipo": "Publicacao oficial",
+          "data": "10/04/2026",
+          "orgaoFonte": "Controladoria-Geral da União",
+          "resumoIA": "Secretaria-Executiva da CGU reforça atuação brasileira na prevenção e no combate à corrupção durante Fórum Global da OCDE",
+          "linkOrigem": "https://www.gov.br/cgu/pt-br/assuntos/noticias/2026/03/secretaria-executiva-da-cgu-reforca-atuacao-brasileira-na-prevencao-e-no-combate-a-corrupcao-durante-forum-global-da-ocde",
+          "confiabilidade": "alta",
+          "grauRelevancia": "media",
+          "trechosChave": [
+            "Secretaria-Executiva da CGU reforça atuação brasileira na prevenção e no combate à corrupção durante Fórum Global da OCDE"
+          ],
+          "envolvidosCitados": [
+            "Controladoria-Geral da União"
+          ]
+        }
+      ],
+      "glossario": {
+        "Fonte oficial": "Comunicado ou registro publicado por orgao publico com rastreabilidade de origem.",
+        "Corrupcao": "Pratica de obter vantagem indevida por meio de abuso de funcao publica ou privada."
+      },
+      "mudancasHoje": [
+        "Novo item capturado automaticamente de fonte oficial.",
+        "Classificacao inicial: corrupcao (investigacao preliminar)."
+      ],
+      "processos": [],
+      "fluxoFinanceiro": [
+        {
+          "id": "cgu-secretaria-executiva-da-cgu-reforca-atuacao-brasileira-na-prevencao-e-no-combate-a-corrupcao-durante-forum-global-da-flow-1",
+          "origem": "Controladoria-Geral da União",
+          "intermediario": null,
+          "destino": "Secretaria-Executiva da CGU reforça atuação brasileira na prevenção e no combate à corrupção durante Fórum Global da OCDE",
+          "valor": "Nao estimado",
+          "data": "10/04/2026",
+          "tipo": "corrupcao",
+          "observacoes": "Fluxo preliminar inferido a partir da narrativa da fonte oficial.",
+          "ativoAdquirido": null
+        }
+      ],
+      "reacoesPublicas": [
+        {
+          "tipo": "nota_oficial",
+          "fonte": "Controladoria-Geral da União",
+          "data": "10/04/2026",
+          "texto": "Comunicado oficial utilizado como base inicial de acompanhamento do caso."
+        }
+      ]
+    },
+    {
+      "id": "pf-validador-de-documentos-de-inquerito-policial",
+      "titulo": "Validador de Documentos de Inquérito Policial",
+      "subtitulo": "Monitoramento automatico de Polícia Federal (10/04/2026)",
+      "status": "investigacao",
+      "ultimaAtualizacao": "10/04/2026",
+      "valorEnvolvido": "Nao estimado",
+      "orgaosEnvolvidos": [
+        "Polícia Federal"
+      ],
+      "resumo30s": "Validador de Documentos de Inquérito Policial",
+      "apelidoOperacao": null,
+      "cidade": null,
+      "estado": null,
+      "tipoFraude": "irregularidades em apuracao",
+      "faseProcessual": "investigacao preliminar",
+      "explicacaoSimples": "Caso identificado em publicacao oficial e estruturado automaticamente para acompanhamento civico inicial.",
+      "explicacaoDetalhada": "Validador de Documentos de Inquérito Policial Fonte: https://servicos.pf.gov.br/assinatura/app/assinatura",
+      "explicacaoTecnica": "Registro capturado por crawler oficial, classificado por heuristicas semanticas e preparado para validacao editorial humana.",
+      "fatosConfirmados": [
+        "Publicacao oficial detectada em 10/04/2026 por Polícia Federal.",
+        "Origem rastreavel: https://servicos.pf.gov.br/assinatura/app/assinatura"
+      ],
+      "emInvestigacao": [
+        "Quantificacao de dano financeiro total ainda em consolidacao.",
+        "Mapeamento completo de atores e conexoes processuais em andamento."
+      ],
+      "narrativasPoliticas": [
+        "Classificacao automatica sujeita a revisao editorial para evitar inferencias indevidas."
+      ],
+      "timeline": [
+        {
+          "data": "10/04/2026",
+          "tipo": "documento",
+          "titulo": "Publicacao oficial identificada",
+          "descricao": "Validador de Documentos de Inquérito Policial",
+          "orgaoRelacionado": "Polícia Federal",
+          "iaExplica": "Item capturado automaticamente de fonte oficial para acompanhamento do caso.",
+          "documentoAssociado": "Validador de Documentos de Inquérito Policial"
+        },
+        {
+          "data": "10/04/2026",
+          "tipo": "relatorio",
+          "titulo": "Triagem automatizada concluida",
+          "descricao": "Classificacao inicial definida como irregularidades em apuracao em fase investigacao preliminar.",
+          "orgaoRelacionado": "Polícia Federal",
+          "iaExplica": "A triagem automatica organiza os dados para facilitar auditoria e acompanhamento publico.",
+          "documentoAssociado": "Validador de Documentos de Inquérito Policial"
+        }
+      ],
+      "envolvidos": [
+        {
+          "id": "policia-federal-1",
+          "nome": "Polícia Federal",
+          "aliases": [
+            "Polícia Federal"
+          ],
+          "tipo": "orgao",
+          "papel": "Orgao fonte da publicacao oficial",
+          "statusJuridico": "investigado",
+          "grauCentralidade": 88,
+          "relacoesPrincipais": [
+            "Vinculo com publicacao oficial"
+          ],
+          "documentosCitados": [
+            "pf-validador-de-documentos-de-inquerito-policial"
+          ],
+          "eventosRelacionados": [
+            "Publicacao oficial identificada"
+          ],
+          "fontes": [
+            "https://servicos.pf.gov.br/assinatura/app/assinatura"
+          ],
+          "miniBio": null,
+          "fatosConfirmados": [
+            "Presenca nominal na fonte oficial coletada."
+          ],
+          "pontosEmDisputa": [],
+          "observacaoJuridica": "Mencao institucional nao implica responsabilidade individual."
+        }
+      ],
+      "votos": [],
+      "documentos": [
+        {
+          "id": "pf-validador-de-documentos-de-inquerito-policial",
+          "titulo": "Validador de Documentos de Inquérito Policial",
+          "tipo": "Publicacao oficial",
+          "data": "10/04/2026",
+          "orgaoFonte": "Polícia Federal",
+          "resumoIA": "Validador de Documentos de Inquérito Policial",
+          "linkOrigem": "https://servicos.pf.gov.br/assinatura/app/assinatura",
+          "confiabilidade": "alta",
+          "grauRelevancia": "media",
+          "trechosChave": [
+            "Validador de Documentos de Inquérito Policial"
+          ],
+          "envolvidosCitados": [
+            "Polícia Federal"
+          ]
+        }
+      ],
+      "glossario": {
+        "Fonte oficial": "Comunicado ou registro publicado por orgao publico com rastreabilidade de origem."
+      },
+      "mudancasHoje": [
+        "Novo item capturado automaticamente de fonte oficial.",
+        "Classificacao inicial: irregularidades em apuracao (investigacao preliminar)."
+      ],
+      "processos": [],
+      "fluxoFinanceiro": [
+        {
+          "id": "pf-validador-de-documentos-de-inquerito-policial-flow-1",
+          "origem": "Polícia Federal",
+          "intermediario": null,
+          "destino": "Validador de Documentos de Inquérito Policial",
+          "valor": "Nao estimado",
+          "data": "10/04/2026",
+          "tipo": "irregularidades em apuracao",
+          "observacoes": "Fluxo preliminar inferido a partir da narrativa da fonte oficial.",
+          "ativoAdquirido": null
+        }
+      ],
+      "reacoesPublicas": [
+        {
+          "tipo": "nota_oficial",
+          "fonte": "Polícia Federal",
+          "data": "10/04/2026",
+          "texto": "Comunicado oficial utilizado como base inicial de acompanhamento do caso."
+        }
+      ]
+    },
+    {
+      "id": "pf-acordo-de-cooperacao-tecnica-act",
+      "titulo": "Acordo de Cooperação Técnica - ACT",
+      "subtitulo": "Monitoramento automatico de Polícia Federal (10/04/2026)",
+      "status": "investigacao",
+      "ultimaAtualizacao": "10/04/2026",
+      "valorEnvolvido": "Nao estimado",
+      "orgaosEnvolvidos": [
+        "Polícia Federal"
+      ],
+      "resumo30s": "Acordo de Cooperação Técnica - ACT",
+      "apelidoOperacao": "Acordo de Cooperação Técnica - ACT",
+      "cidade": null,
+      "estado": null,
+      "tipoFraude": "irregularidades em apuracao",
+      "faseProcessual": "investigacao preliminar",
+      "explicacaoSimples": "Caso identificado em publicacao oficial e estruturado automaticamente para acompanhamento civico inicial.",
+      "explicacaoDetalhada": "Acordo de Cooperação Técnica - ACT Fonte: https://www.gov.br/pf/pt-br/acesso-a-informacao/convenios/acordo-de-cooperacao-tecnica-act",
+      "explicacaoTecnica": "Registro capturado por crawler oficial, classificado por heuristicas semanticas e preparado para validacao editorial humana.",
+      "fatosConfirmados": [
+        "Publicacao oficial detectada em 10/04/2026 por Polícia Federal.",
+        "Origem rastreavel: https://www.gov.br/pf/pt-br/acesso-a-informacao/convenios/acordo-de-cooperacao-tecnica-act"
+      ],
+      "emInvestigacao": [
+        "Quantificacao de dano financeiro total ainda em consolidacao.",
+        "Mapeamento completo de atores e conexoes processuais em andamento."
+      ],
+      "narrativasPoliticas": [
+        "Classificacao automatica sujeita a revisao editorial para evitar inferencias indevidas."
+      ],
+      "timeline": [
+        {
+          "data": "10/04/2026",
+          "tipo": "documento",
+          "titulo": "Publicacao oficial identificada",
+          "descricao": "Acordo de Cooperação Técnica - ACT",
+          "orgaoRelacionado": "Polícia Federal",
+          "iaExplica": "Item capturado automaticamente de fonte oficial para acompanhamento do caso.",
+          "documentoAssociado": "Acordo de Cooperação Técnica - ACT"
+        },
+        {
+          "data": "10/04/2026",
+          "tipo": "relatorio",
+          "titulo": "Triagem automatizada concluida",
+          "descricao": "Classificacao inicial definida como irregularidades em apuracao em fase investigacao preliminar.",
+          "orgaoRelacionado": "Polícia Federal",
+          "iaExplica": "A triagem automatica organiza os dados para facilitar auditoria e acompanhamento publico.",
+          "documentoAssociado": "Acordo de Cooperação Técnica - ACT"
+        }
+      ],
+      "envolvidos": [
+        {
+          "id": "policia-federal-1",
+          "nome": "Polícia Federal",
+          "aliases": [
+            "Polícia Federal"
+          ],
+          "tipo": "orgao",
+          "papel": "Orgao fonte da publicacao oficial",
+          "statusJuridico": "investigado",
+          "grauCentralidade": 88,
+          "relacoesPrincipais": [
+            "Vinculo com publicacao oficial"
+          ],
+          "documentosCitados": [
+            "pf-acordo-de-cooperacao-tecnica-act"
+          ],
+          "eventosRelacionados": [
+            "Publicacao oficial identificada"
+          ],
+          "fontes": [
+            "https://www.gov.br/pf/pt-br/acesso-a-informacao/convenios/acordo-de-cooperacao-tecnica-act"
+          ],
+          "miniBio": null,
+          "fatosConfirmados": [
+            "Presenca nominal na fonte oficial coletada."
+          ],
+          "pontosEmDisputa": [],
+          "observacaoJuridica": "Mencao institucional nao implica responsabilidade individual."
+        }
+      ],
+      "votos": [],
+      "documentos": [
+        {
+          "id": "pf-acordo-de-cooperacao-tecnica-act",
+          "titulo": "Acordo de Cooperação Técnica - ACT",
+          "tipo": "Publicacao oficial",
+          "data": "10/04/2026",
+          "orgaoFonte": "Polícia Federal",
+          "resumoIA": "Acordo de Cooperação Técnica - ACT",
+          "linkOrigem": "https://www.gov.br/pf/pt-br/acesso-a-informacao/convenios/acordo-de-cooperacao-tecnica-act",
+          "confiabilidade": "alta",
+          "grauRelevancia": "media",
+          "trechosChave": [
+            "Acordo de Cooperação Técnica - ACT"
+          ],
+          "envolvidosCitados": [
+            "Polícia Federal"
+          ]
+        }
+      ],
+      "glossario": {
+        "Fonte oficial": "Comunicado ou registro publicado por orgao publico com rastreabilidade de origem."
+      },
+      "mudancasHoje": [
+        "Novo item capturado automaticamente de fonte oficial.",
+        "Classificacao inicial: irregularidades em apuracao (investigacao preliminar)."
+      ],
+      "processos": [],
+      "fluxoFinanceiro": [
+        {
+          "id": "pf-acordo-de-cooperacao-tecnica-act-flow-1",
+          "origem": "Polícia Federal",
+          "intermediario": null,
+          "destino": "Acordo de Cooperação Técnica - ACT",
+          "valor": "Nao estimado",
+          "data": "10/04/2026",
+          "tipo": "irregularidades em apuracao",
+          "observacoes": "Fluxo preliminar inferido a partir da narrativa da fonte oficial.",
+          "ativoAdquirido": null
+        }
+      ],
+      "reacoesPublicas": [
+        {
+          "tipo": "nota_oficial",
+          "fonte": "Polícia Federal",
+          "data": "10/04/2026",
+          "texto": "Comunicado oficial utilizado como base inicial de acompanhamento do caso."
+        }
+      ]
+    },
+    {
+      "id": "pf-pf-e-cgu-combatem-desvio-de-verbas-publicas-no-interior-da-bahia",
+      "titulo": "PF e CGU combatem desvio de verbas públicas no interior da Bahia",
+      "subtitulo": "Monitoramento automatico de Polícia Federal (10/04/2026)",
+      "status": "investigacao",
+      "ultimaAtualizacao": "10/04/2026",
+      "valorEnvolvido": "Nao estimado",
+      "orgaosEnvolvidos": [
+        "Polícia Federal",
+        "Controladoria-Geral da União"
+      ],
+      "resumo30s": "PF e CGU combatem desvio de verbas públicas no interior da Bahia",
+      "apelidoOperacao": null,
+      "cidade": null,
+      "estado": "BA",
+      "tipoFraude": "desvio de recursos publicos",
+      "faseProcessual": "investigacao preliminar",
+      "explicacaoSimples": "Caso identificado em publicacao oficial e estruturado automaticamente para acompanhamento civico inicial.",
+      "explicacaoDetalhada": "PF e CGU combatem desvio de verbas públicas no interior da Bahia Fonte: https://www.gov.br/pf/pt-br/assuntos/noticias/2026/04/pf-e-cgu-deflagram-operacao-contra-desvio-de-verbas-publicas-no-interior-da-bahia",
+      "explicacaoTecnica": "Registro capturado por crawler oficial, classificado por heuristicas semanticas e preparado para validacao editorial humana.",
+      "fatosConfirmados": [
+        "Publicacao oficial detectada em 10/04/2026 por Polícia Federal.",
+        "Origem rastreavel: https://www.gov.br/pf/pt-br/assuntos/noticias/2026/04/pf-e-cgu-deflagram-operacao-contra-desvio-de-verbas-publicas-no-interior-da-bahia"
+      ],
+      "emInvestigacao": [
+        "Quantificacao de dano financeiro total ainda em consolidacao.",
+        "Mapeamento completo de atores e conexoes processuais em andamento."
+      ],
+      "narrativasPoliticas": [
+        "Classificacao automatica sujeita a revisao editorial para evitar inferencias indevidas."
+      ],
+      "timeline": [
+        {
+          "data": "10/04/2026",
+          "tipo": "documento",
+          "titulo": "Publicacao oficial identificada",
+          "descricao": "PF e CGU combatem desvio de verbas públicas no interior da Bahia",
+          "orgaoRelacionado": "Polícia Federal",
+          "iaExplica": "Item capturado automaticamente de fonte oficial para acompanhamento do caso.",
+          "documentoAssociado": "PF e CGU combatem desvio de verbas públicas no interior da Bahia"
+        },
+        {
+          "data": "10/04/2026",
+          "tipo": "relatorio",
+          "titulo": "Triagem automatizada concluida",
+          "descricao": "Classificacao inicial definida como desvio de recursos publicos em fase investigacao preliminar.",
+          "orgaoRelacionado": "Polícia Federal",
+          "iaExplica": "A triagem automatica organiza os dados para facilitar auditoria e acompanhamento publico.",
+          "documentoAssociado": "PF e CGU combatem desvio de verbas públicas no interior da Bahia"
+        }
+      ],
+      "envolvidos": [
+        {
+          "id": "policia-federal-1",
+          "nome": "Polícia Federal",
+          "aliases": [
+            "Polícia Federal"
+          ],
+          "tipo": "orgao",
+          "papel": "Orgao fonte da publicacao oficial",
+          "statusJuridico": "investigado",
+          "grauCentralidade": 88,
+          "relacoesPrincipais": [
+            "Vinculo com publicacao oficial"
+          ],
+          "documentosCitados": [
+            "pf-pf-e-cgu-combatem-desvio-de-verbas-publicas-no-interior-da-bahia"
+          ],
+          "eventosRelacionados": [
+            "Publicacao oficial identificada"
+          ],
+          "fontes": [
+            "https://www.gov.br/pf/pt-br/assuntos/noticias/2026/04/pf-e-cgu-deflagram-operacao-contra-desvio-de-verbas-publicas-no-interior-da-bahia"
+          ],
+          "miniBio": null,
+          "fatosConfirmados": [
+            "Presenca nominal na fonte oficial coletada."
+          ],
+          "pontosEmDisputa": [],
+          "observacaoJuridica": "Mencao institucional nao implica responsabilidade individual."
+        },
+        {
+          "id": "controladoria-geral-da-uniao-2",
+          "nome": "Controladoria-Geral da União",
+          "aliases": [
+            "Controladoria-Geral da União"
+          ],
+          "tipo": "orgao",
+          "papel": "Orgao citado na publicacao oficial",
+          "statusJuridico": "investigado",
+          "grauCentralidade": 72,
+          "relacoesPrincipais": [
+            "Vinculo com publicacao oficial"
+          ],
+          "documentosCitados": [
+            "pf-pf-e-cgu-combatem-desvio-de-verbas-publicas-no-interior-da-bahia"
+          ],
+          "eventosRelacionados": [
+            "Publicacao oficial identificada"
+          ],
+          "fontes": [
+            "https://www.gov.br/pf/pt-br/assuntos/noticias/2026/04/pf-e-cgu-deflagram-operacao-contra-desvio-de-verbas-publicas-no-interior-da-bahia"
+          ],
+          "miniBio": null,
+          "fatosConfirmados": [
+            "Presenca nominal na fonte oficial coletada."
+          ],
+          "pontosEmDisputa": [],
+          "observacaoJuridica": "Mencao institucional nao implica responsabilidade individual."
+        }
+      ],
+      "votos": [],
+      "documentos": [
+        {
+          "id": "pf-pf-e-cgu-combatem-desvio-de-verbas-publicas-no-interior-da-bahia",
+          "titulo": "PF e CGU combatem desvio de verbas públicas no interior da Bahia",
+          "tipo": "Publicacao oficial",
+          "data": "10/04/2026",
+          "orgaoFonte": "Polícia Federal",
+          "resumoIA": "PF e CGU combatem desvio de verbas públicas no interior da Bahia",
+          "linkOrigem": "https://www.gov.br/pf/pt-br/assuntos/noticias/2026/04/pf-e-cgu-deflagram-operacao-contra-desvio-de-verbas-publicas-no-interior-da-bahia",
+          "confiabilidade": "alta",
+          "grauRelevancia": "media",
+          "trechosChave": [
+            "PF e CGU combatem desvio de verbas públicas no interior da Bahia"
+          ],
+          "envolvidosCitados": [
+            "Polícia Federal",
+            "Controladoria-Geral da União"
+          ]
+        }
+      ],
+      "glossario": {
+        "Fonte oficial": "Comunicado ou registro publicado por orgao publico com rastreabilidade de origem."
+      },
+      "mudancasHoje": [
+        "Novo item capturado automaticamente de fonte oficial.",
+        "Classificacao inicial: desvio de recursos publicos (investigacao preliminar)."
+      ],
+      "processos": [],
+      "fluxoFinanceiro": [
+        {
+          "id": "pf-pf-e-cgu-combatem-desvio-de-verbas-publicas-no-interior-da-bahia-flow-1",
+          "origem": "Polícia Federal",
+          "intermediario": "Controladoria-Geral da União",
+          "destino": "PF e CGU combatem desvio de verbas públicas no interior da Bahia",
+          "valor": "Nao estimado",
+          "data": "10/04/2026",
+          "tipo": "desvio de recursos publicos",
+          "observacoes": "Fluxo preliminar inferido a partir da narrativa da fonte oficial.",
+          "ativoAdquirido": null
+        }
+      ],
+      "reacoesPublicas": [
+        {
+          "tipo": "nota_oficial",
+          "fonte": "Polícia Federal",
+          "data": "10/04/2026",
+          "texto": "Comunicado oficial utilizado como base inicial de acompanhamento do caso."
+        }
+      ]
+    },
+    {
+      "id": "pf-pf-faz-operacao-contra-fabricacao-de-cedulas-falsas",
+      "titulo": "PF faz operação contra fabricação de cédulas falsas",
+      "subtitulo": "Monitoramento automatico de Polícia Federal (10/04/2026)",
+      "status": "investigacao",
+      "ultimaAtualizacao": "10/04/2026",
+      "valorEnvolvido": "Nao estimado",
+      "orgaosEnvolvidos": [
+        "Polícia Federal"
+      ],
+      "resumo30s": "PF faz operação contra fabricação de cédulas falsas",
+      "apelidoOperacao": "PF faz operação contra fabricação de cédulas falsas",
+      "cidade": null,
+      "estado": null,
+      "tipoFraude": "irregularidades em apuracao",
+      "faseProcessual": "investigacao preliminar",
+      "explicacaoSimples": "Caso identificado em publicacao oficial e estruturado automaticamente para acompanhamento civico inicial.",
+      "explicacaoDetalhada": "PF faz operação contra fabricação de cédulas falsas Fonte: https://www.gov.br/pf/pt-br/assuntos/noticias/2026/04/pf-deflagra-operacao-contra-fabricacao-de-cedulas-falsas",
+      "explicacaoTecnica": "Registro capturado por crawler oficial, classificado por heuristicas semanticas e preparado para validacao editorial humana.",
+      "fatosConfirmados": [
+        "Publicacao oficial detectada em 10/04/2026 por Polícia Federal.",
+        "Origem rastreavel: https://www.gov.br/pf/pt-br/assuntos/noticias/2026/04/pf-deflagra-operacao-contra-fabricacao-de-cedulas-falsas"
+      ],
+      "emInvestigacao": [
+        "Quantificacao de dano financeiro total ainda em consolidacao.",
+        "Mapeamento completo de atores e conexoes processuais em andamento."
+      ],
+      "narrativasPoliticas": [
+        "Classificacao automatica sujeita a revisao editorial para evitar inferencias indevidas."
+      ],
+      "timeline": [
+        {
+          "data": "10/04/2026",
+          "tipo": "documento",
+          "titulo": "Publicacao oficial identificada",
+          "descricao": "PF faz operação contra fabricação de cédulas falsas",
+          "orgaoRelacionado": "Polícia Federal",
+          "iaExplica": "Item capturado automaticamente de fonte oficial para acompanhamento do caso.",
+          "documentoAssociado": "PF faz operação contra fabricação de cédulas falsas"
+        },
+        {
+          "data": "10/04/2026",
+          "tipo": "relatorio",
+          "titulo": "Triagem automatizada concluida",
+          "descricao": "Classificacao inicial definida como irregularidades em apuracao em fase investigacao preliminar.",
+          "orgaoRelacionado": "Polícia Federal",
+          "iaExplica": "A triagem automatica organiza os dados para facilitar auditoria e acompanhamento publico.",
+          "documentoAssociado": "PF faz operação contra fabricação de cédulas falsas"
+        }
+      ],
+      "envolvidos": [
+        {
+          "id": "policia-federal-1",
+          "nome": "Polícia Federal",
+          "aliases": [
+            "Polícia Federal"
+          ],
+          "tipo": "orgao",
+          "papel": "Orgao fonte da publicacao oficial",
+          "statusJuridico": "investigado",
+          "grauCentralidade": 88,
+          "relacoesPrincipais": [
+            "Vinculo com publicacao oficial"
+          ],
+          "documentosCitados": [
+            "pf-pf-faz-operacao-contra-fabricacao-de-cedulas-falsas"
+          ],
+          "eventosRelacionados": [
+            "Publicacao oficial identificada"
+          ],
+          "fontes": [
+            "https://www.gov.br/pf/pt-br/assuntos/noticias/2026/04/pf-deflagra-operacao-contra-fabricacao-de-cedulas-falsas"
+          ],
+          "miniBio": null,
+          "fatosConfirmados": [
+            "Presenca nominal na fonte oficial coletada."
+          ],
+          "pontosEmDisputa": [],
+          "observacaoJuridica": "Mencao institucional nao implica responsabilidade individual."
+        }
+      ],
+      "votos": [],
+      "documentos": [
+        {
+          "id": "pf-pf-faz-operacao-contra-fabricacao-de-cedulas-falsas",
+          "titulo": "PF faz operação contra fabricação de cédulas falsas",
+          "tipo": "Publicacao oficial",
+          "data": "10/04/2026",
+          "orgaoFonte": "Polícia Federal",
+          "resumoIA": "PF faz operação contra fabricação de cédulas falsas",
+          "linkOrigem": "https://www.gov.br/pf/pt-br/assuntos/noticias/2026/04/pf-deflagra-operacao-contra-fabricacao-de-cedulas-falsas",
+          "confiabilidade": "alta",
+          "grauRelevancia": "media",
+          "trechosChave": [
+            "PF faz operação contra fabricação de cédulas falsas"
+          ],
+          "envolvidosCitados": [
+            "Polícia Federal"
+          ]
+        }
+      ],
+      "glossario": {
+        "Fonte oficial": "Comunicado ou registro publicado por orgao publico com rastreabilidade de origem."
+      },
+      "mudancasHoje": [
+        "Novo item capturado automaticamente de fonte oficial.",
+        "Classificacao inicial: irregularidades em apuracao (investigacao preliminar)."
+      ],
+      "processos": [],
+      "fluxoFinanceiro": [
+        {
+          "id": "pf-pf-faz-operacao-contra-fabricacao-de-cedulas-falsas-flow-1",
+          "origem": "Polícia Federal",
+          "intermediario": null,
+          "destino": "PF faz operação contra fabricação de cédulas falsas",
+          "valor": "Nao estimado",
+          "data": "10/04/2026",
+          "tipo": "irregularidades em apuracao",
+          "observacoes": "Fluxo preliminar inferido a partir da narrativa da fonte oficial.",
+          "ativoAdquirido": null
+        }
+      ],
+      "reacoesPublicas": [
+        {
+          "tipo": "nota_oficial",
+          "fonte": "Polícia Federal",
+          "data": "10/04/2026",
+          "texto": "Comunicado oficial utilizado como base inicial de acompanhamento do caso."
+        }
+      ]
+    },
+    {
+      "id": "rfb-receita-federal-atua-na-primeira-operacao-internacional-no-aeroporto-de-sao-jose-do-rio-preto",
+      "titulo": "Receita Federal atua na primeira operação internacional no Aeroporto de São José do Rio Preto",
+      "subtitulo": "Monitoramento automatico de Receita Federal (10/04/2026)",
+      "status": "investigacao",
+      "ultimaAtualizacao": "10/04/2026",
+      "valorEnvolvido": "Nao estimado",
+      "orgaosEnvolvidos": [
+        "Receita Federal"
+      ],
+      "resumo30s": "Receita Federal atua na primeira operação internacional no Aeroporto de São José do Rio Preto",
+      "apelidoOperacao": "Receita Federal atua na primeira operação internacional no Aeroporto de São José do Rio Preto",
+      "cidade": null,
+      "estado": null,
+      "tipoFraude": "irregularidades em apuracao",
+      "faseProcessual": "investigacao preliminar",
+      "explicacaoSimples": "Caso identificado em publicacao oficial e estruturado automaticamente para acompanhamento civico inicial.",
+      "explicacaoDetalhada": "Receita Federal atua na primeira operação internacional no Aeroporto de São José do Rio Preto Fonte: https://www.gov.br/receitafederal/pt-br/assuntos/noticias/2026/abril/receita-federal-atua-na-primeira-operacao-internacional-no-aeroporto-de-sao-jose-do-rio-preto",
+      "explicacaoTecnica": "Registro capturado por crawler oficial, classificado por heuristicas semanticas e preparado para validacao editorial humana.",
+      "fatosConfirmados": [
+        "Publicacao oficial detectada em 10/04/2026 por Receita Federal.",
+        "Origem rastreavel: https://www.gov.br/receitafederal/pt-br/assuntos/noticias/2026/abril/receita-federal-atua-na-primeira-operacao-internacional-no-aeroporto-de-sao-jose-do-rio-preto"
+      ],
+      "emInvestigacao": [
+        "Quantificacao de dano financeiro total ainda em consolidacao.",
+        "Mapeamento completo de atores e conexoes processuais em andamento."
+      ],
+      "narrativasPoliticas": [
+        "Classificacao automatica sujeita a revisao editorial para evitar inferencias indevidas."
+      ],
+      "timeline": [
+        {
+          "data": "10/04/2026",
+          "tipo": "documento",
+          "titulo": "Publicacao oficial identificada",
+          "descricao": "Receita Federal atua na primeira operação internacional no Aeroporto de São José do Rio Preto",
+          "orgaoRelacionado": "Receita Federal",
+          "iaExplica": "Item capturado automaticamente de fonte oficial para acompanhamento do caso.",
+          "documentoAssociado": "Receita Federal atua na primeira operação internacional no Aeroporto de São José do Rio Preto"
+        },
+        {
+          "data": "10/04/2026",
+          "tipo": "relatorio",
+          "titulo": "Triagem automatizada concluida",
+          "descricao": "Classificacao inicial definida como irregularidades em apuracao em fase investigacao preliminar.",
+          "orgaoRelacionado": "Receita Federal",
+          "iaExplica": "A triagem automatica organiza os dados para facilitar auditoria e acompanhamento publico.",
+          "documentoAssociado": "Receita Federal atua na primeira operação internacional no Aeroporto de São José do Rio Preto"
+        }
+      ],
+      "envolvidos": [
+        {
+          "id": "receita-federal-1",
+          "nome": "Receita Federal",
+          "aliases": [
+            "Receita Federal"
+          ],
+          "tipo": "orgao",
+          "papel": "Orgao fonte da publicacao oficial",
+          "statusJuridico": "investigado",
+          "grauCentralidade": 88,
+          "relacoesPrincipais": [
+            "Vinculo com publicacao oficial"
+          ],
+          "documentosCitados": [
+            "rfb-receita-federal-atua-na-primeira-operacao-internacional-no-aeroporto-de-sao-jose-do-rio-preto"
+          ],
+          "eventosRelacionados": [
+            "Publicacao oficial identificada"
+          ],
+          "fontes": [
+            "https://www.gov.br/receitafederal/pt-br/assuntos/noticias/2026/abril/receita-federal-atua-na-primeira-operacao-internacional-no-aeroporto-de-sao-jose-do-rio-preto"
+          ],
+          "miniBio": null,
+          "fatosConfirmados": [
+            "Presenca nominal na fonte oficial coletada."
+          ],
+          "pontosEmDisputa": [],
+          "observacaoJuridica": "Mencao institucional nao implica responsabilidade individual."
+        }
+      ],
+      "votos": [],
+      "documentos": [
+        {
+          "id": "rfb-receita-federal-atua-na-primeira-operacao-internacional-no-aeroporto-de-sao-jose-do-rio-preto",
+          "titulo": "Receita Federal atua na primeira operação internacional no Aeroporto de São José do Rio Preto",
+          "tipo": "Publicacao oficial",
+          "data": "10/04/2026",
+          "orgaoFonte": "Receita Federal",
+          "resumoIA": "Receita Federal atua na primeira operação internacional no Aeroporto de São José do Rio Preto",
+          "linkOrigem": "https://www.gov.br/receitafederal/pt-br/assuntos/noticias/2026/abril/receita-federal-atua-na-primeira-operacao-internacional-no-aeroporto-de-sao-jose-do-rio-preto",
+          "confiabilidade": "alta",
+          "grauRelevancia": "media",
+          "trechosChave": [
+            "Receita Federal atua na primeira operação internacional no Aeroporto de São José do Rio Preto"
+          ],
+          "envolvidosCitados": [
+            "Receita Federal"
+          ]
+        }
+      ],
+      "glossario": {
+        "Fonte oficial": "Comunicado ou registro publicado por orgao publico com rastreabilidade de origem."
+      },
+      "mudancasHoje": [
+        "Novo item capturado automaticamente de fonte oficial.",
+        "Classificacao inicial: irregularidades em apuracao (investigacao preliminar)."
+      ],
+      "processos": [],
+      "fluxoFinanceiro": [
+        {
+          "id": "rfb-receita-federal-atua-na-primeira-operacao-internacional-no-aeroporto-de-sao-jose-do-rio-preto-flow-1",
+          "origem": "Receita Federal",
+          "intermediario": null,
+          "destino": "Receita Federal atua na primeira operação internacional no Aeroporto de São José do Rio Preto",
+          "valor": "Nao estimado",
+          "data": "10/04/2026",
+          "tipo": "irregularidades em apuracao",
+          "observacoes": "Fluxo preliminar inferido a partir da narrativa da fonte oficial.",
+          "ativoAdquirido": null
+        }
+      ],
+      "reacoesPublicas": [
+        {
+          "tipo": "nota_oficial",
+          "fonte": "Receita Federal",
+          "data": "10/04/2026",
+          "texto": "Comunicado oficial utilizado como base inicial de acompanhamento do caso."
+        }
+      ]
+    },
+    {
+      "id": "rfb-receita-federal-e-policia-federal-realizam-operacao-platinum",
+      "titulo": "Receita Federal e Polícia Federal realizam Operação Platinum",
+      "subtitulo": "Monitoramento automatico de Receita Federal (10/04/2026)",
+      "status": "investigacao",
+      "ultimaAtualizacao": "10/04/2026",
+      "valorEnvolvido": "Nao estimado",
+      "orgaosEnvolvidos": [
+        "Receita Federal"
+      ],
+      "resumo30s": "Receita Federal e Polícia Federal realizam Operação Platinum",
+      "apelidoOperacao": "Receita Federal e Polícia Federal realizam Operação Platinum",
+      "cidade": null,
+      "estado": null,
+      "tipoFraude": "irregularidades em apuracao",
+      "faseProcessual": "investigacao preliminar",
+      "explicacaoSimples": "Caso identificado em publicacao oficial e estruturado automaticamente para acompanhamento civico inicial.",
+      "explicacaoDetalhada": "Receita Federal e Polícia Federal realizam Operação Platinum Fonte: https://www.gov.br/receitafederal/pt-br/assuntos/noticias/2026/abril/receita-federal-e-policia-federal-realizam-operacao-platinum",
+      "explicacaoTecnica": "Registro capturado por crawler oficial, classificado por heuristicas semanticas e preparado para validacao editorial humana.",
+      "fatosConfirmados": [
+        "Publicacao oficial detectada em 10/04/2026 por Receita Federal.",
+        "Origem rastreavel: https://www.gov.br/receitafederal/pt-br/assuntos/noticias/2026/abril/receita-federal-e-policia-federal-realizam-operacao-platinum"
+      ],
+      "emInvestigacao": [
+        "Quantificacao de dano financeiro total ainda em consolidacao.",
+        "Mapeamento completo de atores e conexoes processuais em andamento."
+      ],
+      "narrativasPoliticas": [
+        "Classificacao automatica sujeita a revisao editorial para evitar inferencias indevidas."
+      ],
+      "timeline": [
+        {
+          "data": "10/04/2026",
+          "tipo": "documento",
+          "titulo": "Publicacao oficial identificada",
+          "descricao": "Receita Federal e Polícia Federal realizam Operação Platinum",
+          "orgaoRelacionado": "Receita Federal",
+          "iaExplica": "Item capturado automaticamente de fonte oficial para acompanhamento do caso.",
+          "documentoAssociado": "Receita Federal e Polícia Federal realizam Operação Platinum"
+        },
+        {
+          "data": "10/04/2026",
+          "tipo": "relatorio",
+          "titulo": "Triagem automatizada concluida",
+          "descricao": "Classificacao inicial definida como irregularidades em apuracao em fase investigacao preliminar.",
+          "orgaoRelacionado": "Receita Federal",
+          "iaExplica": "A triagem automatica organiza os dados para facilitar auditoria e acompanhamento publico.",
+          "documentoAssociado": "Receita Federal e Polícia Federal realizam Operação Platinum"
+        }
+      ],
+      "envolvidos": [
+        {
+          "id": "receita-federal-1",
+          "nome": "Receita Federal",
+          "aliases": [
+            "Receita Federal"
+          ],
+          "tipo": "orgao",
+          "papel": "Orgao fonte da publicacao oficial",
+          "statusJuridico": "investigado",
+          "grauCentralidade": 88,
+          "relacoesPrincipais": [
+            "Vinculo com publicacao oficial"
+          ],
+          "documentosCitados": [
+            "rfb-receita-federal-e-policia-federal-realizam-operacao-platinum"
+          ],
+          "eventosRelacionados": [
+            "Publicacao oficial identificada"
+          ],
+          "fontes": [
+            "https://www.gov.br/receitafederal/pt-br/assuntos/noticias/2026/abril/receita-federal-e-policia-federal-realizam-operacao-platinum"
+          ],
+          "miniBio": null,
+          "fatosConfirmados": [
+            "Presenca nominal na fonte oficial coletada."
+          ],
+          "pontosEmDisputa": [],
+          "observacaoJuridica": "Mencao institucional nao implica responsabilidade individual."
+        }
+      ],
+      "votos": [],
+      "documentos": [
+        {
+          "id": "rfb-receita-federal-e-policia-federal-realizam-operacao-platinum",
+          "titulo": "Receita Federal e Polícia Federal realizam Operação Platinum",
+          "tipo": "Publicacao oficial",
+          "data": "10/04/2026",
+          "orgaoFonte": "Receita Federal",
+          "resumoIA": "Receita Federal e Polícia Federal realizam Operação Platinum",
+          "linkOrigem": "https://www.gov.br/receitafederal/pt-br/assuntos/noticias/2026/abril/receita-federal-e-policia-federal-realizam-operacao-platinum",
+          "confiabilidade": "alta",
+          "grauRelevancia": "media",
+          "trechosChave": [
+            "Receita Federal e Polícia Federal realizam Operação Platinum"
+          ],
+          "envolvidosCitados": [
+            "Receita Federal"
+          ]
+        }
+      ],
+      "glossario": {
+        "Fonte oficial": "Comunicado ou registro publicado por orgao publico com rastreabilidade de origem."
+      },
+      "mudancasHoje": [
+        "Novo item capturado automaticamente de fonte oficial.",
+        "Classificacao inicial: irregularidades em apuracao (investigacao preliminar)."
+      ],
+      "processos": [],
+      "fluxoFinanceiro": [
+        {
+          "id": "rfb-receita-federal-e-policia-federal-realizam-operacao-platinum-flow-1",
+          "origem": "Receita Federal",
+          "intermediario": null,
+          "destino": "Receita Federal e Polícia Federal realizam Operação Platinum",
+          "valor": "Nao estimado",
+          "data": "10/04/2026",
+          "tipo": "irregularidades em apuracao",
+          "observacoes": "Fluxo preliminar inferido a partir da narrativa da fonte oficial.",
+          "ativoAdquirido": null
+        }
+      ],
+      "reacoesPublicas": [
+        {
+          "tipo": "nota_oficial",
+          "fonte": "Receita Federal",
+          "data": "10/04/2026",
+          "texto": "Comunicado oficial utilizado como base inicial de acompanhamento do caso."
+        }
+      ]
+    },
+    {
+      "id": "rfb-operacao-tres-corpos-receita-federal-e-policia-federal-combatem-importacao-irregular-de-equipamentos-para-academias",
+      "titulo": "Operação Três Corpos: Receita Federal e Polícia Federal combatem importação irregular de equipamentos para academias",
+      "subtitulo": "Monitoramento automatico de Receita Federal (10/04/2026)",
+      "status": "investigacao",
+      "ultimaAtualizacao": "10/04/2026",
+      "valorEnvolvido": "Nao estimado",
+      "orgaosEnvolvidos": [
+        "Receita Federal"
+      ],
+      "resumo30s": "Operação Três Corpos: Receita Federal e Polícia Federal combatem importação irregular de equipamentos para academias",
+      "apelidoOperacao": "Operação Três Corpos: Receita Federal e Polícia Federal combatem importação irregular de equipamentos para academias",
+      "cidade": null,
+      "estado": "PA",
+      "tipoFraude": "irregularidades em apuracao",
+      "faseProcessual": "investigacao preliminar",
+      "explicacaoSimples": "Caso identificado em publicacao oficial e estruturado automaticamente para acompanhamento civico inicial.",
+      "explicacaoDetalhada": "Operação Três Corpos: Receita Federal e Polícia Federal combatem importação irregular de equipamentos para academias Fonte: https://www.gov.br/receitafederal/pt-br/assuntos/noticias/2026/abril/operacao-tres-corpos-receita-federal-e-policia-federal-combatem-importacao-irregular-de-equipamentos-para-academias",
+      "explicacaoTecnica": "Registro capturado por crawler oficial, classificado por heuristicas semanticas e preparado para validacao editorial humana.",
+      "fatosConfirmados": [
+        "Publicacao oficial detectada em 10/04/2026 por Receita Federal.",
+        "Origem rastreavel: https://www.gov.br/receitafederal/pt-br/assuntos/noticias/2026/abril/operacao-tres-corpos-receita-federal-e-policia-federal-combatem-importacao-irregular-de-equipamentos-para-academias"
+      ],
+      "emInvestigacao": [
+        "Quantificacao de dano financeiro total ainda em consolidacao.",
+        "Mapeamento completo de atores e conexoes processuais em andamento."
+      ],
+      "narrativasPoliticas": [
+        "Classificacao automatica sujeita a revisao editorial para evitar inferencias indevidas."
+      ],
+      "timeline": [
+        {
+          "data": "10/04/2026",
+          "tipo": "documento",
+          "titulo": "Publicacao oficial identificada",
+          "descricao": "Operação Três Corpos: Receita Federal e Polícia Federal combatem importação irregular de equipamentos para academias",
+          "orgaoRelacionado": "Receita Federal",
+          "iaExplica": "Item capturado automaticamente de fonte oficial para acompanhamento do caso.",
+          "documentoAssociado": "Operação Três Corpos: Receita Federal e Polícia Federal combatem importação irregular de equipamentos para academias"
+        },
+        {
+          "data": "10/04/2026",
+          "tipo": "relatorio",
+          "titulo": "Triagem automatizada concluida",
+          "descricao": "Classificacao inicial definida como irregularidades em apuracao em fase investigacao preliminar.",
+          "orgaoRelacionado": "Receita Federal",
+          "iaExplica": "A triagem automatica organiza os dados para facilitar auditoria e acompanhamento publico.",
+          "documentoAssociado": "Operação Três Corpos: Receita Federal e Polícia Federal combatem importação irregular de equipamentos para academias"
+        }
+      ],
+      "envolvidos": [
+        {
+          "id": "receita-federal-1",
+          "nome": "Receita Federal",
+          "aliases": [
+            "Receita Federal"
+          ],
+          "tipo": "orgao",
+          "papel": "Orgao fonte da publicacao oficial",
+          "statusJuridico": "investigado",
+          "grauCentralidade": 88,
+          "relacoesPrincipais": [
+            "Vinculo com publicacao oficial"
+          ],
+          "documentosCitados": [
+            "rfb-operacao-tres-corpos-receita-federal-e-policia-federal-combatem-importacao-irregular-de-equipamentos-para-academias"
+          ],
+          "eventosRelacionados": [
+            "Publicacao oficial identificada"
+          ],
+          "fontes": [
+            "https://www.gov.br/receitafederal/pt-br/assuntos/noticias/2026/abril/operacao-tres-corpos-receita-federal-e-policia-federal-combatem-importacao-irregular-de-equipamentos-para-academias"
+          ],
+          "miniBio": null,
+          "fatosConfirmados": [
+            "Presenca nominal na fonte oficial coletada."
+          ],
+          "pontosEmDisputa": [],
+          "observacaoJuridica": "Mencao institucional nao implica responsabilidade individual."
+        }
+      ],
+      "votos": [],
+      "documentos": [
+        {
+          "id": "rfb-operacao-tres-corpos-receita-federal-e-policia-federal-combatem-importacao-irregular-de-equipamentos-para-academias",
+          "titulo": "Operação Três Corpos: Receita Federal e Polícia Federal combatem importação irregular de equipamentos para academias",
+          "tipo": "Publicacao oficial",
+          "data": "10/04/2026",
+          "orgaoFonte": "Receita Federal",
+          "resumoIA": "Operação Três Corpos: Receita Federal e Polícia Federal combatem importação irregular de equipamentos para academias",
+          "linkOrigem": "https://www.gov.br/receitafederal/pt-br/assuntos/noticias/2026/abril/operacao-tres-corpos-receita-federal-e-policia-federal-combatem-importacao-irregular-de-equipamentos-para-academias",
+          "confiabilidade": "alta",
+          "grauRelevancia": "media",
+          "trechosChave": [
+            "Operação Três Corpos: Receita Federal e Polícia Federal combatem importação irregular de equipamentos para academias"
+          ],
+          "envolvidosCitados": [
+            "Receita Federal"
+          ]
+        }
+      ],
+      "glossario": {
+        "Fonte oficial": "Comunicado ou registro publicado por orgao publico com rastreabilidade de origem."
+      },
+      "mudancasHoje": [
+        "Novo item capturado automaticamente de fonte oficial.",
+        "Classificacao inicial: irregularidades em apuracao (investigacao preliminar)."
+      ],
+      "processos": [],
+      "fluxoFinanceiro": [
+        {
+          "id": "rfb-operacao-tres-corpos-receita-federal-e-policia-federal-combatem-importacao-irregular-de-equipamentos-para-academias-flow-1",
+          "origem": "Receita Federal",
+          "intermediario": null,
+          "destino": "Operação Três Corpos: Receita Federal e Polícia Federal combatem importação irregular de equipamentos para academias",
+          "valor": "Nao estimado",
+          "data": "10/04/2026",
+          "tipo": "irregularidades em apuracao",
+          "observacoes": "Fluxo preliminar inferido a partir da narrativa da fonte oficial.",
+          "ativoAdquirido": null
+        }
+      ],
+      "reacoesPublicas": [
+        {
+          "tipo": "nota_oficial",
+          "fonte": "Receita Federal",
+          "data": "10/04/2026",
+          "texto": "Comunicado oficial utilizado como base inicial de acompanhamento do caso."
+        }
+      ]
+    },
+    {
+      "id": "rfb-operacao-piratas-apreende-produtos-irregulares-no-centro-de-maceio",
+      "titulo": "Operação Piratas apreende produtos irregulares no centro de Maceió",
+      "subtitulo": "Monitoramento automatico de Receita Federal (10/04/2026)",
+      "status": "investigacao",
+      "ultimaAtualizacao": "10/04/2026",
+      "valorEnvolvido": "Nao estimado",
+      "orgaosEnvolvidos": [
+        "Receita Federal"
+      ],
+      "resumo30s": "Operação Piratas apreende produtos irregulares no centro de Maceió",
+      "apelidoOperacao": "Operação Piratas apreende produtos irregulares no centro de Maceió",
+      "cidade": null,
+      "estado": null,
+      "tipoFraude": "irregularidades em apuracao",
+      "faseProcessual": "investigacao preliminar",
+      "explicacaoSimples": "Caso identificado em publicacao oficial e estruturado automaticamente para acompanhamento civico inicial.",
+      "explicacaoDetalhada": "Operação Piratas apreende produtos irregulares no centro de Maceió Fonte: https://www.gov.br/receitafederal/pt-br/assuntos/noticias/2026/abril/operacao-piratas-apreende-produtos-irregulares-no-centro-de-maceio",
+      "explicacaoTecnica": "Registro capturado por crawler oficial, classificado por heuristicas semanticas e preparado para validacao editorial humana.",
+      "fatosConfirmados": [
+        "Publicacao oficial detectada em 10/04/2026 por Receita Federal.",
+        "Origem rastreavel: https://www.gov.br/receitafederal/pt-br/assuntos/noticias/2026/abril/operacao-piratas-apreende-produtos-irregulares-no-centro-de-maceio"
+      ],
+      "emInvestigacao": [
+        "Quantificacao de dano financeiro total ainda em consolidacao.",
+        "Mapeamento completo de atores e conexoes processuais em andamento."
+      ],
+      "narrativasPoliticas": [
+        "Classificacao automatica sujeita a revisao editorial para evitar inferencias indevidas."
+      ],
+      "timeline": [
+        {
+          "data": "10/04/2026",
+          "tipo": "documento",
+          "titulo": "Publicacao oficial identificada",
+          "descricao": "Operação Piratas apreende produtos irregulares no centro de Maceió",
+          "orgaoRelacionado": "Receita Federal",
+          "iaExplica": "Item capturado automaticamente de fonte oficial para acompanhamento do caso.",
+          "documentoAssociado": "Operação Piratas apreende produtos irregulares no centro de Maceió"
+        },
+        {
+          "data": "10/04/2026",
+          "tipo": "relatorio",
+          "titulo": "Triagem automatizada concluida",
+          "descricao": "Classificacao inicial definida como irregularidades em apuracao em fase investigacao preliminar.",
+          "orgaoRelacionado": "Receita Federal",
+          "iaExplica": "A triagem automatica organiza os dados para facilitar auditoria e acompanhamento publico.",
+          "documentoAssociado": "Operação Piratas apreende produtos irregulares no centro de Maceió"
+        }
+      ],
+      "envolvidos": [
+        {
+          "id": "receita-federal-1",
+          "nome": "Receita Federal",
+          "aliases": [
+            "Receita Federal"
+          ],
+          "tipo": "orgao",
+          "papel": "Orgao fonte da publicacao oficial",
+          "statusJuridico": "investigado",
+          "grauCentralidade": 88,
+          "relacoesPrincipais": [
+            "Vinculo com publicacao oficial"
+          ],
+          "documentosCitados": [
+            "rfb-operacao-piratas-apreende-produtos-irregulares-no-centro-de-maceio"
+          ],
+          "eventosRelacionados": [
+            "Publicacao oficial identificada"
+          ],
+          "fontes": [
+            "https://www.gov.br/receitafederal/pt-br/assuntos/noticias/2026/abril/operacao-piratas-apreende-produtos-irregulares-no-centro-de-maceio"
+          ],
+          "miniBio": null,
+          "fatosConfirmados": [
+            "Presenca nominal na fonte oficial coletada."
+          ],
+          "pontosEmDisputa": [],
+          "observacaoJuridica": "Mencao institucional nao implica responsabilidade individual."
+        }
+      ],
+      "votos": [],
+      "documentos": [
+        {
+          "id": "rfb-operacao-piratas-apreende-produtos-irregulares-no-centro-de-maceio",
+          "titulo": "Operação Piratas apreende produtos irregulares no centro de Maceió",
+          "tipo": "Publicacao oficial",
+          "data": "10/04/2026",
+          "orgaoFonte": "Receita Federal",
+          "resumoIA": "Operação Piratas apreende produtos irregulares no centro de Maceió",
+          "linkOrigem": "https://www.gov.br/receitafederal/pt-br/assuntos/noticias/2026/abril/operacao-piratas-apreende-produtos-irregulares-no-centro-de-maceio",
+          "confiabilidade": "alta",
+          "grauRelevancia": "media",
+          "trechosChave": [
+            "Operação Piratas apreende produtos irregulares no centro de Maceió"
+          ],
+          "envolvidosCitados": [
+            "Receita Federal"
+          ]
+        }
+      ],
+      "glossario": {
+        "Fonte oficial": "Comunicado ou registro publicado por orgao publico com rastreabilidade de origem."
+      },
+      "mudancasHoje": [
+        "Novo item capturado automaticamente de fonte oficial.",
+        "Classificacao inicial: irregularidades em apuracao (investigacao preliminar)."
+      ],
+      "processos": [],
+      "fluxoFinanceiro": [
+        {
+          "id": "rfb-operacao-piratas-apreende-produtos-irregulares-no-centro-de-maceio-flow-1",
+          "origem": "Receita Federal",
+          "intermediario": null,
+          "destino": "Operação Piratas apreende produtos irregulares no centro de Maceió",
+          "valor": "Nao estimado",
+          "data": "10/04/2026",
+          "tipo": "irregularidades em apuracao",
+          "observacoes": "Fluxo preliminar inferido a partir da narrativa da fonte oficial.",
+          "ativoAdquirido": null
+        }
+      ],
+      "reacoesPublicas": [
+        {
+          "tipo": "nota_oficial",
+          "fonte": "Receita Federal",
+          "data": "10/04/2026",
+          "texto": "Comunicado oficial utilizado como base inicial de acompanhamento do caso."
+        }
+      ]
+    },
+    {
+      "id": "mj-combate-a-corrupcao-a-lavagem-de-dinheiro-e-ao-financiamento-ao-terrorismo",
+      "titulo": "Combate à Corrupção, à Lavagem de Dinheiro e ao Financiamento ao Terrorismo",
+      "subtitulo": "Monitoramento automatico de Ministério da Justiça (10/04/2026)",
+      "status": "investigacao",
+      "ultimaAtualizacao": "10/04/2026",
+      "valorEnvolvido": "Nao estimado",
+      "orgaosEnvolvidos": [
+        "Ministério da Justiça"
+      ],
+      "resumo30s": "Combate à Corrupção, à Lavagem de Dinheiro e ao Financiamento ao Terrorismo",
+      "apelidoOperacao": null,
+      "cidade": null,
+      "estado": null,
+      "tipoFraude": "lavagem de dinheiro",
+      "faseProcessual": "investigacao preliminar",
+      "explicacaoSimples": "Caso identificado em publicacao oficial e estruturado automaticamente para acompanhamento civico inicial.",
+      "explicacaoDetalhada": "Combate à Corrupção, à Lavagem de Dinheiro e ao Financiamento ao Terrorismo Fonte: https://www.gov.br/mj/pt-br/assuntos/sua-protecao/lavagem-de-dinheiro/",
+      "explicacaoTecnica": "Registro capturado por crawler oficial, classificado por heuristicas semanticas e preparado para validacao editorial humana.",
+      "fatosConfirmados": [
+        "Publicacao oficial detectada em 10/04/2026 por Ministério da Justiça.",
+        "Origem rastreavel: https://www.gov.br/mj/pt-br/assuntos/sua-protecao/lavagem-de-dinheiro/"
+      ],
+      "emInvestigacao": [
+        "Quantificacao de dano financeiro total ainda em consolidacao.",
+        "Mapeamento completo de atores e conexoes processuais em andamento."
+      ],
+      "narrativasPoliticas": [
+        "Classificacao automatica sujeita a revisao editorial para evitar inferencias indevidas."
+      ],
+      "timeline": [
+        {
+          "data": "10/04/2026",
+          "tipo": "documento",
+          "titulo": "Publicacao oficial identificada",
+          "descricao": "Combate à Corrupção, à Lavagem de Dinheiro e ao Financiamento ao Terrorismo",
+          "orgaoRelacionado": "Ministério da Justiça",
+          "iaExplica": "Item capturado automaticamente de fonte oficial para acompanhamento do caso.",
+          "documentoAssociado": "Combate à Corrupção, à Lavagem de Dinheiro e ao Financiamento ao Terrorismo"
+        },
+        {
+          "data": "10/04/2026",
+          "tipo": "relatorio",
+          "titulo": "Triagem automatizada concluida",
+          "descricao": "Classificacao inicial definida como lavagem de dinheiro em fase investigacao preliminar.",
+          "orgaoRelacionado": "Ministério da Justiça",
+          "iaExplica": "A triagem automatica organiza os dados para facilitar auditoria e acompanhamento publico.",
+          "documentoAssociado": "Combate à Corrupção, à Lavagem de Dinheiro e ao Financiamento ao Terrorismo"
+        }
+      ],
+      "envolvidos": [
+        {
+          "id": "ministerio-da-justica-1",
+          "nome": "Ministério da Justiça",
+          "aliases": [
+            "Ministério da Justiça"
+          ],
+          "tipo": "orgao",
+          "papel": "Orgao fonte da publicacao oficial",
+          "statusJuridico": "investigado",
+          "grauCentralidade": 88,
+          "relacoesPrincipais": [
+            "Vinculo com publicacao oficial"
+          ],
+          "documentosCitados": [
+            "mj-combate-a-corrupcao-a-lavagem-de-dinheiro-e-ao-financiamento-ao-terrorismo"
+          ],
+          "eventosRelacionados": [
+            "Publicacao oficial identificada"
+          ],
+          "fontes": [
+            "https://www.gov.br/mj/pt-br/assuntos/sua-protecao/lavagem-de-dinheiro/"
+          ],
+          "miniBio": null,
+          "fatosConfirmados": [
+            "Presenca nominal na fonte oficial coletada."
+          ],
+          "pontosEmDisputa": [],
+          "observacaoJuridica": "Mencao institucional nao implica responsabilidade individual."
+        }
+      ],
+      "votos": [],
+      "documentos": [
+        {
+          "id": "mj-combate-a-corrupcao-a-lavagem-de-dinheiro-e-ao-financiamento-ao-terrorismo",
+          "titulo": "Combate à Corrupção, à Lavagem de Dinheiro e ao Financiamento ao Terrorismo",
+          "tipo": "Publicacao oficial",
+          "data": "10/04/2026",
+          "orgaoFonte": "Ministério da Justiça",
+          "resumoIA": "Combate à Corrupção, à Lavagem de Dinheiro e ao Financiamento ao Terrorismo",
+          "linkOrigem": "https://www.gov.br/mj/pt-br/assuntos/sua-protecao/lavagem-de-dinheiro/",
+          "confiabilidade": "alta",
+          "grauRelevancia": "media",
+          "trechosChave": [
+            "Combate à Corrupção, à Lavagem de Dinheiro e ao Financiamento ao Terrorismo"
+          ],
+          "envolvidosCitados": [
+            "Ministério da Justiça"
+          ]
+        }
+      ],
+      "glossario": {
+        "Fonte oficial": "Comunicado ou registro publicado por orgao publico com rastreabilidade de origem.",
+        "Corrupcao": "Pratica de obter vantagem indevida por meio de abuso de funcao publica ou privada.",
+        "Lavagem de dinheiro": "Dissimular origem ilicita de recursos para aparentar legalidade."
+      },
+      "mudancasHoje": [
+        "Novo item capturado automaticamente de fonte oficial.",
+        "Classificacao inicial: lavagem de dinheiro (investigacao preliminar)."
+      ],
+      "processos": [],
+      "fluxoFinanceiro": [
+        {
+          "id": "mj-combate-a-corrupcao-a-lavagem-de-dinheiro-e-ao-financiamento-ao-terrorismo-flow-1",
+          "origem": "Ministério da Justiça",
+          "intermediario": null,
+          "destino": "Combate à Corrupção, à Lavagem de Dinheiro e ao Financiamento ao Terrorismo",
+          "valor": "Nao estimado",
+          "data": "10/04/2026",
+          "tipo": "lavagem de dinheiro",
+          "observacoes": "Fluxo preliminar inferido a partir da narrativa da fonte oficial.",
+          "ativoAdquirido": null
+        }
+      ],
+      "reacoesPublicas": [
+        {
+          "tipo": "nota_oficial",
+          "fonte": "Ministério da Justiça",
+          "data": "10/04/2026",
+          "texto": "Comunicado oficial utilizado como base inicial de acompanhamento do caso."
+        }
+      ]
+    },
+    {
+      "id": "mj-cooperacao-juridica-internacional",
+      "titulo": "Cooperação Jurídica Internacional",
+      "subtitulo": "Monitoramento automatico de Ministério da Justiça (10/04/2026)",
+      "status": "investigacao",
+      "ultimaAtualizacao": "10/04/2026",
+      "valorEnvolvido": "Nao estimado",
+      "orgaosEnvolvidos": [
+        "Ministério da Justiça"
+      ],
+      "resumo30s": "Cooperação Jurídica Internacional",
+      "apelidoOperacao": "Cooperação Jurídica Internacional",
+      "cidade": null,
+      "estado": null,
+      "tipoFraude": "irregularidades em apuracao",
+      "faseProcessual": "investigacao preliminar",
+      "explicacaoSimples": "Caso identificado em publicacao oficial e estruturado automaticamente para acompanhamento civico inicial.",
+      "explicacaoDetalhada": "Cooperação Jurídica Internacional Fonte: https://www.gov.br/mj/pt-br/assuntos/sua-protecao/cooperacao-internacional/",
+      "explicacaoTecnica": "Registro capturado por crawler oficial, classificado por heuristicas semanticas e preparado para validacao editorial humana.",
+      "fatosConfirmados": [
+        "Publicacao oficial detectada em 10/04/2026 por Ministério da Justiça.",
+        "Origem rastreavel: https://www.gov.br/mj/pt-br/assuntos/sua-protecao/cooperacao-internacional/"
+      ],
+      "emInvestigacao": [
+        "Quantificacao de dano financeiro total ainda em consolidacao.",
+        "Mapeamento completo de atores e conexoes processuais em andamento."
+      ],
+      "narrativasPoliticas": [
+        "Classificacao automatica sujeita a revisao editorial para evitar inferencias indevidas."
+      ],
+      "timeline": [
+        {
+          "data": "10/04/2026",
+          "tipo": "documento",
+          "titulo": "Publicacao oficial identificada",
+          "descricao": "Cooperação Jurídica Internacional",
+          "orgaoRelacionado": "Ministério da Justiça",
+          "iaExplica": "Item capturado automaticamente de fonte oficial para acompanhamento do caso.",
+          "documentoAssociado": "Cooperação Jurídica Internacional"
+        },
+        {
+          "data": "10/04/2026",
+          "tipo": "relatorio",
+          "titulo": "Triagem automatizada concluida",
+          "descricao": "Classificacao inicial definida como irregularidades em apuracao em fase investigacao preliminar.",
+          "orgaoRelacionado": "Ministério da Justiça",
+          "iaExplica": "A triagem automatica organiza os dados para facilitar auditoria e acompanhamento publico.",
+          "documentoAssociado": "Cooperação Jurídica Internacional"
+        }
+      ],
+      "envolvidos": [
+        {
+          "id": "ministerio-da-justica-1",
+          "nome": "Ministério da Justiça",
+          "aliases": [
+            "Ministério da Justiça"
+          ],
+          "tipo": "orgao",
+          "papel": "Orgao fonte da publicacao oficial",
+          "statusJuridico": "investigado",
+          "grauCentralidade": 88,
+          "relacoesPrincipais": [
+            "Vinculo com publicacao oficial"
+          ],
+          "documentosCitados": [
+            "mj-cooperacao-juridica-internacional"
+          ],
+          "eventosRelacionados": [
+            "Publicacao oficial identificada"
+          ],
+          "fontes": [
+            "https://www.gov.br/mj/pt-br/assuntos/sua-protecao/cooperacao-internacional/"
+          ],
+          "miniBio": null,
+          "fatosConfirmados": [
+            "Presenca nominal na fonte oficial coletada."
+          ],
+          "pontosEmDisputa": [],
+          "observacaoJuridica": "Mencao institucional nao implica responsabilidade individual."
+        }
+      ],
+      "votos": [],
+      "documentos": [
+        {
+          "id": "mj-cooperacao-juridica-internacional",
+          "titulo": "Cooperação Jurídica Internacional",
+          "tipo": "Publicacao oficial",
+          "data": "10/04/2026",
+          "orgaoFonte": "Ministério da Justiça",
+          "resumoIA": "Cooperação Jurídica Internacional",
+          "linkOrigem": "https://www.gov.br/mj/pt-br/assuntos/sua-protecao/cooperacao-internacional/",
+          "confiabilidade": "alta",
+          "grauRelevancia": "media",
+          "trechosChave": [
+            "Cooperação Jurídica Internacional"
+          ],
+          "envolvidosCitados": [
+            "Ministério da Justiça"
+          ]
+        }
+      ],
+      "glossario": {
+        "Fonte oficial": "Comunicado ou registro publicado por orgao publico com rastreabilidade de origem."
+      },
+      "mudancasHoje": [
+        "Novo item capturado automaticamente de fonte oficial.",
+        "Classificacao inicial: irregularidades em apuracao (investigacao preliminar)."
+      ],
+      "processos": [],
+      "fluxoFinanceiro": [
+        {
+          "id": "mj-cooperacao-juridica-internacional-flow-1",
+          "origem": "Ministério da Justiça",
+          "intermediario": null,
+          "destino": "Cooperação Jurídica Internacional",
+          "valor": "Nao estimado",
+          "data": "10/04/2026",
+          "tipo": "irregularidades em apuracao",
+          "observacoes": "Fluxo preliminar inferido a partir da narrativa da fonte oficial.",
+          "ativoAdquirido": null
+        }
+      ],
+      "reacoesPublicas": [
+        {
+          "tipo": "nota_oficial",
+          "fonte": "Ministério da Justiça",
+          "data": "10/04/2026",
+          "texto": "Comunicado oficial utilizado como base inicial de acompanhamento do caso."
+        }
+      ]
+    },
+    {
+      "id": "mj-alianca-nacional-de-combate-a-fraudes-bancarias-digitais",
+      "titulo": "Aliança Nacional de Combate a Fraudes Bancárias Digitais",
+      "subtitulo": "Monitoramento automatico de Ministério da Justiça (10/04/2026)",
+      "status": "investigacao",
+      "ultimaAtualizacao": "10/04/2026",
+      "valorEnvolvido": "Nao estimado",
+      "orgaosEnvolvidos": [
+        "Ministério da Justiça"
+      ],
+      "resumo30s": "Aliança Nacional de Combate a Fraudes Bancárias Digitais",
+      "apelidoOperacao": null,
+      "cidade": null,
+      "estado": null,
+      "tipoFraude": "fraude administrativa",
+      "faseProcessual": "investigacao preliminar",
+      "explicacaoSimples": "Caso identificado em publicacao oficial e estruturado automaticamente para acompanhamento civico inicial.",
+      "explicacaoDetalhada": "Aliança Nacional de Combate a Fraudes Bancárias Digitais Fonte: https://www.gov.br/mj/pt-br/assuntos/alianca-nacional-de-combate-a-fraudes-bancarias-digitais",
+      "explicacaoTecnica": "Registro capturado por crawler oficial, classificado por heuristicas semanticas e preparado para validacao editorial humana.",
+      "fatosConfirmados": [
+        "Publicacao oficial detectada em 10/04/2026 por Ministério da Justiça.",
+        "Origem rastreavel: https://www.gov.br/mj/pt-br/assuntos/alianca-nacional-de-combate-a-fraudes-bancarias-digitais"
+      ],
+      "emInvestigacao": [
+        "Quantificacao de dano financeiro total ainda em consolidacao.",
+        "Mapeamento completo de atores e conexoes processuais em andamento."
+      ],
+      "narrativasPoliticas": [
+        "Classificacao automatica sujeita a revisao editorial para evitar inferencias indevidas."
+      ],
+      "timeline": [
+        {
+          "data": "10/04/2026",
+          "tipo": "documento",
+          "titulo": "Publicacao oficial identificada",
+          "descricao": "Aliança Nacional de Combate a Fraudes Bancárias Digitais",
+          "orgaoRelacionado": "Ministério da Justiça",
+          "iaExplica": "Item capturado automaticamente de fonte oficial para acompanhamento do caso.",
+          "documentoAssociado": "Aliança Nacional de Combate a Fraudes Bancárias Digitais"
+        },
+        {
+          "data": "10/04/2026",
+          "tipo": "relatorio",
+          "titulo": "Triagem automatizada concluida",
+          "descricao": "Classificacao inicial definida como fraude administrativa em fase investigacao preliminar.",
+          "orgaoRelacionado": "Ministério da Justiça",
+          "iaExplica": "A triagem automatica organiza os dados para facilitar auditoria e acompanhamento publico.",
+          "documentoAssociado": "Aliança Nacional de Combate a Fraudes Bancárias Digitais"
+        }
+      ],
+      "envolvidos": [
+        {
+          "id": "ministerio-da-justica-1",
+          "nome": "Ministério da Justiça",
+          "aliases": [
+            "Ministério da Justiça"
+          ],
+          "tipo": "orgao",
+          "papel": "Orgao fonte da publicacao oficial",
+          "statusJuridico": "investigado",
+          "grauCentralidade": 88,
+          "relacoesPrincipais": [
+            "Vinculo com publicacao oficial"
+          ],
+          "documentosCitados": [
+            "mj-alianca-nacional-de-combate-a-fraudes-bancarias-digitais"
+          ],
+          "eventosRelacionados": [
+            "Publicacao oficial identificada"
+          ],
+          "fontes": [
+            "https://www.gov.br/mj/pt-br/assuntos/alianca-nacional-de-combate-a-fraudes-bancarias-digitais"
+          ],
+          "miniBio": null,
+          "fatosConfirmados": [
+            "Presenca nominal na fonte oficial coletada."
+          ],
+          "pontosEmDisputa": [],
+          "observacaoJuridica": "Mencao institucional nao implica responsabilidade individual."
+        }
+      ],
+      "votos": [],
+      "documentos": [
+        {
+          "id": "mj-alianca-nacional-de-combate-a-fraudes-bancarias-digitais",
+          "titulo": "Aliança Nacional de Combate a Fraudes Bancárias Digitais",
+          "tipo": "Publicacao oficial",
+          "data": "10/04/2026",
+          "orgaoFonte": "Ministério da Justiça",
+          "resumoIA": "Aliança Nacional de Combate a Fraudes Bancárias Digitais",
+          "linkOrigem": "https://www.gov.br/mj/pt-br/assuntos/alianca-nacional-de-combate-a-fraudes-bancarias-digitais",
+          "confiabilidade": "alta",
+          "grauRelevancia": "media",
+          "trechosChave": [
+            "Aliança Nacional de Combate a Fraudes Bancárias Digitais"
+          ],
+          "envolvidosCitados": [
+            "Ministério da Justiça"
+          ]
+        }
+      ],
+      "glossario": {
+        "Fonte oficial": "Comunicado ou registro publicado por orgao publico com rastreabilidade de origem.",
+        "Fraude": "Ato de enganar para obter ganho indevido, inclusive em contratos e execucao de politicas publicas."
+      },
+      "mudancasHoje": [
+        "Novo item capturado automaticamente de fonte oficial.",
+        "Classificacao inicial: fraude administrativa (investigacao preliminar)."
+      ],
+      "processos": [],
+      "fluxoFinanceiro": [
+        {
+          "id": "mj-alianca-nacional-de-combate-a-fraudes-bancarias-digitais-flow-1",
+          "origem": "Ministério da Justiça",
+          "intermediario": null,
+          "destino": "Aliança Nacional de Combate a Fraudes Bancárias Digitais",
+          "valor": "Nao estimado",
+          "data": "10/04/2026",
+          "tipo": "fraude administrativa",
+          "observacoes": "Fluxo preliminar inferido a partir da narrativa da fonte oficial.",
+          "ativoAdquirido": null
+        }
+      ],
+      "reacoesPublicas": [
+        {
+          "tipo": "nota_oficial",
+          "fonte": "Ministério da Justiça",
+          "data": "10/04/2026",
+          "texto": "Comunicado oficial utilizado como base inicial de acompanhamento do caso."
+        }
+      ]
+    },
+    {
+      "id": "mj-acordos-de-cooperacao-tecnica-act-s",
+      "titulo": "Acordos de Cooperação Técnica - ACT's",
+      "subtitulo": "Monitoramento automatico de Ministério da Justiça (10/04/2026)",
+      "status": "investigacao",
+      "ultimaAtualizacao": "10/04/2026",
+      "valorEnvolvido": "Nao estimado",
+      "orgaosEnvolvidos": [
+        "Ministério da Justiça"
+      ],
+      "resumo30s": "Acordos de Cooperação Técnica - ACT's",
+      "apelidoOperacao": "Acordos de Cooperação Técnica - ACT's",
+      "cidade": null,
+      "estado": null,
+      "tipoFraude": "irregularidades em apuracao",
+      "faseProcessual": "investigacao preliminar",
+      "explicacaoSimples": "Caso identificado em publicacao oficial e estruturado automaticamente para acompanhamento civico inicial.",
+      "explicacaoDetalhada": "Acordos de Cooperação Técnica - ACT's Fonte: https://www.gov.br/mj/pt-br/acesso-a-informacao/acts",
+      "explicacaoTecnica": "Registro capturado por crawler oficial, classificado por heuristicas semanticas e preparado para validacao editorial humana.",
+      "fatosConfirmados": [
+        "Publicacao oficial detectada em 10/04/2026 por Ministério da Justiça.",
+        "Origem rastreavel: https://www.gov.br/mj/pt-br/acesso-a-informacao/acts"
+      ],
+      "emInvestigacao": [
+        "Quantificacao de dano financeiro total ainda em consolidacao.",
+        "Mapeamento completo de atores e conexoes processuais em andamento."
+      ],
+      "narrativasPoliticas": [
+        "Classificacao automatica sujeita a revisao editorial para evitar inferencias indevidas."
+      ],
+      "timeline": [
+        {
+          "data": "10/04/2026",
+          "tipo": "documento",
+          "titulo": "Publicacao oficial identificada",
+          "descricao": "Acordos de Cooperação Técnica - ACT's",
+          "orgaoRelacionado": "Ministério da Justiça",
+          "iaExplica": "Item capturado automaticamente de fonte oficial para acompanhamento do caso.",
+          "documentoAssociado": "Acordos de Cooperação Técnica - ACT's"
+        },
+        {
+          "data": "10/04/2026",
+          "tipo": "relatorio",
+          "titulo": "Triagem automatizada concluida",
+          "descricao": "Classificacao inicial definida como irregularidades em apuracao em fase investigacao preliminar.",
+          "orgaoRelacionado": "Ministério da Justiça",
+          "iaExplica": "A triagem automatica organiza os dados para facilitar auditoria e acompanhamento publico.",
+          "documentoAssociado": "Acordos de Cooperação Técnica - ACT's"
+        }
+      ],
+      "envolvidos": [
+        {
+          "id": "ministerio-da-justica-1",
+          "nome": "Ministério da Justiça",
+          "aliases": [
+            "Ministério da Justiça"
+          ],
+          "tipo": "orgao",
+          "papel": "Orgao fonte da publicacao oficial",
+          "statusJuridico": "investigado",
+          "grauCentralidade": 88,
+          "relacoesPrincipais": [
+            "Vinculo com publicacao oficial"
+          ],
+          "documentosCitados": [
+            "mj-acordos-de-cooperacao-tecnica-act-s"
+          ],
+          "eventosRelacionados": [
+            "Publicacao oficial identificada"
+          ],
+          "fontes": [
+            "https://www.gov.br/mj/pt-br/acesso-a-informacao/acts"
+          ],
+          "miniBio": null,
+          "fatosConfirmados": [
+            "Presenca nominal na fonte oficial coletada."
+          ],
+          "pontosEmDisputa": [],
+          "observacaoJuridica": "Mencao institucional nao implica responsabilidade individual."
+        }
+      ],
+      "votos": [],
+      "documentos": [
+        {
+          "id": "mj-acordos-de-cooperacao-tecnica-act-s",
+          "titulo": "Acordos de Cooperação Técnica - ACT's",
+          "tipo": "Publicacao oficial",
+          "data": "10/04/2026",
+          "orgaoFonte": "Ministério da Justiça",
+          "resumoIA": "Acordos de Cooperação Técnica - ACT's",
+          "linkOrigem": "https://www.gov.br/mj/pt-br/acesso-a-informacao/acts",
+          "confiabilidade": "alta",
+          "grauRelevancia": "media",
+          "trechosChave": [
+            "Acordos de Cooperação Técnica - ACT's"
+          ],
+          "envolvidosCitados": [
+            "Ministério da Justiça"
+          ]
+        }
+      ],
+      "glossario": {
+        "Fonte oficial": "Comunicado ou registro publicado por orgao publico com rastreabilidade de origem."
+      },
+      "mudancasHoje": [
+        "Novo item capturado automaticamente de fonte oficial.",
+        "Classificacao inicial: irregularidades em apuracao (investigacao preliminar)."
+      ],
+      "processos": [],
+      "fluxoFinanceiro": [
+        {
+          "id": "mj-acordos-de-cooperacao-tecnica-act-s-flow-1",
+          "origem": "Ministério da Justiça",
+          "intermediario": null,
+          "destino": "Acordos de Cooperação Técnica - ACT's",
+          "valor": "Nao estimado",
+          "data": "10/04/2026",
+          "tipo": "irregularidades em apuracao",
+          "observacoes": "Fluxo preliminar inferido a partir da narrativa da fonte oficial.",
+          "ativoAdquirido": null
+        }
+      ],
+      "reacoesPublicas": [
+        {
+          "tipo": "nota_oficial",
+          "fonte": "Ministério da Justiça",
+          "data": "10/04/2026",
+          "texto": "Comunicado oficial utilizado como base inicial de acompanhamento do caso."
+        }
+      ]
+    },
+    {
+      "id": "mj-acordos-de-cooperacao-tecnica-internacional-prodoc-s",
+      "titulo": "Acordos de Cooperação Técnica Internacional - PRODOC's",
+      "subtitulo": "Monitoramento automatico de Ministério da Justiça (10/04/2026)",
+      "status": "investigacao",
+      "ultimaAtualizacao": "10/04/2026",
+      "valorEnvolvido": "Nao estimado",
+      "orgaosEnvolvidos": [
+        "Ministério da Justiça"
+      ],
+      "resumo30s": "Acordos de Cooperação Técnica Internacional - PRODOC's",
+      "apelidoOperacao": "Acordos de Cooperação Técnica Internacional - PRODOC's",
+      "cidade": null,
+      "estado": null,
+      "tipoFraude": "irregularidades em apuracao",
+      "faseProcessual": "investigacao preliminar",
+      "explicacaoSimples": "Caso identificado em publicacao oficial e estruturado automaticamente para acompanhamento civico inicial.",
+      "explicacaoDetalhada": "Acordos de Cooperação Técnica Internacional - PRODOC's Fonte: https://www.gov.br/mj/pt-br/acesso-a-informacao/convenios/acordos-decooperacao-tecnica-internacional-prodocs",
+      "explicacaoTecnica": "Registro capturado por crawler oficial, classificado por heuristicas semanticas e preparado para validacao editorial humana.",
+      "fatosConfirmados": [
+        "Publicacao oficial detectada em 10/04/2026 por Ministério da Justiça.",
+        "Origem rastreavel: https://www.gov.br/mj/pt-br/acesso-a-informacao/convenios/acordos-decooperacao-tecnica-internacional-prodocs"
+      ],
+      "emInvestigacao": [
+        "Quantificacao de dano financeiro total ainda em consolidacao.",
+        "Mapeamento completo de atores e conexoes processuais em andamento."
+      ],
+      "narrativasPoliticas": [
+        "Classificacao automatica sujeita a revisao editorial para evitar inferencias indevidas."
+      ],
+      "timeline": [
+        {
+          "data": "10/04/2026",
+          "tipo": "documento",
+          "titulo": "Publicacao oficial identificada",
+          "descricao": "Acordos de Cooperação Técnica Internacional - PRODOC's",
+          "orgaoRelacionado": "Ministério da Justiça",
+          "iaExplica": "Item capturado automaticamente de fonte oficial para acompanhamento do caso.",
+          "documentoAssociado": "Acordos de Cooperação Técnica Internacional - PRODOC's"
+        },
+        {
+          "data": "10/04/2026",
+          "tipo": "relatorio",
+          "titulo": "Triagem automatizada concluida",
+          "descricao": "Classificacao inicial definida como irregularidades em apuracao em fase investigacao preliminar.",
+          "orgaoRelacionado": "Ministério da Justiça",
+          "iaExplica": "A triagem automatica organiza os dados para facilitar auditoria e acompanhamento publico.",
+          "documentoAssociado": "Acordos de Cooperação Técnica Internacional - PRODOC's"
+        }
+      ],
+      "envolvidos": [
+        {
+          "id": "ministerio-da-justica-1",
+          "nome": "Ministério da Justiça",
+          "aliases": [
+            "Ministério da Justiça"
+          ],
+          "tipo": "orgao",
+          "papel": "Orgao fonte da publicacao oficial",
+          "statusJuridico": "investigado",
+          "grauCentralidade": 88,
+          "relacoesPrincipais": [
+            "Vinculo com publicacao oficial"
+          ],
+          "documentosCitados": [
+            "mj-acordos-de-cooperacao-tecnica-internacional-prodoc-s"
+          ],
+          "eventosRelacionados": [
+            "Publicacao oficial identificada"
+          ],
+          "fontes": [
+            "https://www.gov.br/mj/pt-br/acesso-a-informacao/convenios/acordos-decooperacao-tecnica-internacional-prodocs"
+          ],
+          "miniBio": null,
+          "fatosConfirmados": [
+            "Presenca nominal na fonte oficial coletada."
+          ],
+          "pontosEmDisputa": [],
+          "observacaoJuridica": "Mencao institucional nao implica responsabilidade individual."
+        }
+      ],
+      "votos": [],
+      "documentos": [
+        {
+          "id": "mj-acordos-de-cooperacao-tecnica-internacional-prodoc-s",
+          "titulo": "Acordos de Cooperação Técnica Internacional - PRODOC's",
+          "tipo": "Publicacao oficial",
+          "data": "10/04/2026",
+          "orgaoFonte": "Ministério da Justiça",
+          "resumoIA": "Acordos de Cooperação Técnica Internacional - PRODOC's",
+          "linkOrigem": "https://www.gov.br/mj/pt-br/acesso-a-informacao/convenios/acordos-decooperacao-tecnica-internacional-prodocs",
+          "confiabilidade": "alta",
+          "grauRelevancia": "media",
+          "trechosChave": [
+            "Acordos de Cooperação Técnica Internacional - PRODOC's"
+          ],
+          "envolvidosCitados": [
+            "Ministério da Justiça"
+          ]
+        }
+      ],
+      "glossario": {
+        "Fonte oficial": "Comunicado ou registro publicado por orgao publico com rastreabilidade de origem."
+      },
+      "mudancasHoje": [
+        "Novo item capturado automaticamente de fonte oficial.",
+        "Classificacao inicial: irregularidades em apuracao (investigacao preliminar)."
+      ],
+      "processos": [],
+      "fluxoFinanceiro": [
+        {
+          "id": "mj-acordos-de-cooperacao-tecnica-internacional-prodoc-s-flow-1",
+          "origem": "Ministério da Justiça",
+          "intermediario": null,
+          "destino": "Acordos de Cooperação Técnica Internacional - PRODOC's",
+          "valor": "Nao estimado",
+          "data": "10/04/2026",
+          "tipo": "irregularidades em apuracao",
+          "observacoes": "Fluxo preliminar inferido a partir da narrativa da fonte oficial.",
+          "ativoAdquirido": null
+        }
+      ],
+      "reacoesPublicas": [
+        {
+          "tipo": "nota_oficial",
+          "fonte": "Ministério da Justiça",
+          "data": "10/04/2026",
+          "texto": "Comunicado oficial utilizado como base inicial de acompanhamento do caso."
+        }
+      ]
+    },
+    {
+      "id": "mj-operacao-vem-diesel-2-fiscaliza-venda-de-gas-de-botijao-em-15-estados-e-no-df",
+      "titulo": "Operação Vem Diesel 2 fiscaliza venda de gás de botijão em 15 estados e no DF",
+      "subtitulo": "Monitoramento automatico de Ministério da Justiça (10/04/2026)",
+      "status": "investigacao",
+      "ultimaAtualizacao": "10/04/2026",
+      "valorEnvolvido": "Nao estimado",
+      "orgaosEnvolvidos": [
+        "Ministério da Justiça"
+      ],
+      "resumo30s": "Operação Vem Diesel 2 fiscaliza venda de gás de botijão em 15 estados e no DF",
+      "apelidoOperacao": "Operação Vem Diesel 2 fiscaliza venda de gás de botijão em 15 estados e no DF",
+      "cidade": "Brasilia",
+      "estado": "DF",
+      "tipoFraude": "irregularidades em apuracao",
+      "faseProcessual": "investigacao preliminar",
+      "explicacaoSimples": "Caso identificado em publicacao oficial e estruturado automaticamente para acompanhamento civico inicial.",
+      "explicacaoDetalhada": "Operação Vem Diesel 2 fiscaliza venda de gás de botijão em 15 estados e no DF Fonte: https://www.gov.br/mj/pt-br/assuntos/noticias/operacao-vem-diesel-2-fiscaliza-venda-de-gas-de-botijao-em-15-estados-e-no-df",
+      "explicacaoTecnica": "Registro capturado por crawler oficial, classificado por heuristicas semanticas e preparado para validacao editorial humana.",
+      "fatosConfirmados": [
+        "Publicacao oficial detectada em 10/04/2026 por Ministério da Justiça.",
+        "Origem rastreavel: https://www.gov.br/mj/pt-br/assuntos/noticias/operacao-vem-diesel-2-fiscaliza-venda-de-gas-de-botijao-em-15-estados-e-no-df"
+      ],
+      "emInvestigacao": [
+        "Quantificacao de dano financeiro total ainda em consolidacao.",
+        "Mapeamento completo de atores e conexoes processuais em andamento."
+      ],
+      "narrativasPoliticas": [
+        "Classificacao automatica sujeita a revisao editorial para evitar inferencias indevidas."
+      ],
+      "timeline": [
+        {
+          "data": "10/04/2026",
+          "tipo": "documento",
+          "titulo": "Publicacao oficial identificada",
+          "descricao": "Operação Vem Diesel 2 fiscaliza venda de gás de botijão em 15 estados e no DF",
+          "orgaoRelacionado": "Ministério da Justiça",
+          "iaExplica": "Item capturado automaticamente de fonte oficial para acompanhamento do caso.",
+          "documentoAssociado": "Operação Vem Diesel 2 fiscaliza venda de gás de botijão em 15 estados e no DF"
+        },
+        {
+          "data": "10/04/2026",
+          "tipo": "relatorio",
+          "titulo": "Triagem automatizada concluida",
+          "descricao": "Classificacao inicial definida como irregularidades em apuracao em fase investigacao preliminar.",
+          "orgaoRelacionado": "Ministério da Justiça",
+          "iaExplica": "A triagem automatica organiza os dados para facilitar auditoria e acompanhamento publico.",
+          "documentoAssociado": "Operação Vem Diesel 2 fiscaliza venda de gás de botijão em 15 estados e no DF"
+        }
+      ],
+      "envolvidos": [
+        {
+          "id": "ministerio-da-justica-1",
+          "nome": "Ministério da Justiça",
+          "aliases": [
+            "Ministério da Justiça"
+          ],
+          "tipo": "orgao",
+          "papel": "Orgao fonte da publicacao oficial",
+          "statusJuridico": "investigado",
+          "grauCentralidade": 88,
+          "relacoesPrincipais": [
+            "Vinculo com publicacao oficial"
+          ],
+          "documentosCitados": [
+            "mj-operacao-vem-diesel-2-fiscaliza-venda-de-gas-de-botijao-em-15-estados-e-no-df"
+          ],
+          "eventosRelacionados": [
+            "Publicacao oficial identificada"
+          ],
+          "fontes": [
+            "https://www.gov.br/mj/pt-br/assuntos/noticias/operacao-vem-diesel-2-fiscaliza-venda-de-gas-de-botijao-em-15-estados-e-no-df"
+          ],
+          "miniBio": null,
+          "fatosConfirmados": [
+            "Presenca nominal na fonte oficial coletada."
+          ],
+          "pontosEmDisputa": [],
+          "observacaoJuridica": "Mencao institucional nao implica responsabilidade individual."
+        }
+      ],
+      "votos": [],
+      "documentos": [
+        {
+          "id": "mj-operacao-vem-diesel-2-fiscaliza-venda-de-gas-de-botijao-em-15-estados-e-no-df",
+          "titulo": "Operação Vem Diesel 2 fiscaliza venda de gás de botijão em 15 estados e no DF",
+          "tipo": "Publicacao oficial",
+          "data": "10/04/2026",
+          "orgaoFonte": "Ministério da Justiça",
+          "resumoIA": "Operação Vem Diesel 2 fiscaliza venda de gás de botijão em 15 estados e no DF",
+          "linkOrigem": "https://www.gov.br/mj/pt-br/assuntos/noticias/operacao-vem-diesel-2-fiscaliza-venda-de-gas-de-botijao-em-15-estados-e-no-df",
+          "confiabilidade": "alta",
+          "grauRelevancia": "media",
+          "trechosChave": [
+            "Operação Vem Diesel 2 fiscaliza venda de gás de botijão em 15 estados e no DF"
+          ],
+          "envolvidosCitados": [
+            "Ministério da Justiça"
+          ]
+        }
+      ],
+      "glossario": {
+        "Fonte oficial": "Comunicado ou registro publicado por orgao publico com rastreabilidade de origem."
+      },
+      "mudancasHoje": [
+        "Novo item capturado automaticamente de fonte oficial.",
+        "Classificacao inicial: irregularidades em apuracao (investigacao preliminar)."
+      ],
+      "processos": [],
+      "fluxoFinanceiro": [
+        {
+          "id": "mj-operacao-vem-diesel-2-fiscaliza-venda-de-gas-de-botijao-em-15-estados-e-no-df-flow-1",
+          "origem": "Ministério da Justiça",
+          "intermediario": null,
+          "destino": "Operação Vem Diesel 2 fiscaliza venda de gás de botijão em 15 estados e no DF",
+          "valor": "Nao estimado",
+          "data": "10/04/2026",
+          "tipo": "irregularidades em apuracao",
+          "observacoes": "Fluxo preliminar inferido a partir da narrativa da fonte oficial.",
+          "ativoAdquirido": null
+        }
+      ],
+      "reacoesPublicas": [
+        {
+          "tipo": "nota_oficial",
+          "fonte": "Ministério da Justiça",
+          "data": "10/04/2026",
+          "texto": "Comunicado oficial utilizado como base inicial de acompanhamento do caso."
+        }
+      ]
+    },
+    {
+      "id": "mj-comercio-ilegal-de-medicamentos-para-emagrecimento-e-alvo-de-operacao-em-12-estados-brasileiros",
+      "titulo": "Comércio ilegal de medicamentos para emagrecimento é alvo de operação em 12 estados brasileiros",
+      "subtitulo": "Monitoramento automatico de Ministério da Justiça (10/04/2026)",
+      "status": "investigacao",
+      "ultimaAtualizacao": "10/04/2026",
+      "valorEnvolvido": "Nao estimado",
+      "orgaosEnvolvidos": [
+        "Ministério da Justiça"
+      ],
+      "resumo30s": "Comércio ilegal de medicamentos para emagrecimento é alvo de operação em 12 estados brasileiros",
+      "apelidoOperacao": "Comércio ilegal de medicamentos para emagrecimento é alvo de operação em 12 estados brasileiros",
+      "cidade": null,
+      "estado": "PA",
+      "tipoFraude": "irregularidades em apuracao",
+      "faseProcessual": "investigacao preliminar",
+      "explicacaoSimples": "Caso identificado em publicacao oficial e estruturado automaticamente para acompanhamento civico inicial.",
+      "explicacaoDetalhada": "Comércio ilegal de medicamentos para emagrecimento é alvo de operação em 12 estados brasileiros Fonte: https://www.gov.br/mj/pt-br/assuntos/noticias/comercio-ilegal-de-medicamentos-para-emagrecimento-e-alvo-de-operacao-em-12-estados-brasileiros",
+      "explicacaoTecnica": "Registro capturado por crawler oficial, classificado por heuristicas semanticas e preparado para validacao editorial humana.",
+      "fatosConfirmados": [
+        "Publicacao oficial detectada em 10/04/2026 por Ministério da Justiça.",
+        "Origem rastreavel: https://www.gov.br/mj/pt-br/assuntos/noticias/comercio-ilegal-de-medicamentos-para-emagrecimento-e-alvo-de-operacao-em-12-estados-brasileiros"
+      ],
+      "emInvestigacao": [
+        "Quantificacao de dano financeiro total ainda em consolidacao.",
+        "Mapeamento completo de atores e conexoes processuais em andamento."
+      ],
+      "narrativasPoliticas": [
+        "Classificacao automatica sujeita a revisao editorial para evitar inferencias indevidas."
+      ],
+      "timeline": [
+        {
+          "data": "10/04/2026",
+          "tipo": "documento",
+          "titulo": "Publicacao oficial identificada",
+          "descricao": "Comércio ilegal de medicamentos para emagrecimento é alvo de operação em 12 estados brasileiros",
+          "orgaoRelacionado": "Ministério da Justiça",
+          "iaExplica": "Item capturado automaticamente de fonte oficial para acompanhamento do caso.",
+          "documentoAssociado": "Comércio ilegal de medicamentos para emagrecimento é alvo de operação em 12 estados brasileiros"
+        },
+        {
+          "data": "10/04/2026",
+          "tipo": "relatorio",
+          "titulo": "Triagem automatizada concluida",
+          "descricao": "Classificacao inicial definida como irregularidades em apuracao em fase investigacao preliminar.",
+          "orgaoRelacionado": "Ministério da Justiça",
+          "iaExplica": "A triagem automatica organiza os dados para facilitar auditoria e acompanhamento publico.",
+          "documentoAssociado": "Comércio ilegal de medicamentos para emagrecimento é alvo de operação em 12 estados brasileiros"
+        }
+      ],
+      "envolvidos": [
+        {
+          "id": "ministerio-da-justica-1",
+          "nome": "Ministério da Justiça",
+          "aliases": [
+            "Ministério da Justiça"
+          ],
+          "tipo": "orgao",
+          "papel": "Orgao fonte da publicacao oficial",
+          "statusJuridico": "investigado",
+          "grauCentralidade": 88,
+          "relacoesPrincipais": [
+            "Vinculo com publicacao oficial"
+          ],
+          "documentosCitados": [
+            "mj-comercio-ilegal-de-medicamentos-para-emagrecimento-e-alvo-de-operacao-em-12-estados-brasileiros"
+          ],
+          "eventosRelacionados": [
+            "Publicacao oficial identificada"
+          ],
+          "fontes": [
+            "https://www.gov.br/mj/pt-br/assuntos/noticias/comercio-ilegal-de-medicamentos-para-emagrecimento-e-alvo-de-operacao-em-12-estados-brasileiros"
+          ],
+          "miniBio": null,
+          "fatosConfirmados": [
+            "Presenca nominal na fonte oficial coletada."
+          ],
+          "pontosEmDisputa": [],
+          "observacaoJuridica": "Mencao institucional nao implica responsabilidade individual."
+        }
+      ],
+      "votos": [],
+      "documentos": [
+        {
+          "id": "mj-comercio-ilegal-de-medicamentos-para-emagrecimento-e-alvo-de-operacao-em-12-estados-brasileiros",
+          "titulo": "Comércio ilegal de medicamentos para emagrecimento é alvo de operação em 12 estados brasileiros",
+          "tipo": "Publicacao oficial",
+          "data": "10/04/2026",
+          "orgaoFonte": "Ministério da Justiça",
+          "resumoIA": "Comércio ilegal de medicamentos para emagrecimento é alvo de operação em 12 estados brasileiros",
+          "linkOrigem": "https://www.gov.br/mj/pt-br/assuntos/noticias/comercio-ilegal-de-medicamentos-para-emagrecimento-e-alvo-de-operacao-em-12-estados-brasileiros",
+          "confiabilidade": "alta",
+          "grauRelevancia": "media",
+          "trechosChave": [
+            "Comércio ilegal de medicamentos para emagrecimento é alvo de operação em 12 estados brasileiros"
+          ],
+          "envolvidosCitados": [
+            "Ministério da Justiça"
+          ]
+        }
+      ],
+      "glossario": {
+        "Fonte oficial": "Comunicado ou registro publicado por orgao publico com rastreabilidade de origem."
+      },
+      "mudancasHoje": [
+        "Novo item capturado automaticamente de fonte oficial.",
+        "Classificacao inicial: irregularidades em apuracao (investigacao preliminar)."
+      ],
+      "processos": [],
+      "fluxoFinanceiro": [
+        {
+          "id": "mj-comercio-ilegal-de-medicamentos-para-emagrecimento-e-alvo-de-operacao-em-12-estados-brasileiros-flow-1",
+          "origem": "Ministério da Justiça",
+          "intermediario": null,
+          "destino": "Comércio ilegal de medicamentos para emagrecimento é alvo de operação em 12 estados brasileiros",
+          "valor": "Nao estimado",
+          "data": "10/04/2026",
+          "tipo": "irregularidades em apuracao",
+          "observacoes": "Fluxo preliminar inferido a partir da narrativa da fonte oficial.",
+          "ativoAdquirido": null
+        }
+      ],
+      "reacoesPublicas": [
+        {
+          "tipo": "nota_oficial",
+          "fonte": "Ministério da Justiça",
+          "data": "10/04/2026",
+          "texto": "Comunicado oficial utilizado como base inicial de acompanhamento do caso."
+        }
+      ]
+    },
+    {
+      "id": "mj-operacao-combustiveis-mais-de-5-3-mil-postos-foram-fiscalizados-em-marco-por-forca-tarefa-nacional",
+      "titulo": "Operação combustíveis: mais de 5,3 mil postos foram fiscalizados em março por força-tarefa nacional",
+      "subtitulo": "Monitoramento automatico de Ministério da Justiça (10/04/2026)",
+      "status": "investigacao",
+      "ultimaAtualizacao": "10/04/2026",
+      "valorEnvolvido": "Nao estimado",
+      "orgaosEnvolvidos": [
+        "Ministério da Justiça"
+      ],
+      "resumo30s": "Operação combustíveis: mais de 5,3 mil postos foram fiscalizados em março por força-tarefa nacional",
+      "apelidoOperacao": "Operação combustíveis: mais de 5,3 mil postos foram fiscalizados em março por força-tarefa nacional",
+      "cidade": null,
+      "estado": null,
+      "tipoFraude": "irregularidades em apuracao",
+      "faseProcessual": "investigacao preliminar",
+      "explicacaoSimples": "Caso identificado em publicacao oficial e estruturado automaticamente para acompanhamento civico inicial.",
+      "explicacaoDetalhada": "Operação combustíveis: mais de 5,3 mil postos foram fiscalizados em março por força-tarefa nacional Fonte: https://www.gov.br/mj/pt-br/assuntos/noticias/operacao-combustiveis-mais-de-5-3-mil-postos-foram-fiscalizados-em-marco-por-forca-tarefa-nacional",
+      "explicacaoTecnica": "Registro capturado por crawler oficial, classificado por heuristicas semanticas e preparado para validacao editorial humana.",
+      "fatosConfirmados": [
+        "Publicacao oficial detectada em 10/04/2026 por Ministério da Justiça.",
+        "Origem rastreavel: https://www.gov.br/mj/pt-br/assuntos/noticias/operacao-combustiveis-mais-de-5-3-mil-postos-foram-fiscalizados-em-marco-por-forca-tarefa-nacional"
+      ],
+      "emInvestigacao": [
+        "Quantificacao de dano financeiro total ainda em consolidacao.",
+        "Mapeamento completo de atores e conexoes processuais em andamento."
+      ],
+      "narrativasPoliticas": [
+        "Classificacao automatica sujeita a revisao editorial para evitar inferencias indevidas."
+      ],
+      "timeline": [
+        {
+          "data": "10/04/2026",
+          "tipo": "documento",
+          "titulo": "Publicacao oficial identificada",
+          "descricao": "Operação combustíveis: mais de 5,3 mil postos foram fiscalizados em março por força-tarefa nacional",
+          "orgaoRelacionado": "Ministério da Justiça",
+          "iaExplica": "Item capturado automaticamente de fonte oficial para acompanhamento do caso.",
+          "documentoAssociado": "Operação combustíveis: mais de 5,3 mil postos foram fiscalizados em março por força-tarefa nacional"
+        },
+        {
+          "data": "10/04/2026",
+          "tipo": "relatorio",
+          "titulo": "Triagem automatizada concluida",
+          "descricao": "Classificacao inicial definida como irregularidades em apuracao em fase investigacao preliminar.",
+          "orgaoRelacionado": "Ministério da Justiça",
+          "iaExplica": "A triagem automatica organiza os dados para facilitar auditoria e acompanhamento publico.",
+          "documentoAssociado": "Operação combustíveis: mais de 5,3 mil postos foram fiscalizados em março por força-tarefa nacional"
+        }
+      ],
+      "envolvidos": [
+        {
+          "id": "ministerio-da-justica-1",
+          "nome": "Ministério da Justiça",
+          "aliases": [
+            "Ministério da Justiça"
+          ],
+          "tipo": "orgao",
+          "papel": "Orgao fonte da publicacao oficial",
+          "statusJuridico": "investigado",
+          "grauCentralidade": 88,
+          "relacoesPrincipais": [
+            "Vinculo com publicacao oficial"
+          ],
+          "documentosCitados": [
+            "mj-operacao-combustiveis-mais-de-5-3-mil-postos-foram-fiscalizados-em-marco-por-forca-tarefa-nacional"
+          ],
+          "eventosRelacionados": [
+            "Publicacao oficial identificada"
+          ],
+          "fontes": [
+            "https://www.gov.br/mj/pt-br/assuntos/noticias/operacao-combustiveis-mais-de-5-3-mil-postos-foram-fiscalizados-em-marco-por-forca-tarefa-nacional"
+          ],
+          "miniBio": null,
+          "fatosConfirmados": [
+            "Presenca nominal na fonte oficial coletada."
+          ],
+          "pontosEmDisputa": [],
+          "observacaoJuridica": "Mencao institucional nao implica responsabilidade individual."
+        }
+      ],
+      "votos": [],
+      "documentos": [
+        {
+          "id": "mj-operacao-combustiveis-mais-de-5-3-mil-postos-foram-fiscalizados-em-marco-por-forca-tarefa-nacional",
+          "titulo": "Operação combustíveis: mais de 5,3 mil postos foram fiscalizados em março por força-tarefa nacional",
+          "tipo": "Publicacao oficial",
+          "data": "10/04/2026",
+          "orgaoFonte": "Ministério da Justiça",
+          "resumoIA": "Operação combustíveis: mais de 5,3 mil postos foram fiscalizados em março por força-tarefa nacional",
+          "linkOrigem": "https://www.gov.br/mj/pt-br/assuntos/noticias/operacao-combustiveis-mais-de-5-3-mil-postos-foram-fiscalizados-em-marco-por-forca-tarefa-nacional",
+          "confiabilidade": "alta",
+          "grauRelevancia": "media",
+          "trechosChave": [
+            "Operação combustíveis: mais de 5,3 mil postos foram fiscalizados em março por força-tarefa nacional"
+          ],
+          "envolvidosCitados": [
+            "Ministério da Justiça"
+          ]
+        }
+      ],
+      "glossario": {
+        "Fonte oficial": "Comunicado ou registro publicado por orgao publico com rastreabilidade de origem."
+      },
+      "mudancasHoje": [
+        "Novo item capturado automaticamente de fonte oficial.",
+        "Classificacao inicial: irregularidades em apuracao (investigacao preliminar)."
+      ],
+      "processos": [],
+      "fluxoFinanceiro": [
+        {
+          "id": "mj-operacao-combustiveis-mais-de-5-3-mil-postos-foram-fiscalizados-em-marco-por-forca-tarefa-nacional-flow-1",
+          "origem": "Ministério da Justiça",
+          "intermediario": null,
+          "destino": "Operação combustíveis: mais de 5,3 mil postos foram fiscalizados em março por força-tarefa nacional",
+          "valor": "Nao estimado",
+          "data": "10/04/2026",
+          "tipo": "irregularidades em apuracao",
+          "observacoes": "Fluxo preliminar inferido a partir da narrativa da fonte oficial.",
+          "ativoAdquirido": null
+        }
+      ],
+      "reacoesPublicas": [
+        {
+          "tipo": "nota_oficial",
+          "fonte": "Ministério da Justiça",
+          "data": "10/04/2026",
+          "texto": "Comunicado oficial utilizado como base inicial de acompanhamento do caso."
+        }
+      ]
+    },
+    {
+      "id": "mj-operacao-majorare-senacon-senasp-e-prf-intensificam-fiscalizacao-contra-precos-abusivos-em-postos-de-combustiveis",
+      "titulo": "Operação Majorare: Senacon, Senasp e PRF intensificam fiscalização contra preços abusivos em postos de combustíveis",
+      "subtitulo": "Monitoramento automatico de Ministério da Justiça (10/04/2026)",
+      "status": "investigacao",
+      "ultimaAtualizacao": "10/04/2026",
+      "valorEnvolvido": "Nao estimado",
+      "orgaosEnvolvidos": [
+        "Ministério da Justiça"
+      ],
+      "resumo30s": "Operação Majorare: Senacon, Senasp e PRF intensificam fiscalização contra preços abusivos em postos de combustíveis",
+      "apelidoOperacao": "Operação Majorare: Senacon, Senasp e PRF intensificam fiscalização contra preços abusivos em postos de combustíveis",
+      "cidade": null,
+      "estado": null,
+      "tipoFraude": "irregularidades em apuracao",
+      "faseProcessual": "investigacao preliminar",
+      "explicacaoSimples": "Caso identificado em publicacao oficial e estruturado automaticamente para acompanhamento civico inicial.",
+      "explicacaoDetalhada": "Operação Majorare: Senacon, Senasp e PRF intensificam fiscalização contra preços abusivos em postos de combustíveis Fonte: https://www.gov.br/mj/pt-br/assuntos/noticias/operacao-majorare-senacon-senasp-e-prf-intensificam-fiscalizacao-contra-precos-abusivos-em-postos-de-combustiveis",
+      "explicacaoTecnica": "Registro capturado por crawler oficial, classificado por heuristicas semanticas e preparado para validacao editorial humana.",
+      "fatosConfirmados": [
+        "Publicacao oficial detectada em 10/04/2026 por Ministério da Justiça.",
+        "Origem rastreavel: https://www.gov.br/mj/pt-br/assuntos/noticias/operacao-majorare-senacon-senasp-e-prf-intensificam-fiscalizacao-contra-precos-abusivos-em-postos-de-combustiveis"
+      ],
+      "emInvestigacao": [
+        "Quantificacao de dano financeiro total ainda em consolidacao.",
+        "Mapeamento completo de atores e conexoes processuais em andamento."
+      ],
+      "narrativasPoliticas": [
+        "Classificacao automatica sujeita a revisao editorial para evitar inferencias indevidas."
+      ],
+      "timeline": [
+        {
+          "data": "10/04/2026",
+          "tipo": "documento",
+          "titulo": "Publicacao oficial identificada",
+          "descricao": "Operação Majorare: Senacon, Senasp e PRF intensificam fiscalização contra preços abusivos em postos de combustíveis",
+          "orgaoRelacionado": "Ministério da Justiça",
+          "iaExplica": "Item capturado automaticamente de fonte oficial para acompanhamento do caso.",
+          "documentoAssociado": "Operação Majorare: Senacon, Senasp e PRF intensificam fiscalização contra preços abusivos em postos de combustíveis"
+        },
+        {
+          "data": "10/04/2026",
+          "tipo": "relatorio",
+          "titulo": "Triagem automatizada concluida",
+          "descricao": "Classificacao inicial definida como irregularidades em apuracao em fase investigacao preliminar.",
+          "orgaoRelacionado": "Ministério da Justiça",
+          "iaExplica": "A triagem automatica organiza os dados para facilitar auditoria e acompanhamento publico.",
+          "documentoAssociado": "Operação Majorare: Senacon, Senasp e PRF intensificam fiscalização contra preços abusivos em postos de combustíveis"
+        }
+      ],
+      "envolvidos": [
+        {
+          "id": "ministerio-da-justica-1",
+          "nome": "Ministério da Justiça",
+          "aliases": [
+            "Ministério da Justiça"
+          ],
+          "tipo": "orgao",
+          "papel": "Orgao fonte da publicacao oficial",
+          "statusJuridico": "investigado",
+          "grauCentralidade": 88,
+          "relacoesPrincipais": [
+            "Vinculo com publicacao oficial"
+          ],
+          "documentosCitados": [
+            "mj-operacao-majorare-senacon-senasp-e-prf-intensificam-fiscalizacao-contra-precos-abusivos-em-postos-de-combustiveis"
+          ],
+          "eventosRelacionados": [
+            "Publicacao oficial identificada"
+          ],
+          "fontes": [
+            "https://www.gov.br/mj/pt-br/assuntos/noticias/operacao-majorare-senacon-senasp-e-prf-intensificam-fiscalizacao-contra-precos-abusivos-em-postos-de-combustiveis"
+          ],
+          "miniBio": null,
+          "fatosConfirmados": [
+            "Presenca nominal na fonte oficial coletada."
+          ],
+          "pontosEmDisputa": [],
+          "observacaoJuridica": "Mencao institucional nao implica responsabilidade individual."
+        }
+      ],
+      "votos": [],
+      "documentos": [
+        {
+          "id": "mj-operacao-majorare-senacon-senasp-e-prf-intensificam-fiscalizacao-contra-precos-abusivos-em-postos-de-combustiveis",
+          "titulo": "Operação Majorare: Senacon, Senasp e PRF intensificam fiscalização contra preços abusivos em postos de combustíveis",
+          "tipo": "Publicacao oficial",
+          "data": "10/04/2026",
+          "orgaoFonte": "Ministério da Justiça",
+          "resumoIA": "Operação Majorare: Senacon, Senasp e PRF intensificam fiscalização contra preços abusivos em postos de combustíveis",
+          "linkOrigem": "https://www.gov.br/mj/pt-br/assuntos/noticias/operacao-majorare-senacon-senasp-e-prf-intensificam-fiscalizacao-contra-precos-abusivos-em-postos-de-combustiveis",
+          "confiabilidade": "alta",
+          "grauRelevancia": "media",
+          "trechosChave": [
+            "Operação Majorare: Senacon, Senasp e PRF intensificam fiscalização contra preços abusivos em postos de combustíveis"
+          ],
+          "envolvidosCitados": [
+            "Ministério da Justiça"
+          ]
+        }
+      ],
+      "glossario": {
+        "Fonte oficial": "Comunicado ou registro publicado por orgao publico com rastreabilidade de origem."
+      },
+      "mudancasHoje": [
+        "Novo item capturado automaticamente de fonte oficial.",
+        "Classificacao inicial: irregularidades em apuracao (investigacao preliminar)."
+      ],
+      "processos": [],
+      "fluxoFinanceiro": [
+        {
+          "id": "mj-operacao-majorare-senacon-senasp-e-prf-intensificam-fiscalizacao-contra-precos-abusivos-em-postos-de-combustiveis-flow-1",
+          "origem": "Ministério da Justiça",
+          "intermediario": null,
+          "destino": "Operação Majorare: Senacon, Senasp e PRF intensificam fiscalização contra preços abusivos em postos de combustíveis",
+          "valor": "Nao estimado",
+          "data": "10/04/2026",
+          "tipo": "irregularidades em apuracao",
+          "observacoes": "Fluxo preliminar inferido a partir da narrativa da fonte oficial.",
+          "ativoAdquirido": null
+        }
+      ],
+      "reacoesPublicas": [
+        {
+          "tipo": "nota_oficial",
+          "fonte": "Ministério da Justiça",
+          "data": "10/04/2026",
+          "texto": "Comunicado oficial utilizado como base inicial de acompanhamento do caso."
+        }
+      ]
+    },
+    {
+      "id": "cnj-programa-de-cooperacao-internacional",
+      "titulo": "Programa de Cooperação Internacional",
+      "subtitulo": "Monitoramento automatico de Conselho Nacional de Justiça (10/04/2026)",
+      "status": "investigacao",
+      "ultimaAtualizacao": "10/04/2026",
+      "valorEnvolvido": "Nao estimado",
+      "orgaosEnvolvidos": [
+        "Conselho Nacional de Justiça"
+      ],
+      "resumo30s": "Programa de Cooperação Internacional",
+      "apelidoOperacao": "Programa de Cooperação Internacional",
+      "cidade": null,
+      "estado": null,
+      "tipoFraude": "irregularidades em apuracao",
+      "faseProcessual": "investigacao preliminar",
+      "explicacaoSimples": "Caso identificado em publicacao oficial e estruturado automaticamente para acompanhamento civico inicial.",
+      "explicacaoDetalhada": "Programa de Cooperação Internacional Fonte: https://formularios.cnj.jus.br/programa-de-cooperacao-internacional/",
+      "explicacaoTecnica": "Registro capturado por crawler oficial, classificado por heuristicas semanticas e preparado para validacao editorial humana.",
+      "fatosConfirmados": [
+        "Publicacao oficial detectada em 10/04/2026 por Conselho Nacional de Justiça.",
+        "Origem rastreavel: https://formularios.cnj.jus.br/programa-de-cooperacao-internacional/"
+      ],
+      "emInvestigacao": [
+        "Quantificacao de dano financeiro total ainda em consolidacao.",
+        "Mapeamento completo de atores e conexoes processuais em andamento."
+      ],
+      "narrativasPoliticas": [
+        "Classificacao automatica sujeita a revisao editorial para evitar inferencias indevidas."
+      ],
+      "timeline": [
+        {
+          "data": "10/04/2026",
+          "tipo": "documento",
+          "titulo": "Publicacao oficial identificada",
+          "descricao": "Programa de Cooperação Internacional",
+          "orgaoRelacionado": "Conselho Nacional de Justiça",
+          "iaExplica": "Item capturado automaticamente de fonte oficial para acompanhamento do caso.",
+          "documentoAssociado": "Programa de Cooperação Internacional"
+        },
+        {
+          "data": "10/04/2026",
+          "tipo": "relatorio",
+          "titulo": "Triagem automatizada concluida",
+          "descricao": "Classificacao inicial definida como irregularidades em apuracao em fase investigacao preliminar.",
+          "orgaoRelacionado": "Conselho Nacional de Justiça",
+          "iaExplica": "A triagem automatica organiza os dados para facilitar auditoria e acompanhamento publico.",
+          "documentoAssociado": "Programa de Cooperação Internacional"
+        }
+      ],
+      "envolvidos": [
+        {
+          "id": "conselho-nacional-de-justica-1",
+          "nome": "Conselho Nacional de Justiça",
+          "aliases": [
+            "Conselho Nacional de Justiça"
+          ],
+          "tipo": "orgao",
+          "papel": "Orgao fonte da publicacao oficial",
+          "statusJuridico": "investigado",
+          "grauCentralidade": 88,
+          "relacoesPrincipais": [
+            "Vinculo com publicacao oficial"
+          ],
+          "documentosCitados": [
+            "cnj-programa-de-cooperacao-internacional"
+          ],
+          "eventosRelacionados": [
+            "Publicacao oficial identificada"
+          ],
+          "fontes": [
+            "https://formularios.cnj.jus.br/programa-de-cooperacao-internacional/"
+          ],
+          "miniBio": null,
+          "fatosConfirmados": [
+            "Presenca nominal na fonte oficial coletada."
+          ],
+          "pontosEmDisputa": [],
+          "observacaoJuridica": "Mencao institucional nao implica responsabilidade individual."
+        }
+      ],
+      "votos": [],
+      "documentos": [
+        {
+          "id": "cnj-programa-de-cooperacao-internacional",
+          "titulo": "Programa de Cooperação Internacional",
+          "tipo": "Publicacao oficial",
+          "data": "10/04/2026",
+          "orgaoFonte": "Conselho Nacional de Justiça",
+          "resumoIA": "Programa de Cooperação Internacional",
+          "linkOrigem": "https://formularios.cnj.jus.br/programa-de-cooperacao-internacional/",
+          "confiabilidade": "alta",
+          "grauRelevancia": "media",
+          "trechosChave": [
+            "Programa de Cooperação Internacional"
+          ],
+          "envolvidosCitados": [
+            "Conselho Nacional de Justiça"
+          ]
+        }
+      ],
+      "glossario": {
+        "Fonte oficial": "Comunicado ou registro publicado por orgao publico com rastreabilidade de origem."
+      },
+      "mudancasHoje": [
+        "Novo item capturado automaticamente de fonte oficial.",
+        "Classificacao inicial: irregularidades em apuracao (investigacao preliminar)."
+      ],
+      "processos": [],
+      "fluxoFinanceiro": [
+        {
+          "id": "cnj-programa-de-cooperacao-internacional-flow-1",
+          "origem": "Conselho Nacional de Justiça",
+          "intermediario": null,
+          "destino": "Programa de Cooperação Internacional",
+          "valor": "Nao estimado",
+          "data": "10/04/2026",
+          "tipo": "irregularidades em apuracao",
+          "observacoes": "Fluxo preliminar inferido a partir da narrativa da fonte oficial.",
+          "ativoAdquirido": null
+        }
+      ],
+      "reacoesPublicas": [
+        {
+          "tipo": "nota_oficial",
+          "fonte": "Conselho Nacional de Justiça",
+          "data": "10/04/2026",
+          "texto": "Comunicado oficial utilizado como base inicial de acompanhamento do caso."
+        }
+      ]
+    },
+    {
+      "id": "cnj-cadastro-improbidade-administrativa",
+      "titulo": "Cadastro Improbidade Administrativa",
+      "subtitulo": "Monitoramento automatico de Conselho Nacional de Justiça (10/04/2026)",
+      "status": "investigacao",
+      "ultimaAtualizacao": "10/04/2026",
+      "valorEnvolvido": "Nao estimado",
+      "orgaosEnvolvidos": [
+        "Conselho Nacional de Justiça"
+      ],
+      "resumo30s": "Cadastro Improbidade Administrativa",
+      "apelidoOperacao": null,
+      "cidade": null,
+      "estado": null,
+      "tipoFraude": "corrupcao",
+      "faseProcessual": "investigacao preliminar",
+      "explicacaoSimples": "Caso identificado em publicacao oficial e estruturado automaticamente para acompanhamento civico inicial.",
+      "explicacaoDetalhada": "Cadastro Improbidade Administrativa Fonte: https://www.cnj.jus.br/sistemas/",
+      "explicacaoTecnica": "Registro capturado por crawler oficial, classificado por heuristicas semanticas e preparado para validacao editorial humana.",
+      "fatosConfirmados": [
+        "Publicacao oficial detectada em 10/04/2026 por Conselho Nacional de Justiça.",
+        "Origem rastreavel: https://www.cnj.jus.br/sistemas/"
+      ],
+      "emInvestigacao": [
+        "Quantificacao de dano financeiro total ainda em consolidacao.",
+        "Mapeamento completo de atores e conexoes processuais em andamento."
+      ],
+      "narrativasPoliticas": [
+        "Classificacao automatica sujeita a revisao editorial para evitar inferencias indevidas."
+      ],
+      "timeline": [
+        {
+          "data": "10/04/2026",
+          "tipo": "documento",
+          "titulo": "Publicacao oficial identificada",
+          "descricao": "Cadastro Improbidade Administrativa",
+          "orgaoRelacionado": "Conselho Nacional de Justiça",
+          "iaExplica": "Item capturado automaticamente de fonte oficial para acompanhamento do caso.",
+          "documentoAssociado": "Cadastro Improbidade Administrativa"
+        },
+        {
+          "data": "10/04/2026",
+          "tipo": "relatorio",
+          "titulo": "Triagem automatizada concluida",
+          "descricao": "Classificacao inicial definida como corrupcao em fase investigacao preliminar.",
+          "orgaoRelacionado": "Conselho Nacional de Justiça",
+          "iaExplica": "A triagem automatica organiza os dados para facilitar auditoria e acompanhamento publico.",
+          "documentoAssociado": "Cadastro Improbidade Administrativa"
+        }
+      ],
+      "envolvidos": [
+        {
+          "id": "conselho-nacional-de-justica-1",
+          "nome": "Conselho Nacional de Justiça",
+          "aliases": [
+            "Conselho Nacional de Justiça"
+          ],
+          "tipo": "orgao",
+          "papel": "Orgao fonte da publicacao oficial",
+          "statusJuridico": "investigado",
+          "grauCentralidade": 88,
+          "relacoesPrincipais": [
+            "Vinculo com publicacao oficial"
+          ],
+          "documentosCitados": [
+            "cnj-cadastro-improbidade-administrativa"
+          ],
+          "eventosRelacionados": [
+            "Publicacao oficial identificada"
+          ],
+          "fontes": [
+            "https://www.cnj.jus.br/sistemas/"
+          ],
+          "miniBio": null,
+          "fatosConfirmados": [
+            "Presenca nominal na fonte oficial coletada."
+          ],
+          "pontosEmDisputa": [],
+          "observacaoJuridica": "Mencao institucional nao implica responsabilidade individual."
+        }
+      ],
+      "votos": [],
+      "documentos": [
+        {
+          "id": "cnj-cadastro-improbidade-administrativa",
+          "titulo": "Cadastro Improbidade Administrativa",
+          "tipo": "Publicacao oficial",
+          "data": "10/04/2026",
+          "orgaoFonte": "Conselho Nacional de Justiça",
+          "resumoIA": "Cadastro Improbidade Administrativa",
+          "linkOrigem": "https://www.cnj.jus.br/sistemas/",
+          "confiabilidade": "alta",
+          "grauRelevancia": "media",
+          "trechosChave": [
+            "Cadastro Improbidade Administrativa"
+          ],
+          "envolvidosCitados": [
+            "Conselho Nacional de Justiça"
+          ]
+        }
+      ],
+      "glossario": {
+        "Fonte oficial": "Comunicado ou registro publicado por orgao publico com rastreabilidade de origem."
+      },
+      "mudancasHoje": [
+        "Novo item capturado automaticamente de fonte oficial.",
+        "Classificacao inicial: corrupcao (investigacao preliminar)."
+      ],
+      "processos": [],
+      "fluxoFinanceiro": [
+        {
+          "id": "cnj-cadastro-improbidade-administrativa-flow-1",
+          "origem": "Conselho Nacional de Justiça",
+          "intermediario": null,
+          "destino": "Cadastro Improbidade Administrativa",
+          "valor": "Nao estimado",
+          "data": "10/04/2026",
+          "tipo": "corrupcao",
+          "observacoes": "Fluxo preliminar inferido a partir da narrativa da fonte oficial.",
+          "ativoAdquirido": null
+        }
+      ],
+      "reacoesPublicas": [
+        {
+          "tipo": "nota_oficial",
+          "fonte": "Conselho Nacional de Justiça",
+          "data": "10/04/2026",
+          "texto": "Comunicado oficial utilizado como base inicial de acompanhamento do caso."
+        }
+      ]
+    }
+  ]
+}

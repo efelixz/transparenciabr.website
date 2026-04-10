@@ -1,7 +1,14 @@
-import { Search, User, Menu, X, Shield } from "lucide-react";
-import { useState } from "react";
+import { LayoutDashboard, LogOut, Menu, Settings, Shield, User, X } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 
 const navLinks = [
@@ -15,31 +22,76 @@ const navLinks = [
 ];
 
 export default function Header() {
-  const [searchQuery, setSearchQuery] = useState("");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [authUser, setAuthUser] = useState<any>(() => {
+    try {
+      const raw = localStorage.getItem("authUser");
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  });
   const navigate = useNavigate();
   const location = useLocation();
 
-  const authUserString = localStorage.getItem("authUser");
-  let isAdmin = false;
-  if (authUserString) {
-    try {
-      const user = JSON.parse(authUserString);
-      isAdmin = user.role === "admin";
-    } catch (e) {}
-  }
+  useEffect(() => {
+    const syncAuthUser = () => {
+      try {
+        const raw = localStorage.getItem("authUser");
+        setAuthUser(raw ? JSON.parse(raw) : null);
+      } catch {
+        setAuthUser(null);
+      }
+    };
 
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (searchQuery.trim()) {
-      navigate(`/explorar?q=${encodeURIComponent(searchQuery.trim())}`);
-      setSearchQuery("");
-      setMobileMenuOpen(false);
-    }
-  };
+    window.addEventListener("storage", syncAuthUser);
+    syncAuthUser();
+
+    return () => window.removeEventListener("storage", syncAuthUser);
+  }, []);
+
+  const userDisplayName = authUser?.nome || authUser?.name || authUser?.full_name || "Minha conta";
+  const userPhotoSrc =
+    authUser?.photo_url ||
+    authUser?.fotoUrl ||
+    authUser?.avatar ||
+    authUser?.avatarUrl ||
+    authUser?.image ||
+    authUser?.photo ||
+    null;
+
+  const userInitials = userDisplayName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part: string) => part[0]?.toUpperCase())
+    .join("") || "U";
 
   const isActive = (to: string) =>
     to === "/" ? location.pathname === "/" : location.pathname.startsWith(to);
+
+  const handleAccountNavigation = (target: "perfil" | "dashboard" | "settings") => {
+    setMobileMenuOpen(false);
+
+    if (target === "dashboard") {
+      navigate("/dashboard");
+      return;
+    }
+
+    if (target === "perfil") {
+      navigate("/perfil");
+      return;
+    }
+
+    navigate("/configuracoes");
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem("authUser");
+    setAuthUser(null);
+    setMobileMenuOpen(false);
+    navigate("/");
+  };
 
   return (
     <header className="fixed inset-x-0 top-0 z-50 border-b border-border/60 bg-background/95 backdrop-blur-sm" role="banner">
@@ -69,19 +121,6 @@ export default function Header() {
               {link.label}
             </Link>
           ))}
-          {isAdmin && (
-            <Link
-              to="/admin"
-              className={cn(
-                "rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors whitespace-nowrap",
-                isActive("/admin")
-                  ? "bg-amber-500/10 text-amber-500"
-                  : "text-amber-500/70 hover:bg-amber-500/10 hover:text-amber-500"
-              )}
-            >
-              ⚙️ Admin
-            </Link>
-          )}
           <Link
             to="/escandalos"
             className="rounded-full border border-rose-500/50 bg-rose-500/10 px-3 py-1.5 text-sm font-semibold text-rose-400 transition hover:bg-rose-500/20 whitespace-nowrap"
@@ -91,39 +130,84 @@ export default function Header() {
           </Link>
         </nav>
 
-        {/* Desktop Search + CTA */}
+        {/* Desktop CTA */}
         <div className="hidden lg:flex items-center gap-3 flex-shrink-0">
-          <form onSubmit={handleSearchSubmit} className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-            <input
-              type="search"
-              placeholder="Buscar…"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-44 rounded-lg border border-border bg-secondary py-2 pl-9 pr-4 text-sm text-foreground placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary focus:w-56 transition-all"
-              aria-label="Busca geral"
-            />
-          </form>
-          <Link to="/login">
-            <Button size="sm" className="bg-primary text-primary-foreground hover:bg-primary/90">
-              <User className="mr-2 h-4 w-4" aria-hidden /> Entrar
-            </Button>
-          </Link>
+          {authUser ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  className="rounded-full ring-2 ring-transparent transition hover:ring-primary/30"
+                  aria-label="Abrir menu da conta"
+                  title={userDisplayName}
+                >
+                  <Avatar className="h-10 w-10 border border-border bg-secondary">
+                    <AvatarImage src={userPhotoSrc || undefined} alt={userDisplayName} />
+                    <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
+                      {userInitials}
+                    </AvatarFallback>
+                  </Avatar>
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-52">
+                <DropdownMenuItem onSelect={() => handleAccountNavigation("perfil")}>
+                  <User className="mr-2 h-4 w-4" /> Perfil
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => handleAccountNavigation("dashboard")}>
+                  <LayoutDashboard className="mr-2 h-4 w-4" /> Dashboard
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => handleAccountNavigation("settings")}>
+                  <Settings className="mr-2 h-4 w-4" /> Configurações
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={handleLogout} className="text-rose-500 focus:text-rose-500">
+                  <LogOut className="mr-2 h-4 w-4" /> Sair
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
+            <Link to="/login">
+              <Button size="sm" className="bg-primary text-primary-foreground hover:bg-primary/90">
+                <User className="mr-2 h-4 w-4" aria-hidden /> Entrar
+              </Button>
+            </Link>
+          )}
         </div>
 
-        {/* Mobile: Search + Hamburger */}
+        {/* Mobile: Conta + Hamburger */}
         <div className="flex flex-1 items-center justify-end gap-2 lg:hidden">
-          <form onSubmit={handleSearchSubmit} className="relative flex-1 max-w-xs">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-            <input
-              type="search"
-              placeholder="Buscar…"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full rounded-lg border border-border bg-secondary py-2 pl-9 pr-4 text-sm text-foreground placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
-              aria-label="Busca móvel"
-            />
-          </form>
+          {authUser ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  className="rounded-full ring-2 ring-transparent transition hover:ring-primary/30"
+                  aria-label="Abrir menu da conta"
+                  title={userDisplayName}
+                >
+                  <Avatar className="h-10 w-10 border border-border bg-secondary">
+                    <AvatarImage src={userPhotoSrc || undefined} alt={userDisplayName} />
+                    <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
+                      {userInitials}
+                    </AvatarFallback>
+                  </Avatar>
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-52">
+                <DropdownMenuItem onSelect={() => handleAccountNavigation("perfil")}>
+                  <User className="mr-2 h-4 w-4" /> Perfil
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => handleAccountNavigation("dashboard")}>
+                  <LayoutDashboard className="mr-2 h-4 w-4" /> Dashboard
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => handleAccountNavigation("settings")}>
+                  <Settings className="mr-2 h-4 w-4" /> Configurações
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={handleLogout} className="text-rose-500 focus:text-rose-500">
+                  <LogOut className="mr-2 h-4 w-4" /> Sair
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : null}
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             className="rounded-lg p-2 text-muted-foreground hover:bg-secondary hover:text-foreground transition"
@@ -154,20 +238,6 @@ export default function Header() {
                 {link.label}
               </Link>
             ))}
-            {isAdmin && (
-              <Link
-                to="/admin"
-                className={cn(
-                  "rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors",
-                  isActive("/admin")
-                    ? "bg-amber-500/10 text-amber-500"
-                    : "text-amber-500/70 hover:bg-amber-500/10 hover:text-amber-500"
-                )}
-                onClick={() => setMobileMenuOpen(false)}
-              >
-                ⚙️ Admin
-              </Link>
-            )}
             <Link
               to="/escandalos"
               className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2.5 text-sm font-semibold text-rose-400 transition hover:bg-rose-500/20"
@@ -175,13 +245,15 @@ export default function Header() {
             >
               🔴 Escândalos
             </Link>
-            <div className="mt-2 border-t border-border pt-2">
-              <Link to="/login" onClick={() => setMobileMenuOpen(false)}>
-                <Button className="w-full bg-primary text-primary-foreground hover:bg-primary/90">
-                  <User className="mr-2 h-4 w-4" aria-hidden /> Entrar
-                </Button>
-              </Link>
-            </div>
+            {!authUser ? (
+              <div className="mt-2 border-t border-border pt-2">
+                <Link to="/login" onClick={() => setMobileMenuOpen(false)}>
+                  <Button className="w-full bg-primary text-primary-foreground hover:bg-primary/90">
+                    <User className="mr-2 h-4 w-4" aria-hidden /> Entrar
+                  </Button>
+                </Link>
+              </div>
+            ) : null}
           </nav>
         </div>
       )}

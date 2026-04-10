@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import Header from "@/components/Header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -31,8 +31,8 @@ import {
   Zap,
 } from "lucide-react";
 import { EngagementPanel } from "@/components/EngagementPanel";
-import { useEffect } from "react";
 import { ConnectionGraph } from "@/components/ConnectionGraph";
+import ScandalDossier from "@/components/ScandalDossier";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -600,6 +600,8 @@ function DossieDetalhe({ caso }: { caso: Escandalo }) {
 // ─── Página principal ─────────────────────────────────────────────────────────
 
 export default function Escandalos() {
+  const navigate = useNavigate();
+  const { id } = useParams<{ id?: string }>();
   const [scandals, setScandals] = useState<Escandalo[]>([]);
   const [loading, setLoading] = useState(true);
   const [casoSelecionado, setCasoSelecionado] = useState<string | null>(null);
@@ -618,6 +620,17 @@ export default function Escandalos() {
         setLoading(false);
       });
   }, []);
+
+  useEffect(() => {
+    if (!id) {
+      setCasoSelecionado(null);
+      return;
+    }
+
+    if (scandals.some((item) => item.id === id)) {
+      setCasoSelecionado(id);
+    }
+  }, [id, scandals]);
 
   const caso = casoSelecionado ? scandals.find(e => e.id === casoSelecionado) : null;
 
@@ -647,7 +660,10 @@ export default function Escandalos() {
               <Button
                 variant="outline"
                 className="mt-4"
-                onClick={() => setCasoSelecionado(null)}
+                onClick={() => {
+                  setCasoSelecionado(null);
+                  navigate("/escandalos");
+                }}
                 aria-label="Voltar para lista de escândalos"
               >
                 ← Todos os casos
@@ -683,7 +699,10 @@ export default function Escandalos() {
                   return (
                     <button
                       key={e.id}
-                      onClick={() => setCasoSelecionado(e.id)}
+                      onClick={() => {
+                        setCasoSelecionado(e.id);
+                        navigate(`/escandalos/${e.id}`);
+                      }}
                       className="group rounded-2xl border border-border/60 bg-card/80 p-6 text-left transition hover:border-rose-500/40 hover:shadow-lg hover:shadow-rose-900/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                       aria-label={`Ver dossiê: ${e.titulo}`}
                     >
@@ -746,7 +765,7 @@ export default function Escandalos() {
               </div>
             </>
           ) : (
-            <DossieDetalhe caso={caso} />
+            <ScandalDossier caseItem={caso as any} />
           )}
         </section>
       </main>

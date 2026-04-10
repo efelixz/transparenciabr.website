@@ -63,6 +63,11 @@ cron.schedule("0 4 * * 1", () => {
   runJob("COMPANY_QSA", "npx tsx server/postgres/importCompanyData.ts");
 });
 
+// 9. Escândalos/Dossiês (A cada 8 horas)
+cron.schedule("0 */8 * * *", () => {
+  runJob("SCANDAL_INGESTION", "npx tsx server/pipeline/runScandalIngestion.ts");
+});
+
 console.log("[SCHEDULER] Orquestrador de jobs TransBrasil iniciado.");
 
 // Teste inicial (opcional - rodar em dev)

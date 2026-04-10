@@ -5,6 +5,8 @@ import { TrendingUp, TrendingDown, Minus, Search, Radio, Users, Vote, AlertTrian
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { BOOTSTRAP_CACHE_KEYS, readBootstrapCache } from "@/lib/bootstrap-cache";
+import ScandalHomeExplorer from "@/components/ScandalHomeExplorer";
 import type { EconomicIndicator } from "@shared/api";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -119,11 +121,18 @@ function EcoCard({ indicator }: { indicator: EconomicIndicator }) {
 // ─── Main ────────────────────────────────────────────────────────────────────
 
 export default function Index() {
-  const [indicators, setIndicators] = useState<EconomicIndicator[]>([]);
-  const [loadingIndicators, setLoadingIndicators] = useState(true);
-  const [matérias, setMatérias] = useState<LegislativeItem[]>([]);
-  const [loadingMaterias, setLoadingMaterias] = useState(true);
-  const [lastUpdated, setLastUpdated] = useState<string | null>(null);
+  const cachedIndicators = readBootstrapCache<EconomicIndicator[]>(BOOTSTRAP_CACHE_KEYS.indicadores);
+  const cachedMateriasEnvelope = readBootstrapCache<{ items?: LegislativeItem[] }>(BOOTSTRAP_CACHE_KEYS.materias);
+  const cachedMaterias = Array.isArray(cachedMateriasEnvelope?.items) ? cachedMateriasEnvelope.items.slice(0, 6) : [];
+
+  const [indicators, setIndicators] = useState<EconomicIndicator[]>(cachedIndicators ?? []);
+  const [loadingIndicators, setLoadingIndicators] = useState(!cachedIndicators || cachedIndicators.length === 0);
+  const [matérias, setMatérias] = useState<LegislativeItem[]>(cachedMaterias);
+  const [loadingMaterias, setLoadingMaterias] = useState(cachedMaterias.length === 0);
+  const [lastUpdated, setLastUpdated] = useState<string | null>(() => {
+    const latest = (cachedIndicators ?? []).find((d) => d.atualizadoEm);
+    return latest?.atualizadoEm ?? null;
+  });
 
   useEffect(() => {
     let active = true;
@@ -133,6 +142,14 @@ export default function Index() {
       .then((data: EconomicIndicator[]) => {
         if (!active) return;
         setIndicators(Array.isArray(data) ? data : []);
+        try {
+          sessionStorage.setItem(
+            BOOTSTRAP_CACHE_KEYS.indicadores,
+            JSON.stringify({ data: Array.isArray(data) ? data : [], cachedAt: new Date().toISOString() }),
+          );
+        } catch {
+          // no-op
+        }
         const latest = data.find((d) => d.atualizadoEm);
         if (latest?.atualizadoEm) setLastUpdated(latest.atualizadoEm);
       })
@@ -148,7 +165,16 @@ export default function Index() {
       .then((r) => r.ok ? r.json() : { items: [] })
       .then((data: { items?: LegislativeItem[] }) => {
         if (!active) return;
-        setMatérias(Array.isArray(data?.items) ? data.items.slice(0, 6) : []);
+        const items = Array.isArray(data?.items) ? data.items.slice(0, 6) : [];
+        setMatérias(items);
+        try {
+          sessionStorage.setItem(
+            BOOTSTRAP_CACHE_KEYS.materias,
+            JSON.stringify({ data: { items }, cachedAt: new Date().toISOString() }),
+          );
+        } catch {
+          // no-op
+        }
       })
       .catch(() => {})
       .finally(() => { if (active) setLoadingMaterias(false); });
@@ -168,38 +194,7 @@ export default function Index() {
 
       <main id="main-content" className="pt-24 md:pt-28">
 
-        {/* Hero Section Premium */}
-        <section className="relative overflow-hidden border-b border-white/5 bg-background py-20 lg:py-32" aria-labelledby="hero-heading">
-          {/* Animated Background Blobs */}
-          <div className="absolute top-0 -left-20 h-96 w-96 rounded-full bg-primary/20 blur-[120px] animate-pulse" />
-          <div className="absolute bottom-0 -right-20 h-96 w-96 rounded-full bg-blue-600/10 blur-[120px]" />
-          
-          <div className="relative mx-auto max-w-7xl px-4 md:px-6">
-            <div className="mx-auto max-w-4xl text-center">
-              <Badge variant="outline" className="mb-6 border-primary/20 bg-primary/5 px-4 py-1 text-primary backdrop-blur-sm">
-                <span className="mr-2 h-1.5 w-1.5 animate-pulse rounded-full bg-primary"></span>
-                Dados Públicos em Tempo Real
-              </Badge>
-              <h1 id="hero-heading" className="mb-6 text-5xl font-extrabold tracking-tight sm:text-6xl md:text-7xl lg:text-8xl">
-                O Brasil em <br />
-                <span className="text-glow animate-text-shimmer bg-gradient-to-r from-emerald-400 via-primary to-emerald-500 bg-clip-text text-transparent">
-                  Inteligência de Dados
-                </span>
-              </h1>
-              <p className="mx-auto max-w-2xl text-lg leading-relaxed text-muted-foreground/80 md:text-xl">
-                A plataforma definitiva de transparência. Monitore indicadores do BCB, IBGE, votações no Congresso e dossiês investigativos de políticos com fontes rastreáveis.
-              </p>
-              <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
-                <Button asChild size="lg" className="h-12 px-8 bg-primary text-primary-foreground hover:shadow-lg hover:shadow-primary/20 transition-all duration-300">
-                  <Link to="/explorar">Explorar o Radar</Link>
-                </Button>
-                <Button asChild variant="outline" size="lg" className="h-12 px-8 border-white/10 bg-white/5 backdrop-blur-md hover:bg-white/10 transition-all">
-                  <Link to="/politicos">Dossiês Investigativos</Link>
-                </Button>
-              </div>
-            </div>
-          </div>
-        </section>
+        <ScandalHomeExplorer />
 
         {/* Indicadores Econômicos */}
         <section className="border-b border-border/30 py-12 md:py-16" aria-labelledby="indicadores-heading">
