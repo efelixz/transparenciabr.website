@@ -168,18 +168,15 @@ async function createHttpServer() {
 }
 
 describe("Scandals routes integration", () => {
-  const originalAdminToken = process.env.SCANDAL_ADMIN_TOKEN;
   const originalRateMax = process.env.SCANDAL_WRITE_RATE_MAX;
 
   beforeEach(() => {
     mockState.reset();
     resetScandalFeatureMetrics();
-    process.env.SCANDAL_ADMIN_TOKEN = "";
     process.env.SCANDAL_WRITE_RATE_MAX = "120";
   });
 
   afterEach(() => {
-    process.env.SCANDAL_ADMIN_TOKEN = originalAdminToken;
     process.env.SCANDAL_WRITE_RATE_MAX = originalRateMax;
   });
 
@@ -203,16 +200,12 @@ describe("Scandals routes integration", () => {
     }
   });
 
-  it("aplica guarda de token admin no refresh de geografia", async () => {
-    process.env.SCANDAL_ADMIN_TOKEN = "segredo";
+  it("mantém o refresh sem segredo administrativo legado", async () => {
     const { server, url } = await createHttpServer();
     try {
       const response = await fetch(`${url}/api/scandals/caso-teste/geography/refresh`, { method: "POST" });
-      expect(response.status).toBe(401);
-
       const allowed = await fetch(`${url}/api/scandals/caso-teste/geography/refresh`, {
         method: "POST",
-        headers: { "x-admin-token": "segredo" },
       });
       expect(allowed.status).toBe(200);
       const payload = await allowed.json();

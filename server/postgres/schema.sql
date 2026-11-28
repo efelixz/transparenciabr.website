@@ -600,6 +600,16 @@ CREATE TABLE IF NOT EXISTS users (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE users ADD COLUMN IF NOT EXISTS cpf_hash TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS users_cpf_hash_unique ON users(cpf_hash) WHERE cpf_hash IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS user_sessions (
+  token_hash TEXT PRIMARY KEY,
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_user_sessions_expiry ON user_sessions(expires_at);
 
 CREATE TABLE IF NOT EXISTS comments (
   id BIGSERIAL PRIMARY KEY,
@@ -647,6 +657,36 @@ CREATE INDEX IF NOT EXISTS idx_legal_events_politician ON politician_legal_event
 CREATE INDEX IF NOT EXISTS idx_legal_events_type ON politician_legal_events(event_type);
 
 -- Legislative Matters (Fase 1 - Votações)
+ALTER TABLE politician_legal_events ADD COLUMN IF NOT EXISTS source_name TEXT;
+ALTER TABLE politician_legal_events ADD COLUMN IF NOT EXISTS metadata_json JSONB DEFAULT '{}'::jsonb;
+ALTER TABLE politician_legal_events ADD COLUMN IF NOT EXISTS occurred_at TIMESTAMPTZ;
+ALTER TABLE politician_legal_events ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
+CREATE UNIQUE INDEX IF NOT EXISTS idx_legal_events_person_case ON politician_legal_events(politician_id, case_number);
+
+CREATE TABLE IF NOT EXISTS public_contracts (
+  pncp_id TEXT PRIMARY KEY,
+  organization_cnpj TEXT NOT NULL,
+  organization_name TEXT NOT NULL,
+  supplier_cnpj TEXT,
+  supplier_name TEXT NOT NULL,
+  supplier_type TEXT NOT NULL,
+  contract_object TEXT NOT NULL,
+  initial_value NUMERIC(18,2),
+  global_value NUMERIC(18,2),
+  state TEXT,
+  city TEXT,
+  publication_date DATE NOT NULL,
+  signing_date DATE,
+  start_date DATE,
+  end_date DATE,
+  source_updated_at TEXT NOT NULL,
+  source_url TEXT NOT NULL,
+  collected_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_public_contracts_supplier ON public_contracts(supplier_cnpj);
+CREATE INDEX IF NOT EXISTS idx_public_contracts_publication ON public_contracts(publication_date DESC);
+
+-- Legislative Matters (Fase 1 - Votações)
 CREATE TABLE IF NOT EXISTS legislative_matters (
   id BIGSERIAL PRIMARY KEY,
   slug TEXT NOT NULL UNIQUE,
@@ -676,6 +716,11 @@ CREATE TABLE IF NOT EXISTS legislative_votes (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE(matter_id, voter_name)
 );
+
+ALTER TABLE legislative_votes ADD COLUMN IF NOT EXISTS external_vote_id TEXT NOT NULL DEFAULT 'legacy';
+ALTER TABLE legislative_votes ADD COLUMN IF NOT EXISTS source_url TEXT;
+ALTER TABLE legislative_votes DROP CONSTRAINT IF EXISTS legislative_votes_matter_id_voter_name_key;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_legislative_votes_event_voter ON legislative_votes(matter_id, external_vote_id, voter_name);
 
 DROP TRIGGER IF EXISTS trg_matters_set_updated_at ON legislative_matters;
 CREATE TRIGGER trg_matters_set_updated_at
@@ -819,6 +864,9 @@ VALUES
   ('pncp', 'PNCP Contratos', 'API', 'Licitações e contratos assinados', 'error')
 ON CONFLICT (id) DO NOTHING;
 
+UPDATE automation_jobs SET description = 'Metadados de processos com vínculo oficial previamente verificado' WHERE id='datajud';
+UPDATE automation_jobs SET status='idle',success_rate=NULL WHERE last_run_at IS NULL AND id IN ('camara','senado','news','tse','regional_economy');
+
 DROP TRIGGER IF EXISTS trg_automation_jobs_set_updated_at ON automation_jobs;
 CREATE TRIGGER trg_automation_jobs_set_updated_at
 BEFORE UPDATE ON automation_jobs
@@ -837,13 +885,7 @@ CREATE TABLE IF NOT EXISTS system_logs (
 
 CREATE INDEX IF NOT EXISTS idx_system_logs_created_at ON system_logs(created_at DESC);
 
--- Popular logs iniciais de diagnóstico
-INSERT INTO system_logs (level, category, message)
-VALUES
-  ('INFO', 'DB', 'Conexão PostgreSQL estabelecida com sucesso'),
-  ('INFO', 'SYNC', 'Iniciando verificação de pendencias de enriquecimento'),
-  ('INFO', 'API', 'Backend TransBrasil v2.5 operacional')
-ON CONFLICT (id) DO NOTHING;
+-- Registros operacionais são gravados por execuções reais, não pela migração.
 
 -- Notificações e Alertas (Fase 6)
 CREATE TABLE IF NOT EXISTS alert_subscriptions (
@@ -868,3 +910,28 @@ CREATE TABLE IF NOT EXISTS user_alerts (
 
 CREATE INDEX IF NOT EXISTS idx_alert_subscriptions_email ON alert_subscriptions(user_email);
 CREATE INDEX IF NOT EXISTS idx_user_alerts_email ON user_alerts(user_email);
+
+-- Periodic official snapshots: preserve exact imported coverage and paginate observations.
+CREATE TABLE IF NOT EXISTS politician_official_snapshots (
+  id BIGSERIAL PRIMARY KEY,
+  politician_id BIGINT NOT NULL REFERENCES politicians(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL CHECK (kind IN ('expenses','attendance','work')),
+  period INTEGER NOT NULL,
+  source_urls JSONB NOT NULL,
+  metadata_json JSONB NOT NULL,
+  records_json JSONB NOT NULL,
+  collected_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE(politician_id,kind,period)
+);
+
+ALTER TABLE indicadores_economicos ADD COLUMN IF NOT EXISTS metadata_json JSONB NOT NULL DEFAULT '{}'::jsonb;
+CREATE TABLE IF NOT EXISTS economic_policy_reports (
+ id BIGSERIAL PRIMARY KEY,
+ report_date DATE NOT NULL,
+ method_version TEXT NOT NULL,
+ input_hash TEXT NOT NULL,
+ inputs_json JSONB NOT NULL,
+ report_json JSONB NOT NULL,
+ created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+ UNIQUE(report_date,method_version)
+);

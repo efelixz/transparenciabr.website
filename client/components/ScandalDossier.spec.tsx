@@ -1,3 +1,4 @@
+import { MemoryRouter } from "react-router-dom";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi, describe, it, beforeEach, expect } from "vitest";
@@ -107,7 +108,7 @@ beforeEach(() => {
 describe("ScandalDossier interactions", () => {
   it("ativa replay temporal e expõe scrubber acessível", async () => {
     const user = userEvent.setup();
-    render(<ScandalDossier caseItem={caseFixture} />);
+    render(<MemoryRouter><ScandalDossier caseItem={caseFixture} /></MemoryRouter>);
 
     const graphTab = screen.getByRole("tab", { name: /Rede de conexões/i });
     await user.click(graphTab);
@@ -124,7 +125,7 @@ describe("ScandalDossier interactions", () => {
 
   it("finaliza quiz e mostra pontuação", async () => {
     const user = userEvent.setup();
-    render(<ScandalDossier caseItem={caseFixture} />);
+    render(<MemoryRouter><ScandalDossier caseItem={caseFixture} /></MemoryRouter>);
 
     await user.click(screen.getByRole("tab", { name: "Aprendizado" }));
     await user.click(screen.getByRole("button", { name: "A presenca de evidencia/documento rastreavel" }));
@@ -135,7 +136,7 @@ describe("ScandalDossier interactions", () => {
 
   it("navega semanticamente por valor para aba de fluxo do dinheiro", async () => {
     const user = userEvent.setup();
-    render(<ScandalDossier caseItem={caseFixture} />);
+    render(<MemoryRouter><ScandalDossier caseItem={caseFixture} /></MemoryRouter>);
 
     await user.click(screen.getByRole("tab", { name: "Documentos" }));
     await user.click(screen.getByRole("button", { name: "Detalhar documento" }));

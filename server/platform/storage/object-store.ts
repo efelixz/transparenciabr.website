@@ -50,7 +50,10 @@ async function ensureLocalDir(key: string) {
 }
 
 function normalizeKey(key: string) {
-  return key.replace(/^\/+/, "");
+  if (!key || /[\\:\x00]/.test(key) || key.startsWith("/") || key.split("/").some((part) => !part || part === "." || part === "..")) {
+    throw new Error("Chave de artefato inválida.");
+  }
+  return key;
 }
 
 export async function putObjectArtifact(key: string, body: string | Buffer | Uint8Array, contentType = "application/json") {

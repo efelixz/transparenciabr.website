@@ -166,7 +166,9 @@ export async function ensureOpenSearchIndex() {
         analysis: {
           analyzer: {
             portuguese_min: {
-              type: "portuguese",
+              type: "custom",
+              tokenizer: "standard",
+              filter: ["lowercase", "asciifolding"],
             },
           },
         },

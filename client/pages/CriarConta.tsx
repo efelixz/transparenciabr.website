@@ -64,7 +64,7 @@ function validateCpf(cpf: string): boolean {
 function PasswordStrength({ password }: { password: string }) {
   if (!password) return null;
   const checks = [
-    { label: "8+ caracteres", ok: password.length >= 8 },
+    { label: "8+ caracteres", ok: password.length >= 12 },
     { label: "Maiúscula", ok: /[A-Z]/.test(password) },
     { label: "Minúscula", ok: /[a-z]/.test(password) },
     { label: "Número", ok: /\d/.test(password) },
@@ -156,7 +156,7 @@ export default function CriarConta() {
     if (!dataNasc) { setError("A data de nascimento é obrigatória."); return; }
     if (!uf) { setError("Selecione o seu estado (UF)."); return; }
     if (!cidade) { setError("Selecione a sua cidade."); return; }
-    if (password.length < 8) { setError("A senha deve ter no mínimo 8 caracteres."); return; }
+    if (password.length < 12) { setError("A senha deve ter no mínimo 12 caracteres."); return; }
     if (password !== confirmPassword) { setError("As senhas não coincidem."); return; }
     if (!termos) { setError("Você precisa aceitar os Termos de Uso para criar uma conta."); return; }
     
@@ -182,10 +182,6 @@ export default function CriarConta() {
         throw new Error(data.error || "Erro ao registrar conta");
       }
 
-      // Salvar token retornado (mock JWT em localStorage)
-      if (data.token) {
-        localStorage.setItem("authToken", data.token);
-      }
       if (data.user) {
         localStorage.setItem("authUser", JSON.stringify(data.user));
       }

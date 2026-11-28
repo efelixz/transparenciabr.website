@@ -11,88 +11,43 @@
    * tailwind.config.ts expects the following color variables to be expressed as HSL values.
    * A different format will require also updating the theme in tailwind.config.ts.
   */
-  :root {
-    /* Premium Dark Theme - Deep Blue & Emerald */
-    --background: 222 47% 4%;
-    --foreground: 213 31% 91%;
-
-    --card: 222 47% 7%;
-    --card-foreground: 213 31% 91%;
-
-    --popover: 222 47% 6%;
-    --popover-foreground: 213 31% 91%;
-
-    --primary: 158 94% 50%; /* Radiant Emerald */
-    --primary-foreground: 210 40% 2%;
-
-    --secondary: 222 47% 12%;
-    --secondary-foreground: 210 40% 98%;
-
-    --muted: 217 32% 17%;
-    --muted-foreground: 215 20% 65%;
-
-    --accent: 158 94% 50%;
-    --accent-foreground: 210 40% 2%;
-
-    --destructive: 0 84% 60%;
-    --destructive-foreground: 210 40% 98%;
-
-    --border: 217 32% 14%;
-    --input: 217 32% 10%;
-    --ring: 158 94% 50%;
-
+  :root, .dark {
+    --background: 232 52% 7%;
+    --foreground: 220 30% 96%;
+    --card: 231 36% 12%;
+    --card-foreground: 220 30% 96%;
+    --popover: 231 36% 12%;
+    --popover-foreground: 220 30% 96%;
+    --primary: 38 100% 64%;
+    --primary-foreground: 232 52% 9%;
+    --secondary: 231 28% 18%;
+    --secondary-foreground: 220 30% 96%;
+    --muted: 231 24% 20%;
+    --muted-foreground: 224 20% 73%;
+    --accent: 38 100% 64%;
+    --accent-foreground: 232 52% 9%;
+    --destructive: 0 78% 62%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 231 23% 23%;
+    --input: 231 28% 18%;
+    --ring: 38 100% 64%;
     --radius: 1rem;
-
-    /* Glass Effects */
-    --glass-bg: rgba(10, 15, 25, 0.7);
-    --glass-border: rgba(255, 255, 255, 0.08);
-  }
-
-  .dark {
-    --background: 210 40% 6%;
-    --foreground: 210 40% 98%;
-
-    --card: 210 30% 12%;
-    --card-foreground: 210 40% 98%;
-
-    --popover: 210 30% 12%;
-    --popover-foreground: 210 40% 98%;
-
-    --primary: 217 100% 50%;
-    --primary-foreground: 210 40% 98%;
-
-    --secondary: 210 30% 18%;
-    --secondary-foreground: 210 40% 98%;
-
-    --muted: 210 20% 40%;
-    --muted-foreground: 210 20% 70%;
-
-    --accent: 217 100% 50%;
-    --accent-foreground: 210 40% 98%;
-
-    --destructive: 0 84% 60%;
-    --destructive-foreground: 210 40% 98%;
-
-    --border: 210 20% 20%;
-    --input: 210 30% 15%;
-    --ring: 217 100% 50%;
-
-    --alert-critical: 0 84% 60%;
-    --alert-medium: 38 92% 50%;
-    --alert-info: 217 100% 50%;
-
-    --status-positive: 120 73% 40%;
-    --status-negative: 0 84% 60%;
-    --status-neutral: 38 92% 50%;
-
-    --sidebar-background: 210 40% 6%;
-    --sidebar-foreground: 210 40% 98%;
-    --sidebar-primary: 217 100% 50%;
-    --sidebar-primary-foreground: 210 40% 98%;
-    --sidebar-accent: 210 30% 18%;
-    --sidebar-accent-foreground: 210 40% 98%;
-    --sidebar-border: 210 20% 20%;
-    --sidebar-ring: 217 100% 50%;
+    --glass-bg: rgba(20, 25, 48, 0.8);
+    --glass-border: rgba(255, 255, 255, 0.1);
+    --alert-critical: 0 78% 62%;
+    --alert-medium: 38 100% 64%;
+    --alert-info: 210 90% 68%;
+    --status-positive: 158 65% 55%;
+    --status-negative: 0 78% 62%;
+    --status-neutral: 38 100% 64%;
+    --sidebar-background: 232 52% 7%;
+    --sidebar-foreground: 220 30% 96%;
+    --sidebar-primary: 38 100% 64%;
+    --sidebar-primary-foreground: 232 52% 9%;
+    --sidebar-accent: 231 28% 18%;
+    --sidebar-accent-foreground: 220 30% 96%;
+    --sidebar-border: 231 23% 23%;
+    --sidebar-ring: 38 100% 64%;
   }
 }
 
@@ -113,3 +68,39 @@
     text-shadow: 0 0 20px hsl(var(--primary) / 0.4);
   }
 }
+
+@layer base {
+  body { @apply bg-background text-foreground antialiased; }
+  html { scroll-padding-top: 6rem; }
+  ::selection { background: hsl(var(--primary) / .3); }
+  :focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 4px; }
+}
+
+.home-hero {
+  background: radial-gradient(ellipse at 76% 25%, rgba(78, 76, 147, .22), transparent 50%),
+    radial-gradient(ellipse at 15% 80%, rgba(255, 184, 71, .045), transparent 45%), hsl(var(--background));
+}
+.home-hero h1 { text-wrap: balance; line-height: 1.08; }
+.home-metrics > div { border-radius: 1.25rem; background: hsl(var(--card) / .65); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
+
+.home-metrics .text-2xl { font-size: clamp(1rem, 1.5vw, 1.5rem); line-height: 1.35; overflow-wrap: anywhere; }
+
+/* Comfortable reading and keyboard/touch targets across the application. */
+@layer base {
+  html { font-size: 17px; }
+  input, textarea, select { font-size: 1rem; }
+}
+#explorer { scroll-margin-top: 6rem; }
+#explorer button { min-height: 44px; }
+#explorer .text-xs { font-size: .875rem; line-height: 1.5; letter-spacing: .04em; }
+#explorer .text-sm { font-size: 1rem; line-height: 1.6; }
+#explorer article, #explorer [role="tabpanel"] { min-width: 0; }
+.home-hero { background-image: linear-gradient(rgba(120, 145, 200, .025) 1px, transparent 1px), linear-gradient(90deg, rgba(120, 145, 200, .025) 1px, transparent 1px), radial-gradient(ellipse at 76% 25%, rgba(78, 76, 147, .22), transparent 50%); background-size: 48px 48px, 48px 48px, auto; }
+
+.politician-profile .grid > * { min-width: 0; }
+.politician-profile p, .politician-profile dd, .politician-profile summary { overflow-wrap: anywhere; }
+.politician-profile [role="dialog"] { max-width: calc(100vw - 2rem); }
+.politician-profile { overflow-x: clip; }

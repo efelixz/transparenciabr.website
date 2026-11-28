@@ -6,11 +6,10 @@ if (!globalThis.ResizeObserver) {
     unobserve() {}
     disconnect() {}
   }
-  // @ts-expect-error test polyfill
   globalThis.ResizeObserver = ResizeObserverMock;
 }
 
-if (!globalThis.matchMedia) {
+if (typeof window !== "undefined" && !globalThis.matchMedia) {
   Object.defineProperty(window, "matchMedia", {
     writable: true,
     value: (query: string) => ({
@@ -25,3 +24,15 @@ if (!globalThis.matchMedia) {
     }),
   });
 }
+
+const storage = new Map<string, string>();
+const memoryStorage: Storage = {
+  get length() { return storage.size; },
+  clear: () => storage.clear(),
+  getItem: (key) => storage.get(key) ?? null,
+  setItem: (key, value) => { storage.set(key, String(value)); },
+  removeItem: (key) => { storage.delete(key); },
+  key: (index) => [...storage.keys()][index] ?? null,
+};
+Object.defineProperty(globalThis, "localStorage", { configurable: true, value: memoryStorage });
+if (typeof window !== "undefined") Object.defineProperty(window, "localStorage", { configurable: true, value: memoryStorage });

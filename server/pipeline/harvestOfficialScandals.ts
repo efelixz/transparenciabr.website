@@ -1,8 +1,9 @@
+import "dotenv/config";
 import axios from "axios";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { getPgPool } from "../postgres/client";
+import { closePgPool, getPgPool } from "../postgres/client";
 import type { Scandal } from "../postgres/scandalAdapter";
 
 type OfficialSource = {
@@ -349,7 +350,7 @@ function buildScandalFromFeed(source: OfficialSource, item: FeedItem): Scandal {
       aliases: [orgName],
       tipo: "orgao",
       papel: index === 0 ? "Orgao fonte da publicacao oficial" : "Orgao citado na publicacao oficial",
-      statusJuridico: "investigado",
+      statusJuridico: "citado",
       grauCentralidade: index === 0 ? 88 : 72,
       relacoesPrincipais: ["Vinculo com publicacao oficial"],
       documentosCitados: [slug],
@@ -382,19 +383,7 @@ function buildScandalFromFeed(source: OfficialSource, item: FeedItem): Scandal {
       `Classificacao inicial: ${fraudType} (${stage}).`,
     ],
     processos: [],
-    fluxoFinanceiro: [
-      {
-        id: `${slug}-flow-1`,
-        origem: primaryOrg,
-        intermediario: involvedOrgs[1] || null,
-        destino: title,
-        valor: valueText,
-        data: dateBr,
-        tipo: fraudType,
-        observacoes: "Fluxo preliminar inferido a partir da narrativa da fonte oficial.",
-        ativoAdquirido: null,
-      },
-    ],
+    fluxoFinanceiro: [],
     reacoesPublicas: [
       {
         tipo: "nota_oficial",
@@ -582,6 +571,8 @@ export async function harvestOfficialScandals() {
 async function main() {
   const report = await harvestOfficialScandals();
   console.log(JSON.stringify(report, null, 2));
+  await closePgPool();
+  if (report.results.some((result) => result.errors.length > 0)) process.exitCode = 1;
 }
 
 const isDirectRun = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;

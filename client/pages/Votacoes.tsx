@@ -30,6 +30,7 @@ async function fetchJson<T>(url: string): Promise<T> {
   const response = await fetch(url);
   if (!response.ok) {
     const payload = await response.json().catch(() => null);
+    if (payload?.code === "DATABASE_UNAVAILABLE") throw new Error("Banco de dados temporariamente indisponível. Tente novamente em instantes.");
     throw new Error(payload?.message || "Falha ao consultar fonte oficial.");
   }
   return response.json();
@@ -279,6 +280,9 @@ export default function Votacoes() {
                   <p className="mt-2 text-sm text-rose-50/90">
                     {(listQuery.error as Error).message}. A página não exibirá conteúdo fictício enquanto a integração oficial estiver indisponível.
                   </p>
+                  <Button className="mt-4" variant="outline" onClick={() => listQuery.refetch()} disabled={listQuery.isFetching}>
+                    {listQuery.isFetching ? "Tentando novamente..." : "Tentar novamente"}
+                  </Button>
                 </Card>
               ) : !listData?.items.length ? (
                 <Card className="border-border/70 bg-card/70 p-6">

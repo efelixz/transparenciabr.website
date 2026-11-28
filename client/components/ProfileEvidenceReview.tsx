@@ -1,0 +1,27 @@
+import type { PoliticianDetailResponse } from "@shared/api";
+import { reviewProfile, publicSourceUrl, meaningful } from "@shared/profile-evidence";
+import { Card } from "./ui/card";
+type LinkedRecord = { link?: string; url?: string; data?: string; source?: string };
+export default function ProfileEvidenceReview({ profile, votes = [], judicial = [] }: { profile: PoliticianDetailResponse; votes?: LinkedRecord[]; judicial?: LinkedRecord[] }) {
+  const audit = reviewProfile(profile);
+  const extra = [
+    {label:"Registro de votos em plenário",rule:"Votos individuais com sessão, data, escolha e fonte. Não equivalem a frequência em plenário.",records:votes},
+    {label:"Registros judiciais",rule:"Exigir identidade, tribunal, número, papel processual e decisão. Consulta vazia não é certidão negativa.",records:judicial},
+    {label:"Até 10 notícias indexadas",rule:"Ordenação por data disponível e limite de dez publicações. Notícia não é prova judicial.",records:(profile.detalhe.ultimasNoticias || []).map((news) => ({link:news.link,source:news.source,data:news.publishedAt || ""}))},
+    {label:"Mapa de influência e conexões",rule:"Sem rede documental auditada. Órgão citado em um processo não comprova influência. Relações exigem identidade, tipo, vigência e documento.",records:[] as LinkedRecord[]},
+  ];
+  const extraRows = extra.map((item) => ({...item,key:item.label,status:item.records.some((record) => publicSourceUrl(record.link || record.url)) ? "Com referência documental" : "Não integrado ou consulta indisponível",sources:item.records.flatMap((record) => {const url=publicSourceUrl(record.link || record.url);return url ? [{url,name:record.source || "Registro integrado",date:record.data || "",status:"Referência cadastrada; revisão necessária"}] : [];})}));
+  const rows = [...audit.rows,...extraRows];
+  const documented = rows.filter((row) => row.status === "Com referência documental").length;
+  const sources = new Map<string, {name:string; fields:Set<string>; dates:Set<string>}>();
+  for (const field of profile.detalhe.camposEstruturados || []) {
+    const url = publicSourceUrl(field.fonteUrl); if (!url || !meaningful(field.valor)) continue;
+    const entry = sources.get(url) || {name:field.fonteNome, fields:new Set<string>(), dates:new Set<string>()};
+    entry.fields.add(field.label || field.campo); if (field.coletadoEm) entry.dates.add(field.coletadoEm); sources.set(url,entry);
+  }
+  return <Card className="my-6 space-y-6 border-primary/25 p-5 md:p-7">
+    <div><h2 className="text-2xl font-bold">Confiabilidade das informações e fontes</h2><p className="mt-3 leading-7 text-muted-foreground">Esta auditoria descreve a documentação do perfil, não a honestidade ou a legitimidade da pessoa. Não há nota pessoal validada. Uma fonte cadastrada não confirma automaticamente todas as afirmações do perfil.</p><p className="mt-3 font-semibold">{documented} de {rows.length} tópicos têm referência por campo ou item.</p><p className="mt-2 text-sm text-muted-foreground">Método documental v1: presença de valor e link HTTP(S) associado ao campo ou item. Não mede veracidade, completude, atualidade ou independência das fontes. “Confirmado” é o estado do cadastro, sujeito a revisão.</p></div>
+    <details className="rounded-xl border border-border p-4"><summary className="cursor-pointer text-lg font-semibold">Fontes desta leitura · {sources.size} endereços nos campos estruturados</summary><p className="mt-3 leading-7 text-muted-foreground">Fontes planejadas e tentativas sem resultado não entram nesta contagem. Data de coleta é diferente da data do fato ou da publicação.</p><div className="mt-4 max-h-96 space-y-4 overflow-y-auto">{[...sources].map(([url,source]) => <div key={url} className="rounded-xl bg-secondary/30 p-4"><a href={url} target="_blank" rel="noopener noreferrer" className="break-all font-semibold text-primary underline">{source.name} · abrir fonte</a><p className="mt-2 leading-7">Campos associados: {[...source.fields].join(", ")}</p><p className="mt-2 break-words text-sm text-muted-foreground">Coletas registradas: {[...source.dates].join("; ") || "Data não informada"}</p></div>)}{sources.size === 0 && <p>Nenhuma URL de evidência por campo foi integrada.</p>}</div></details>
+    <details className="rounded-xl border border-border p-4"><summary className="cursor-pointer text-lg font-semibold">Auditar todos os tópicos do perfil · {rows.length} áreas</summary><div className="mt-4 grid gap-3 lg:grid-cols-2">{rows.map((row) => <details key={row.key} className="min-w-0 rounded-xl border border-border p-4"><summary className="cursor-pointer leading-7"><span className="font-semibold">{row.label}</span><span className="mt-1 block text-sm text-muted-foreground">{row.status}</span></summary><p className="mt-3 leading-7 text-muted-foreground">{row.rule}</p><div className="mt-3 max-h-72 space-y-3 overflow-y-auto">{row.sources.length ? row.sources.map((source,index) => <div key={`${source.url}-${index}`} className="rounded-lg bg-secondary/30 p-3"><a href={source.url} target="_blank" rel="noopener noreferrer" className="break-all text-primary underline">{source.name} · consultar documento</a><p className="mt-2 text-sm">Estado do cadastro: {source.status}</p><p className="text-sm text-muted-foreground">Coleta: {source.date || "Não informada no item"}</p></div>) : <p className="text-sm text-muted-foreground">Sem documento específico associado a este tópico. Ausência de referência não é uma conclusão sobre a pessoa.</p>}</div></details>)}</div></details>
+  </Card>;
+}

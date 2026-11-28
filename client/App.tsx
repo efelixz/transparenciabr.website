@@ -8,15 +8,16 @@ import { Suspense, lazy, useEffect } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { warmCriticalBootstrapData } from "./lib/bootstrap-cache";
 import Index from "./pages/Index";
-import Explore from "./pages/Explore";
-import Politicos from "./pages/Politicos";
-import PoliticoProfile from "./pages/PoliticoProfile";
+const Explore = lazy(() => import("./pages/Explore"));
+const Politicos = lazy(() => import("./pages/Politicos"));
+const PoliticoProfile = lazy(() => import("./pages/PoliticoProfile"));
 import NotFound from "./pages/NotFound";
-import Votacao from "./pages/Votacao";
-import Votacoes from "./pages/Votacoes";
-import RadarRegional from "./pages/RadarRegional";
-import Verificador from "./pages/Verificador";
-import Economia from "./pages/Economia";
+const Votacao = lazy(() => import("./pages/Votacao"));
+const Votacoes = lazy(() => import("./pages/Votacoes"));
+const RadarRegional = lazy(() => import("./pages/RadarRegional"));
+const Verificador = lazy(() => import("./pages/Verificador"));
+const Economia = lazy(() => import("./pages/Economia"));
+const Contratos = lazy(() => import("./pages/Contratos"));
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import Perfil from "./pages/Perfil";
@@ -42,12 +43,8 @@ export default function App() {
       <TooltipProvider>
         <Toaster />
         <Sonner />
-        <BrowserRouter
-          future={{
-            v7_startTransition: true,
-            v7_relativeSplatPath: true,
-          }}
-        >
+        <BrowserRouter>
+          <Suspense fallback={<div className="min-h-screen bg-background p-6 text-sm text-muted-foreground">Carregando página...</div>}>
           <Routes>
             <Route path="/" element={<Index />} />
             <Route path="/explorar" element={<Explore />} />
@@ -59,6 +56,7 @@ export default function App() {
             <Route path="/radar-regional" element={<RadarRegional />} />
             <Route path="/verificador" element={<Verificador />} />
             <Route path="/economia" element={<Economia />} />
+            <Route path="/contratos" element={<Contratos />} />
             <Route path="/login" element={<Login />} />
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/perfil" element={<Perfil />} />
@@ -88,6 +86,7 @@ export default function App() {
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>
+          </Suspense>
         </BrowserRouter>
       </TooltipProvider>
     </QueryClientProvider>

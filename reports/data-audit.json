@@ -1,0 +1,197 @@
+{
+  "generatedAt": "2026-11-19T17:33:29.105Z",
+  "coverage": {
+    "politicians": 71753,
+    "legislative_matters": 1506,
+    "legislative_votes": 1377,
+    "scandals": 39,
+    "politician_assets": 58232,
+    "politician_field_values": 66034,
+    "politician_legal_events": 0,
+    "elected_offices_current": 696,
+    "public_contracts": 2012
+  },
+  "assetCoverage": [
+    {
+      "asset_year": 2024,
+      "records": 56530
+    },
+    {
+      "asset_year": 2026,
+      "records": 1702
+    }
+  ],
+  "donationCoverage": 65347,
+  "donationCoverageBySource": [
+    {
+      "source": "tse_consulta_cand_2024",
+      "records": 63725,
+      "last_collected_at": "2026-11-19T16:56:56.942Z"
+    },
+    {
+      "source": "tse_consulta_cand_2026",
+      "records": 1622,
+      "last_collected_at": "2026-11-19T16:55:30.073Z"
+    }
+  ],
+  "collectionSnapshots": [
+    {
+      "key": "assembly:AM",
+      "snapshot": {
+        "saved": 24,
+        "state": "AM",
+        "status": "ok",
+        "members": 24,
+        "sourceUrl": "https://sapl.al.am.leg.br/api/parlamentares/mandato/",
+        "collectedAt": "2026-11-19T17:17:32.143Z"
+      }
+    },
+    {
+      "key": "assembly:MG",
+      "snapshot": {
+        "saved": 77,
+        "state": "MG",
+        "status": "ok",
+        "members": 77,
+        "sourceUrl": "https://dadosabertos.almg.gov.br/api/v2/deputados/em_exercicio?formato=json",
+        "collectedAt": "2026-11-19T17:24:06.222Z"
+      }
+    },
+    {
+      "key": "pncp:contracts",
+      "snapshot": {
+        "end": "2026-11-19",
+        "pages": 5,
+        "saved": 2012,
+        "start": "2026-11-19",
+        "status": "ok",
+        "rejected": 0,
+        "sourceUrl": "https://pncp.gov.br/api/consulta/v1/contratos",
+        "sourceRows": 2012,
+        "collectedAt": "2026-11-19T17:30:20.156Z",
+        "rejectionSamples": [],
+        "associationPolicy": "Nenhum contrato é associado a um político sem vínculo empresarial verificado. Contrato não constitui alerta judicial."
+      }
+    },
+    {
+      "key": "tse:donations:2024",
+      "snapshot": {
+        "status": "ok",
+        "matched": 63725,
+        "rowsRead": 2041158,
+        "sourceUrl": "https://cdn.tse.jus.br/estatistica/sead/odsele/prestacao_contas/prestacao_de_contas_eleitorais_candidatos_2024.zip",
+        "collectedAt": "2026-11-19T16:56:56.939Z"
+      }
+    },
+    {
+      "key": "tse:donations:2026",
+      "snapshot": {
+        "status": "ok",
+        "matched": 1622,
+        "rowsRead": 270021,
+        "sourceUrl": "https://cdn.tse.jus.br/estatistica/sead/odsele/prestacao_contas/prestacao_de_contas_eleitorais_candidatos_2026.zip",
+        "collectedAt": "2026-11-19T16:55:30.058Z"
+      }
+    }
+  ],
+  "politicians": [
+    {
+      "source": "aleam_sapl",
+      "source_house": "assembleia",
+      "records": 24,
+      "last_collected_at": "2026-11-19T17:17:32.169Z"
+    },
+    {
+      "source": "almg_api",
+      "source_house": "assembleia",
+      "records": 77,
+      "last_collected_at": "2026-11-19T17:24:06.243Z"
+    },
+    {
+      "source": "camara_api",
+      "source_house": "camara",
+      "records": 513,
+      "last_collected_at": "2026-11-19T16:22:53.317Z"
+    },
+    {
+      "source": "senado_api",
+      "source_house": "senado",
+      "records": 82,
+      "last_collected_at": "2026-11-19T16:22:53.317Z"
+    },
+    {
+      "source": "tse_consulta_cand_2024",
+      "source_house": "tse",
+      "records": 69299,
+      "last_collected_at": "2026-11-19T16:32:37.944Z"
+    },
+    {
+      "source": "tse_consulta_cand_2026",
+      "source_house": "tse",
+      "records": 1758,
+      "last_collected_at": "2026-11-19T16:32:22.833Z"
+    }
+  ],
+  "legislative": [
+    {
+      "house": "camara",
+      "records": 1000,
+      "oldest_presentation": "2026-11-10T03:00:00.000Z",
+      "newest_presentation": "2026-11-19T16:19:00.000Z",
+      "last_collected_at": "2026-11-19T16:27:57.340Z"
+    },
+    {
+      "house": "senado",
+      "records": 506,
+      "oldest_presentation": "2025-12-15T00:00:00.000Z",
+      "newest_presentation": "2026-11-19T00:00:00.000Z",
+      "last_collected_at": "2026-11-19T16:34:51.756Z"
+    }
+  ],
+  "indicators": [
+    {
+      "label": "Câmbio",
+      "atual": "R$ 5,8102",
+      "last_collected_at": "2026-11-19T16:16:26.002Z",
+      "fonte_nome": "Banco Central do Brasil (SGS 1)",
+      "fonte_link": "https://api.bcb.gov.br/dados/serie/bcdata.sgs.1/dados/ultimos/6?formato=json"
+    },
+    {
+      "label": "Desemprego",
+      "atual": "5,20%",
+      "last_collected_at": "2026-11-19T16:16:25.971Z",
+      "fonte_nome": "IBGE SIDRA",
+      "fonte_link": "https://servicodados.ibge.gov.br/api/v3/agregados/6381/periodos/-6/variaveis/4099?localidades=N1[all]"
+    },
+    {
+      "label": "IPCA",
+      "atual": "4,63%",
+      "last_collected_at": "2026-11-19T16:16:25.949Z",
+      "fonte_nome": "IBGE SIDRA",
+      "fonte_link": "https://servicodados.ibge.gov.br/api/v3/agregados/1737/periodos/last/variaveis/2265?localidades=N1[all]"
+    },
+    {
+      "label": "PIB",
+      "atual": "R$ 3,43 tri",
+      "last_collected_at": "2026-11-19T16:16:25.980Z",
+      "fonte_nome": "IBGE SIDRA",
+      "fonte_link": "https://apisidra.ibge.gov.br/values/t/1846/n1/1/v/585/p/last%206/c11255/90707?formato=json"
+    },
+    {
+      "label": "SELIC",
+      "atual": "13,75%",
+      "last_collected_at": "2026-11-19T16:16:26.220Z",
+      "fonte_nome": "Banco Central do Brasil (SGS 432)",
+      "fonte_link": "https://api.bcb.gov.br/dados/serie/bcdata.sgs.432/dados/ultimos/6?formato=json"
+    }
+  ],
+  "legacyPasswordAccountsRequiringReset": 0,
+  "limitations": [
+    "Coleta recente não significa cobertura histórica completa nem confirmação editorial de alegações.",
+    "Importador legislativo cobre no máximo 1.000 proposições recentes da Câmara e 500 matérias do Senado por execução.",
+    "Importador federal de votos consulta 200 matérias por execução; importador novo do Senado cobre os últimos 90 dias. Ausência de votos importados não comprova ausência de votação.",
+    "Assembleias: Minas Gerais e Amazonas integrados por identificadores oficiais; demais estados ainda não implementados. Registros TSE não são fundidos por nome aos registros da assembleia.",
+    "Receitas TSE de 2024 e 2026 foram agregadas apenas para candidaturas já importadas. Ausência de correspondência não significa receita zero. Dados declarados não equivalem à aprovação das contas.",
+    "PNCP possui catálogo próprio, sem atribuição automática de risco. Vínculos empresariais e referências DataJud exigem revisão documental; a chave DataJud deve ser configurada."
+  ]
+}

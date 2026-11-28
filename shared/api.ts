@@ -144,6 +144,7 @@ export interface PoliticianIdeology {
 }
 
 export interface PoliticianProfileDetail {
+  ai_connections_report?: string | null;
   idade: number | null;
   dataNascimento: string | null;
   estadoNascimento: string | null;

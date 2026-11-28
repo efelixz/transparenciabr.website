@@ -18,7 +18,7 @@ let driver: Driver | null = null;
 let constraintsReady = false;
 
 function isNeo4jEnabled() {
-  return (process.env.NEO4J_ENABLED || "true") !== "false";
+  return (process.env.NEO4J_ENABLED || "false") === "true";
 }
 
 function getDriver() {
@@ -46,6 +46,10 @@ function withSession<T>(work: (session: Session) => Promise<T>) {
 
   const session = current.session({ database: NEO4J_DATABASE });
   return work(session).finally(() => session.close());
+}
+
+function slugify(value: string) {
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 }
 
 function tx(value: string | null | undefined) {
@@ -86,8 +90,10 @@ export async function pingNeo4j() {
   }
 
   await ensureSchema();
-  const result = await current.executeRead((txc) => txc.run("RETURN 1 AS ok"));
-  return result.records[0]?.get("ok") ?? null;
+  return withSession(async (session) => {
+    const result = await session.executeRead((txc) => txc.run("RETURN 1 AS ok"));
+    return result.records[0]?.get("ok") ?? null;
+  });
 }
 
 export async function syncScandalGraph(caseItem: ScandalCaseDetail, payload: {
@@ -107,7 +113,7 @@ export async function syncScandalGraph(caseItem: ScandalCaseDetail, payload: {
   const session = current.session({ database: NEO4J_DATABASE });
 
   try {
-    await session.writeTransaction(async (txc) => {
+    await session.executeWrite(async (txc) => {
       await txc.run(
         `
           MERGE (c:ScandalCase {id: $caseId})

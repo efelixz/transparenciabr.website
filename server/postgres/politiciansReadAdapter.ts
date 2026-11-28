@@ -1,3 +1,4 @@
+import { injectOfficialProfileSections } from "./officialProfileSections";
 import type {
   PoliticianDetailResponse,
   PoliticianEntityResolutionResponse,
@@ -10,6 +11,8 @@ import type {
   PoliticianSection,
 } from "@shared/api";
 import { getPgPool } from "./client";
+import { buildDonationSection } from "./donationSection";
+import { getVerifiedCompanyContracts } from "./companyContracts";
 import { getCacheNamespaceVersion, getJsonCache, setJsonCache } from "../cache/redis";
 import {
   inferPoliticianIdeologyLabel,
@@ -22,6 +25,7 @@ type PoliticianListFilters = {
   state?: string;
   house?: string;
   activeOnly?: boolean;
+  sort?: "relevance" | "name" | "office";
   page?: number;
   pageSize?: number;
 };
@@ -695,7 +699,7 @@ async function listPoliticiansFromPostgres(filters: PoliticianListFilters) {
     filterParams.push(`%${searchText}%`);
     const index = filterParams.length;
     conditions.push(
-      `(display_name ILIKE $${index} OR full_name ILIKE $${index} OR slug ILIKE $${index} OR party_acronym ILIKE $${index})`,
+      `(display_name ILIKE $${index} OR full_name ILIKE $${index} OR slug ILIKE $${index} OR party_acronym ILIKE $${index} OR office_title ILIKE $${index})`,
     );
   }
 
@@ -715,7 +719,7 @@ async function listPoliticiansFromPostgres(filters: PoliticianListFilters) {
   }
 
   if (filters.activeOnly) {
-    conditions.push(`COALESCE(current_status, '') IN ('em_exercicio', 'ativo', 'active')`);
+    conditions.push(`EXISTS (SELECT 1 FROM elected_offices_current e WHERE e.politician_id = politicians.id AND e.is_active = 1)`);
   }
 
   const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
@@ -747,8 +751,11 @@ async function listPoliticiansFromPostgres(filters: PoliticianListFilters) {
     famousSlugPatternsParam = baseParams.length;
   }
 
-  const orderByClause =
-    searchText && searchExactParam && searchPrefixParam && searchRawParam && famousSlugPatternsParam
+  const orderByClause = filters.sort === "name"
+    ? "ORDER BY display_name ASC NULLS LAST, slug ASC"
+    : filters.sort === "office"
+    ? "ORDER BY office_title ASC NULLS LAST, display_name ASC NULLS LAST, slug ASC"
+    : searchText && searchExactParam && searchPrefixParam && searchRawParam && famousSlugPatternsParam
       ? `
       ORDER BY
         CASE
@@ -773,66 +780,16 @@ async function listPoliticiansFromPostgres(filters: PoliticianListFilters) {
         slug ASC
     `;
 
-  const targetCount = page * pageSize;
-  const scanChunk = Math.min(240, Math.max(pageSize * 4, 96));
-  let scanOffset = 0;
-  let safetyCounter = 0;
-  const dedupedRows: PgPoliticianRow[] = [];
-
-  while (dedupedRows.length < targetCount && scanOffset < total && safetyCounter < 20) {
-    const params: unknown[] = [...baseParams, scanChunk, scanOffset];
-    const limitParam = params.length - 1;
-    const offsetParam = params.length;
-
-    const rowsResult = await pool.query<PgPoliticianRow>(
-      `
-        SELECT
-          id,
-          slug,
-          source,
-          display_name,
-          full_name,
-          office_title,
-          party_acronym,
-          party_name,
-          state,
-          region,
-          source_house,
-          photo_url,
-          current_status,
-          score_risco,
-          nivel_risco,
-          ideologia,
-          resumo
-        FROM politicians
-        ${whereClause}
-        ${orderByClause}
-        LIMIT $${limitParam}
-        OFFSET $${offsetParam}
-      `,
-      params,
-    );
-
-    if (rowsResult.rows.length === 0) {
-      break;
-    }
-
-    for (const row of rowsResult.rows) {
-      if (dedupedRows.some((existing) => shouldCollapseListDuplicate(existing, row))) {
-        continue;
-      }
-      dedupedRows.push(row);
-      if (dedupedRows.length >= targetCount) {
-        break;
-      }
-    }
-
-    scanOffset += rowsResult.rows.length;
-    safetyCounter += 1;
-  }
-
-  const pageStart = (page - 1) * pageSize;
-  const pageRows = dedupedRows.slice(pageStart, pageStart + pageSize);
+  // Paginate source records directly. Heuristic name deduplication made totals and deep pages inconsistent.
+  const params: unknown[] = [...baseParams, pageSize, (page - 1) * pageSize];
+  const rowsResult = await pool.query<PgPoliticianRow>(`
+    SELECT id, slug, source, display_name, full_name, office_title,
+      party_acronym, party_name, state, region, source_house, photo_url,
+      current_status, score_risco, nivel_risco, ideologia, resumo, updated_at
+    FROM politicians ${whereClause} ${orderByClause}
+    LIMIT $${params.length - 1} OFFSET $${params.length}
+  `, params);
+  const pageRows = rowsResult.rows;
 
   return {
     items: pageRows.map(mapListItem),
@@ -992,6 +949,8 @@ async function getPoliticianRecordFromPostgres(
     }),
   );
 
+  await injectOfficialProfileSections(Number(row.id), detail);
+
   // Inject TSE assets
   const assetsRes = await pool.query<{ asset_year: number, declared_total: number, source_url: string }>(
     `SELECT asset_year, declared_total, source_url FROM politician_assets WHERE politician_id = $1 ORDER BY asset_year DESC`,
@@ -1000,33 +959,29 @@ async function getPoliticianRecordFromPostgres(
   if (assetsRes.rows.length > 0) {
     detail.patrimonioDeclarado = {
       status: "available",
-      resumo: "Patrimônio declarado ao TSE ao longo das eleições.",
+      resumo: "Bens declarados em candidaturas ao TSE, por eleição. Não representam patrimônio atual nem avaliação de origem dos recursos.",
       itens: assetsRes.rows.map(a => ({
         label: `Bens declarados em ${a.asset_year}`,
+        url: a.source_url, origemDados: `TSE · eleição ${a.asset_year}`,
         value: `R$ ${Number(a.declared_total).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
       }))
     };
   }
 
   // Inject TSE Donations
-  const donationsRes = await pool.query<{ field_value_json: any }>(
-    `SELECT field_value_json FROM politician_field_values WHERE field_key = 'doacoesRecebidas' AND politician_id = $1 LIMIT 1`,
+  const donationsRes = await pool.query<{ field_value_json: unknown; source_url: string | null }>(
+    `SELECT field_value_json, source_url FROM politician_field_values
+     WHERE field_key IN ('doacoes_recebidas', 'doacoesRecebidas') AND politician_id = $1
+     ORDER BY collected_at DESC, id DESC LIMIT 1`,
     [row.id]
   );
   if (donationsRes.rows.length > 0) {
-    const doacoes = donationsRes.rows[0].field_value_json as { sumarioTop10: { donor: string, amount: number }[] };
-    if (doacoes?.sumarioTop10?.length > 0) {
-      detail.doacoesRecebidas = {
-        status: "available",
-        resumo: "Maiores doadores de campanha e fontes de recurso registradas pelo TSE.",
-        itens: doacoes.sumarioTop10.map(d => ({
-          label: d.donor,
-          value: `R$ ${Number(d.amount).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
-        }))
-      };
-    }
+    const donationSection = buildDonationSection(donationsRes.rows[0].field_value_json, donationsRes.rows[0].source_url);
+    if (donationSection) detail.doacoesRecebidas = donationSection;
   }
 
+  const contractsSection = await getVerifiedCompanyContracts(row.id);
+  if (contractsSection) detail.contratosPublicos = contractsSection;
   return { row: hydratedRow, detail };
 }
 

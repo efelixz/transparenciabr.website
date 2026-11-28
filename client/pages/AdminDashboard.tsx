@@ -38,6 +38,7 @@ interface AutomationJob {
   status: "online" | "idle" | "processing" | "error";
   description: string;
   progress?: number;
+  lastError?: string | null;
 }
 
 interface FieldCoverageItem {
@@ -47,187 +48,25 @@ interface FieldCoverageItem {
   percentage: number;
 }
 
-const JOBS_METRIC_MOCK: AutomationJob[] = [
-  {
-    id: "camara",
-    name: "Câmara Federal",
-    type: "API",
-    lastRun: new Date().toISOString(),
-    successRate: 99,
-    status: "online",
-    description: "Sincronização de mandatos e votações",
-  },
-  {
-    id: "datajud",
-    name: "DataJud CNJ",
-    type: "Scraper",
-    lastRun: new Date().toISOString(),
-    successRate: 91,
-    status: "processing",
-    description: "Processos judiciais e varredura de CPF",
-    progress: 0,
-  },
-  {
-    id: "news",
-    name: "News Monitor IA",
-    type: "IA",
-    lastRun: new Date().toISOString(),
-    successRate: 96,
-    status: "online",
-    description: "Monitoramento semântico de escândalos",
-  },
-  {
-    id: "pncp",
-    name: "PNCP Contratos",
-    type: "API",
-    lastRun: new Date().toISOString(),
-    successRate: 97,
-    status: "online",
-    description: "Licitações e contratos assinados",
-  },
-  {
-    id: "regional_economy",
-    name: "Radar Economia (SICONFI)",
-    type: "API",
-    lastRun: new Date().toISOString(),
-    successRate: 94,
-    status: "online",
-    description: "Gastos estaduais do Tesouro Nacional",
-  },
-  {
-    id: "senado",
-    name: "Senado Federal",
-    type: "API",
-    lastRun: new Date().toISOString(),
-    successRate: 98,
-    status: "online",
-    description: "Dados parlamentares e cargos",
-  },
-  {
-    id: "tse",
-    name: "TSE / Eleições",
-    type: "ETL",
-    lastRun: new Date().toISOString(),
-    successRate: 95,
-    status: "idle",
-    description: "Bases 2022/2024 (Patrimônio/Doações)",
-  },
-];
-
-const INITIAL_FIELD_STATUS = {
-  success: true,
-  data: [
-    { field: "full_name", total: 2303, filled: 2303, percentage: 100 },
-    { field: "email", total: 2303, filled: 1844, percentage: 80.07 },
-    { field: "website", total: 2303, filled: 1260, percentage: 54.71 },
-    { field: "data_nascimento", total: 2303, filled: 2215, percentage: 96.18 },
-    { field: "naturalidade_municipio", total: 2303, filled: 2094, percentage: 90.92 },
-    { field: "naturalidade_estado", total: 2303, filled: 2178, percentage: 94.57 },
-    { field: "sexo_genero", total: 2303, filled: 2289, percentage: 99.39 },
-    { field: "id_wikidata", total: 2303, filled: 1420, percentage: 61.66 },
-    { field: "id_camara", total: 2303, filled: 1311, percentage: 56.93 },
-    { field: "id_senado", total: 2303, filled: 294, percentage: 12.77 },
-    { field: "instagram_url", total: 2303, filled: 1678, percentage: 72.86 },
-    { field: "facebook_url", total: 2303, filled: 1545, percentage: 67.12 },
-    { field: "x_twitter_url", total: 2303, filled: 1508, percentage: 65.48 },
-    { field: "youtube_url", total: 2303, filled: 1217, percentage: 52.85 },
-    { field: "tiktok_url", total: 2303, filled: 408, percentage: 17.71 },
-  ] satisfies FieldCoverageItem[],
-  summary: {
-    totalFields: 15,
-    completedFields: 1,
-    averageCompletion: "73.43",
-  },
-};
-
-const INITIAL_INFRA_STATUS = {
-  app: "transbrasil",
-  databaseProvider: "postgres",
-  postgres: {
-    ok: true,
-    now: new Date().toISOString(),
-    error: null,
-  },
-  redis: {
-    enabled: false,
-    ok: true,
-    pong: null,
-    error: null,
-  },
-  now: new Date().toISOString(),
-};
-
-const INITIAL_HEALTH_METRICS = {
-  news: {
-    total: 12840,
-    today: 124,
-  },
-  dbIntegrity: {
-    overall: 99.8,
-    politicians: 2303,
-    values: 181920,
-  },
-  iaLatency: {
-    avg: 1.25,
-    unit: "s",
-  },
-};
-
-const INITIAL_AI_SUMMARY_METRICS = {
-  window: {
-    rowsAnalyzed: 500,
-    limit: 500,
-    generatedAt: new Date().toISOString(),
-  },
-  summaryNarrative: {
-    samples: 410,
-    fallbackRatePercent: 8.2,
-    quality: {
-      avgScore: 92.4,
-      samples: 410,
-    },
-    latencyMs: {
-      p50: 710,
-      p95: 1250,
-      p99: 1890,
-      samples: 410,
-    },
-    estimatedCostUsd: {
-      total: 2.418,
-      avgPerGeneration: 0.005896,
-    },
-  },
-  connectionsReport: {
-    samples: 260,
-    fallbackRatePercent: 6.1,
-    latencyMs: {
-      p50: 680,
-      p95: 1160,
-      p99: 1760,
-      samples: 260,
-    },
-    estimatedCostUsd: {
-      total: 1.102,
-      avgPerGeneration: 0.004238,
-    },
-  },
-};
-
-const INITIAL_SYSTEM_LOGS = [
-  { level: "JOBS", category: "DB", message: "Câmara Federal sincronizada com dados iniciais", timestamp: new Date().toISOString() },
-  { level: "IA", category: "NLP", message: "News Monitor IA pronto com seed local de cobertura", timestamp: new Date().toISOString() },
-  { level: "INFO", category: "BOOT", message: "Painel carregado com dados pré-semeados e atualização em segundo plano", timestamp: new Date().toISOString() },
-];
+const INITIAL_FIELD_STATUS = { success: false, data: [] as FieldCoverageItem[], summary: { totalFields: 0, completedFields: 0, averageCompletion: "0" } };
+const INITIAL_INFRA_STATUS = { postgres: { ok: false }, redis: { enabled: false, ok: false } };
+const INITIAL_HEALTH_METRICS = { news: { total: 0, today: 0 }, dbIntegrity: { overall: null, politicians: 0, values: 0 }, iaLatency: { avg: null, unit: "s" } };
+const INITIAL_AI_SUMMARY_METRICS = { summaryNarrative: {}, connectionsReport: {} };
 
 export default function AdminDashboard() {
   const { toast } = useToast();
   const [infraStatus, setInfraStatus] = useState<any>(INITIAL_INFRA_STATUS);
   const [fieldStatus, setFieldStatus] = useState<any>(INITIAL_FIELD_STATUS);
   const [loading, setLoading] = useState(false);
-  const [automationJobs, setAutomationJobs] = useState<AutomationJob[]>(JOBS_METRIC_MOCK);
+  const [automationJobs, setAutomationJobs] = useState<AutomationJob[]>([]);
   const [healthMetrics, setHealthMetrics] = useState<any>(INITIAL_HEALTH_METRICS);
   const [aiSummaryMetrics, setAiSummaryMetrics] = useState<any>(INITIAL_AI_SUMMARY_METRICS);
-  const [systemLogs, setSystemLogs] = useState<any[]>(INITIAL_SYSTEM_LOGS);
+  const [systemLogs, setSystemLogs] = useState<any[]>([]);
+  const [scandalReview, setScandalReview] = useState<any[]>([]);
+  const [notifications, setNotifications] = useState<any[]>([]);
+  const [reviewLinks, setReviewLinks] = useState<Record<number, string>>({});
+  const [reviewFilter, setReviewFilter] = useState("all");
+  const filteredScandalReview = scandalReview.filter((item) => reviewFilter === "all" || (item.payload_json?.status || "pending") === reviewFilter);
 
   useEffect(() => {
     // Verificação de Segurança de Admin
@@ -249,12 +88,12 @@ export default function AdminDashboard() {
     }
 
     // Carregar status real da infra
-    fetch("/api/infra/status")
+    adminFetch("/api/infra/status")
       .then(res => res.json())
       .then(data => setInfraStatus(data))
       .catch(err => console.error("Falha ao carregar status da infra:", err));
 
-    fetch("/api/dossier/field-status")
+    adminFetch("/api/dossier/field-status")
       .then(res => res.json())
       .then(data => {
         if (data?.success && Array.isArray(data.data)) {
@@ -265,17 +104,17 @@ export default function AdminDashboard() {
 
     // Carregar automações reais
     const loadJobs = () => {
-      fetch("/api/infra/automation/jobs")
+      adminFetch("/api/infra/automation/jobs")
         .then(res => res.json())
         .then(data => {
-          if (Array.isArray(data) && data.length > 0) setAutomationJobs(data);
+          if (Array.isArray(data)) setAutomationJobs(data);
         })
         .catch(err => console.error("Falha ao carregar automações:", err));
     };
 
     // Carregar métricas de saúde reais
     const loadHealth = () => {
-      fetch("/api/infra/health/metrics")
+      adminFetch("/api/infra/health/metrics")
         .then(res => res.json())
         .then(data => {
           if (data?.news || data?.dbIntegrity || data?.iaLatency) setHealthMetrics(data);
@@ -284,7 +123,7 @@ export default function AdminDashboard() {
     };
 
     const loadAiSummaryMetrics = () => {
-      fetch("/api/infra/ai/summary-metrics?limit=500")
+      adminFetch("/api/infra/ai/summary-metrics?limit=500")
         .then(res => res.json())
         .then(data => {
           if (data?.summaryNarrative || data?.connectionsReport) setAiSummaryMetrics(data);
@@ -294,55 +133,61 @@ export default function AdminDashboard() {
 
     // Carregar logs reais do sistema
     const loadLogs = () => {
-      fetch("/api/infra/logs?limit=40")
+      adminFetch("/api/infra/logs?limit=40")
         .then(res => res.json())
         .then(data => {
-          if (Array.isArray(data) && data.length > 0) setSystemLogs(data);
+          if (Array.isArray(data)) setSystemLogs(data);
         })
         .catch(err => console.error("Falha ao carregar logs:", err));
+    };
+    const loadScandalReview = () => {
+      adminFetch("/api/admin/escandalos/revisao?limit=50")
+        .then(res => res.ok ? res.json() : Promise.reject(new Error("Fila indisponível")))
+        .then(data => setScandalReview(Array.isArray(data?.items) ? data.items : []))
+        .catch(() => setScandalReview([]));
+    };
+    const loadNotifications = () => {
+      adminFetch("/api/notificacoes?limit=20")
+        .then(res => res.ok ? res.json() : Promise.reject(new Error("Notificações indisponíveis")))
+        .then(data => setNotifications(Array.isArray(data?.notifications) ? data.notifications : []))
+        .catch(() => setNotifications([]));
     };
 
     loadJobs();
     loadHealth();
     loadAiSummaryMetrics();
     loadLogs();
+    loadScandalReview();
+    loadNotifications();
     const interval = setInterval(() => {
       loadJobs();
       loadHealth();
       loadAiSummaryMetrics();
       loadLogs();
+      loadScandalReview();
+      loadNotifications();
     }, 10000); // Atualiza a cada 10s
 
     return () => clearInterval(interval);
   }, []);
 
-  const handleRunTask = (jobId: string) => {
-    toast({
-      title: "Task Iniciada",
-      description: `O robô ${jobId} foi enfileirado para execução forçada.`,
-    });
-    
-    // Simular mudança de status para processando
-    setAutomationJobs(prev => prev.map(j => j.id === jobId ? { ...j, status: 'processing' } : j));
-    
-    // Se for um worker específico (regional_economy, datajud, pncp, camara)
-    const specificWorkers = ['regional_economy', 'datajud', 'pncp', 'camara', 'senado', 'tse', 'news'];
-    
-    if (specificWorkers.includes(jobId)) {
-      fetch("/api/infra/enrichment/run-worker", { 
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ worker: jobId })
-      });
-    } else {
-      fetch("/api/infra/enrichment/run-worker", { method: "POST" });
+  const handleRunTask = async (jobId: string) => {
+    try {
+      const response = await adminFetch("/api/infra/enrichment/run-worker", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ worker: jobId }) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Não foi possível iniciar a coleta.");
+      setAutomationJobs((previous) => previous.map((job) => job.id === jobId ? { ...job, status: "processing" } : job));
+      toast({ title: "Coleta iniciada", description: result.message });
+    } catch (error: any) {
+      toast({ title: "Coleta não iniciada", description: error.message, variant: "destructive" });
     }
   };
 
   const handleGlobalRefresh = async () => {
     setLoading(true);
     try {
-      await fetch("/api/infra/profile-cache/refresh", { method: "POST" });
+      const response = await adminFetch("/api/infra/profile-cache/refresh", { method: "POST" });
+      if (!response.ok) throw new Error("Falha ao atualizar o cache");
       toast({ title: "Cache Atualizado", description: "Todos os perfis de políticos foram invalidados e o cache reconstruído." });
     } catch (e) {
       toast({ title: "Erro", description: "Houve uma falha ao comunicar com o worker de cache.", variant: "destructive" });
@@ -351,13 +196,28 @@ export default function AdminDashboard() {
     }
   };
 
+  const handleReview = async (id: number, status: "approved" | "rejected" | "needs_evidence") => {
+    try {
+      const response = await adminFetch(`/api/admin/escandalos/revisao/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status, investigationLinks: (reviewLinks[id] || "").split(/\s+/).map((value) => value.trim()).filter((value) => /^https?:\/\//.test(value)).slice(0, 20) }),
+      });
+      if (!response.ok) throw new Error("Não foi possível atualizar a revisão.");
+      setScandalReview((items) => items.map((item) => item.id === id ? { ...item, payload_json: { ...item.payload_json, status } } : item));
+      toast({ title: "Revisão atualizada", description: `Status alterado para ${status}.` });
+    } catch (error: any) {
+      toast({ title: "Revisão não atualizada", description: error.message, variant: "destructive" });
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[#020617] text-slate-100 selection:bg-blue-500/30">
       <Header />
-      
+
       <main className="pt-24 md:pt-28 pb-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
-          
+
           {/* Header Dashboard */}
           <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-6 mb-10">
             <div>
@@ -376,7 +236,7 @@ export default function AdminDashboard() {
                 O site está operando em modo <strong>PostgreSQL Nativo</strong>. {fieldStatus?.data?.length || 0} campos automáticos estão sendo monitorados.
               </p>
             </div>
-            
+
             <div className="flex flex-col sm:flex-row gap-3 sm:items-center sm:flex-wrap">
               <Button onClick={handleGlobalRefresh} disabled={loading} className="w-full sm:w-auto bg-blue-600 hover:bg-blue-500 text-white rounded-xl px-6">
                 {loading ? <RefreshCw className="w-4 h-4 mr-2 animate-spin" /> : <RefreshCw className="w-4 h-4 mr-2" />}
@@ -391,7 +251,7 @@ export default function AdminDashboard() {
           </div>
 
           <Tabs defaultValue="automations" className="space-y-6">
-            <TabsList className="grid w-full grid-cols-1 gap-2 bg-slate-900/80 border border-slate-800 p-1 rounded-xl h-auto sm:grid-cols-3 sm:gap-1">
+            <TabsList className="grid w-full grid-cols-1 gap-2 bg-slate-900/80 border border-slate-800 p-1 rounded-xl h-auto sm:grid-cols-4 sm:gap-1">
               <TabsTrigger value="automations" className="w-full rounded-lg px-4 py-3 data-[state=active]:bg-blue-600 data-[state=active]:text-white">
                 <Zap className="w-4 h-4 mr-2" /> Robôs & Automações
               </TabsTrigger>
@@ -401,12 +261,15 @@ export default function AdminDashboard() {
               <TabsTrigger value="infra" className="w-full rounded-lg px-4 py-3 data-[state=active]:bg-blue-600 data-[state=active]:text-white">
                 <Terminal className="w-4 h-4 mr-2" /> Infraestrutura
               </TabsTrigger>
+              <TabsTrigger value="review" className="w-full rounded-lg px-4 py-3 data-[state=active]:bg-blue-600 data-[state=active]:text-white">
+                <ShieldAlert className="w-4 h-4 mr-2" /> Revisão ({scandalReview.length}) {notifications.length > 0 && <span className="ml-1 rounded-full bg-amber-400 px-1.5 text-[10px] text-slate-950">{notifications.length}</span>}
+              </TabsTrigger>
             </TabsList>
 
             {/* --- ABA: AUTOMAÇÕES --- */}
             <TabsContent value="automations" className="animate-in fade-in slide-in-from-bottom-2 duration-300">
               <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-                
+
                 <div className="xl:col-span-2 space-y-4 min-w-0">
                   <div className="flex items-center justify-between mb-2">
                     <h3 className="text-lg font-semibold text-white">Status dos Processos</h3>
@@ -436,6 +299,7 @@ export default function AdminDashboard() {
                                 <Badge variant="secondary" className="bg-slate-800 text-[9px] uppercase">{job.type}</Badge>
                               </div>
                               <p className="text-xs text-slate-500 mt-0.5 break-words">{job.description}</p>
+                              {job.lastError && <p className="mt-2 text-xs text-amber-300">{job.lastError}</p>}
                             </div>
                           </div>
 
@@ -448,7 +312,7 @@ export default function AdminDashboard() {
                                 {job.status === 'processing' ? `${job.progress || 0}%` : (job.lastRun ? new Date(job.lastRun).toLocaleString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : 'Nunca')}
                               </div>
                             </div>
-                            <Button 
+                            <Button
                               onClick={() => handleRunTask(job.id)}
                               disabled={job.status === 'processing'}
                               className={cn(
@@ -479,7 +343,7 @@ export default function AdminDashboard() {
                             <div className="text-[10px] uppercase tracking-widest text-slate-500 font-bold mt-1">Média de Preenchimento</div>
                          </div>
                        )}
-                       
+
                        <div className="space-y-3">
                           {fieldStatus?.data?.slice(0, 4).map((f: any) => (
                             <div key={f.field}>
@@ -491,7 +355,7 @@ export default function AdminDashboard() {
                             </div>
                           ))}
                        </div>
-                       
+
                        <Button variant="ghost" className="w-full text-xs text-blue-400 hover:text-blue-300 hover:bg-blue-500/5" asChild>
                          <a href="/admin/backfill">Ver cobertura completa <ArrowUpRight className="w-3 h-3 ml-1" /></a>
                        </Button>
@@ -500,8 +364,8 @@ export default function AdminDashboard() {
 
                    <Card className={cn(
                       "p-5 transition-all",
-                      systemLogs.some(l => l.level === 'ERROR') 
-                        ? "border-rose-500/20 bg-rose-500/5" 
+                      systemLogs.some(l => l.level === 'ERROR')
+                        ? "border-rose-500/20 bg-rose-500/5"
                         : "border-slate-800 bg-slate-900/40"
                    )}>
                       <div className={cn(
@@ -528,7 +392,7 @@ export default function AdminDashboard() {
                      <Card className="p-6 border-slate-800 bg-slate-900/20">
                         <h4 className="text-slate-500 text-xs font-bold uppercase mb-2">Integridade do Banco</h4>
                     <div className="flex flex-wrap items-baseline gap-2">
-                           <span className="text-3xl font-bold text-emerald-400">{healthMetrics?.dbIntegrity?.overall || '99.8'}%</span>
+                           <span className="text-3xl font-bold text-emerald-400">{healthMetrics?.dbIntegrity?.overall != null ? `${healthMetrics.dbIntegrity.overall}%` : 'Sem medição'}</span>
                            <span className="text-xs text-slate-600">{healthMetrics?.dbIntegrity?.politicians || '0'} Políticos</span>
                         </div>
                      </Card>
@@ -538,7 +402,7 @@ export default function AdminDashboard() {
                         <span className="text-3xl font-bold text-blue-400">
                           {aiSummaryMetrics?.summaryNarrative?.latencyMs?.p95
                            ? `${(Number(aiSummaryMetrics.summaryNarrative.latencyMs.p95) / 1000).toFixed(2)}s`
-                           : `${healthMetrics?.iaLatency?.avg || '1.2'}s`}
+                           : 'Sem amostras'}
                         </span>
                         <span className="text-xs text-slate-600">latência p95</span>
                         </div>
@@ -589,7 +453,7 @@ export default function AdminDashboard() {
                       </div>
                     </Card>
                   </div>
-                  
+
                   <Card className="border-slate-800 bg-slate-900/40 p-6 sm:p-8 flex flex-col items-center justify-center text-center">
                      <div className="w-16 h-16 rounded-full bg-slate-800/50 flex items-center justify-center mb-6">
                         <Search className="w-8 h-8 text-slate-500" />
@@ -657,6 +521,34 @@ export default function AdminDashboard() {
                   </Card>
                </div>
             </TabsContent>
+            <TabsContent value="review" className="animate-in fade-in slide-in-from-bottom-2 duration-300">
+              <Card className="border-slate-800 bg-slate-900/60 p-6">
+                <h2 className="text-xl font-semibold">Pré-dossiês aguardando revisão</h2>
+                <p className="mt-2 text-sm text-slate-400">Aprove, rejeite ou marque a necessidade de evidência antes de publicar um caso como dossiê.</p>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {[['all','Todos'],['pending','Pendentes'],['needs_evidence','Precisam de evidência'],['approved','Aprovados'],['rejected','Rejeitados']].map(([value, label]) => <Button key={value} type="button" size="sm" variant={reviewFilter === value ? "default" : "outline"} onClick={() => setReviewFilter(value)}>{label}</Button>)}
+                </div>
+                <div className="mt-5 space-y-3">
+                  {filteredScandalReview.slice(0, 20).map((item) => (
+                    <div key={item.id} className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div><p className="font-medium">{item.payload_json?.title || item.slug}</p><p className="mt-1 text-xs text-slate-500">{item.payload_json?.source || "Fonte jornalística"} · {item.payload_json?.politicianLinks?.length || 0} político(s) relacionado(s)</p></div>
+                        <Badge variant="outline">{item.payload_json?.status || "pending"}</Badge>
+                      </div>
+                      {item.payload_json?.reviewHistory?.length > 0 && <p className="mt-2 text-xs text-slate-500">Última decisão: {item.payload_json.reviewHistory[item.payload_json.reviewHistory.length - 1].from} → {item.payload_json.reviewHistory[item.payload_json.reviewHistory.length - 1].to} em {new Date(item.payload_json.reviewHistory[item.payload_json.reviewHistory.length - 1].at).toLocaleString("pt-BR")}</p>}
+                      {item.payload_json?.link && <a className="mt-3 inline-block text-xs text-blue-300 underline" href={item.payload_json.link} target="_blank" rel="noreferrer">Abrir matéria original ↗</a>}
+                      <input aria-label="URLs de investigações e documentos" value={reviewLinks[item.id] || ""} onChange={(event) => setReviewLinks((current) => ({ ...current, [item.id]: event.target.value }))} placeholder="Cole URLs de processos ou documentos (separadas por espaço)" className="mt-3 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200" />
+                      <div className="mt-4 flex flex-wrap gap-2">
+                        <Button size="sm" onClick={() => handleReview(item.id, "approved")}>Aprovar</Button>
+                        <Button size="sm" variant="outline" onClick={() => handleReview(item.id, "needs_evidence")}>Pedir evidência</Button>
+                        <Button size="sm" variant="destructive" onClick={() => handleReview(item.id, "rejected")}>Rejeitar</Button>
+                      </div>
+                    </div>
+                  ))}
+                  {!filteredScandalReview.length && <p className="text-sm text-slate-400">Nenhum pré-dossiê neste filtro.</p>}
+                </div>
+              </Card>
+            </TabsContent>
           </Tabs>
 
         </div>
@@ -670,4 +562,9 @@ function PlayIcon(props: any) {
   return (
     <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
   );
+}
+
+function adminFetch(input: RequestInfo | URL, init?: RequestInit) {
+  const headers = new Headers(init?.headers);
+  return fetch(input, { ...init, headers });
 }

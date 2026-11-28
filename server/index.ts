@@ -1,9 +1,20 @@
+import { getEconomy, getEconomyNews, getEconomyMarket } from "./routes/economy";
+import { listScandalMonitoring } from "./routes/scandalMonitoring";
+import { listScandalReviewQueue, updateScandalReview } from "./routes/scandalReview";
+import { getHealth } from "./routes/health";
+import { globalSearch } from "./routes/search";
+import { listNotifications } from "./routes/notifications";
+import { getOfficialProfileSnapshot } from "./routes/officialProfile";
 import "dotenv/config";
 import cors from "cors";
 import express from "express";
+import helmet from "helmet";
+import { rateLimit } from "express-rate-limit";
+import { requireAdmin, requireUser } from "./security/auth";
 import { handleDemo } from "./routes/demo";
 import { getExploreResults, getExploreSuggestions } from "./routes/explore";
 import { getIndicadores } from "./routes/indicadores";
+import { getPublicContracts } from "./routes/contracts";
 import { getLegislativeAgenda, getLegislativeItems, getLegislativeMatter } from "./routes/legislative";
 import {
   getPoliticianDetail,
@@ -59,6 +70,15 @@ function usePostgresOnlyMode() {
   return (process.env.DB_PROVIDER || "sqlite") === "postgres" && (process.env.ALLOW_SQLITE_FALLBACK || "false") !== "true";
 }
 
+function validateProductionSecurityConfig() {
+  if (process.env.NODE_ENV !== "production") return;
+  const problems: string[] = [];
+  if (!process.env.CPF_HASH_SECRET || process.env.CPF_HASH_SECRET.includes("change-this")) problems.push("CPF_HASH_SECRET");
+  if (!process.env.POSTGRES_URL && (!process.env.POSTGRES_PASSWORD || process.env.POSTGRES_PASSWORD === "transbrasil")) problems.push("POSTGRES_PASSWORD");
+  if (process.env.NEO4J_ENABLED === "true" && (!process.env.NEO4J_PASSWORD || process.env.NEO4J_PASSWORD === "neo4j")) problems.push("NEO4J_PASSWORD");
+  if (problems.length > 0) throw new Error(`Configuração insegura de produção: ${problems.join(", ")}`);
+}
+
 function setupPostgresEnrichmentWorker() {
   const provider = process.env.DB_PROVIDER || "sqlite";
   const enabled = (process.env.ENRICHMENT_WORKER_ENABLED || "false") === "true";
@@ -89,16 +109,72 @@ function setupPostgresEnrichmentWorker() {
 }
 
 export function createServer() {
+  validateProductionSecurityConfig();
   const app = express();
 
-  app.use(cors());
-  app.use(express.json());
-  app.use(express.urlencoded({ extended: true }));
+  app.disable("x-powered-by");
+  app.use(helmet({ contentSecurityPolicy: process.env.NODE_ENV === "production" ? {
+    directives: {
+      "img-src": ["'self'", "data:", "https:"],
+      "connect-src": ["'self'", "https://servicodados.ibge.gov.br", "https://dadosabertos.camara.leg.br", "https://legis.senado.leg.br", "https://api.bcb.gov.br"],
+      "style-src": ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+      "font-src": ["'self'", "https://fonts.gstatic.com"],
+      "upgrade-insecure-requests": null,
+    },
+  } : false }));
+  const allowedOrigins = (process.env.CORS_ORIGINS || "http://localhost:8080")
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean);
+  app.use(cors({
+    origin(origin, callback) {
+      // Permite chamadas sem Origin (health checks, curl e SSR) e bloqueia
+      // navegadores que não estejam explicitamente configurados.
+      if (!origin || allowedOrigins.includes(origin)) {
+        callback(null, true);
+        return;
+      }
+      callback(null, false);
+    },
+    methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization", "X-User-Id"],
+    credentials: false,
+    maxAge: 600,
+  }));
+  app.use("/api", (req, res, next) => {
+    const stateChanging = ["POST", "PUT", "PATCH", "DELETE"].includes(req.method);
+    const hasSessionCookie = /(?:^|;\s*)transparencia_session=[a-f0-9]{64}(?:;|$)/.test(req.headers.cookie || "");
+    const origin = req.headers.origin;
+    if (stateChanging && hasSessionCookie && origin && !allowedOrigins.includes(origin)) {
+      res.status(403).json({ error: "Origem não autorizada para esta operação." });
+      return;
+    }
+    next();
+  });
+  app.use(express.json({ limit: "100kb" }));
+  app.use(express.urlencoded({ extended: false, limit: "100kb" }));
+  app.use("/api/auth", rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: "draft-8", legacyHeaders: false }));
+  app.use("/api", rateLimit({ windowMs: 60 * 1000, limit: 300, standardHeaders: "draft-8", legacyHeaders: false }));
+  app.use("/api", (req, res, next) => {
+    const administrative = /^\/(infra|dossier)(\/|$)/.test(req.path)
+      || /^\/admin\/escandalos(\/|$)/.test(req.path)
+      || /^\/notificacoes(\/|$)/.test(req.path)
+      || /^\/platform\/(reindex|metrics)(\/|$)/.test(req.path)
+      || /^\/scoring\//.test(req.path) && req.method !== "GET"
+      || /\/score\/recalculate$/.test(req.path)
+      || /\/geography\/refresh$/.test(req.path);
+    if (administrative) { void requireAdmin(req, res, next); return; }
+    if (/\/learning-progress$/.test(req.path)) { void requireUser(req, res, next); return; }
+    next();
+  });
 
   app.get("/api/ping", (_req, res) => {
     const ping = process.env.PING_MESSAGE ?? "ping";
     res.json({ message: ping });
   });
+  app.get("/api/health", getHealth);
+  app.get("/api/busca", globalSearch);
+  app.get("/api/notificacoes", listNotifications);
   app.get("/api/infra/status", getInfraStatus);
   app.get("/api/infra/cache/metrics", getCacheMetrics);
   app.post("/api/infra/cache/metrics/reset", postResetCacheMetrics);
@@ -117,6 +193,13 @@ export function createServer() {
   app.get("/api/explore", getExploreResults);
   app.get("/api/explore/suggestions", getExploreSuggestions);
   app.get("/api/indicadores", getIndicadores);
+  app.get("/api/economia", getEconomy);
+  app.get("/api/economia/noticias", getEconomyNews);
+  app.get("/api/economia/mercado", getEconomyMarket);
+  app.get("/api/escandalos/monitoramento", listScandalMonitoring);
+  app.get("/api/admin/escandalos/revisao", listScandalReviewQueue);
+  app.patch("/api/admin/escandalos/revisao/:id", updateScandalReview);
+  app.get("/api/contratos", getPublicContracts);
   app.get("/api/legislativo/materias", getLegislativeItems);
   app.get("/api/legislativo/agenda", getLegislativeAgenda);
   app.get("/api/legislativo/materias/:id", getLegislativeMatter);
@@ -124,6 +207,7 @@ export function createServer() {
   app.get("/api/politicos/resolver", getPoliticianResolver);
   app.get("/api/politicos/cargos-em-exercicio", getCurrentElectedOffices);
   app.get("/api/politicos/cobertura-exercicio", getElectedOfficeCoverage);
+  app.get("/api/politicos/:slug/evidencias", getOfficialProfileSnapshot);
   app.get("/api/politicos/:slug/foto", getPoliticianPhoto);
   app.get("/api/politicos/:slug/votos", getPoliticianVotes);
   app.get("/api/politicos/:slug/alertas", getPoliticianLegalEvents);
@@ -161,6 +245,13 @@ export function createServer() {
   scheduleIndicatorRefresh();
   scheduleScoringMaintenance();
   setupPostgresEnrichmentWorker();
+
+  app.use((error: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    // Não registrar mensagens de provedores externos, URLs assinadas ou credenciais.
+    console.error("[api] request failed", { name: error?.name, code: error?.code, type: error?.type });
+    const status = error?.type === "entity.too.large" ? 413 : error instanceof SyntaxError ? 400 : 500;
+    res.status(status).json({ error: status === 500 ? "Erro interno do servidor." : "Requisição inválida." });
+  });
 
   return app;
 }

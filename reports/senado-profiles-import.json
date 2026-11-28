@@ -1,0 +1,14 @@
+{
+  "collectedAt": "2026-11-19T19:39:45.381Z",
+  "source": "https://legis.senado.leg.br/dadosabertos/senador",
+  "profiles": 82,
+  "success": 82,
+  "failed": 0,
+  "counts": {
+    "affiliations": 220,
+    "exercises": 167,
+    "offices": 797,
+    "professions": 43
+  },
+  "failures": []
+}

@@ -1,0 +1,13 @@
+{
+  "year": 2026,
+  "collectedAt": "2026-11-19T16:55:30.058Z",
+  "sourceUrl": "https://cdn.tse.jus.br/estatistica/sead/odsele/prestacao_contas/prestacao_de_contas_eleitorais_candidatos_2026.zip",
+  "partitions": [
+    "receitas_candidatos_2026_BRASIL.csv"
+  ],
+  "rowsRead": 270021,
+  "repeatedReceiptItemIds": 5813,
+  "candidatesInDatabase": 1758,
+  "candidatesWithReceipts": 1622,
+  "candidatesWithoutMatchedReceipts": 136
+}

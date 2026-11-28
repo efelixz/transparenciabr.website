@@ -1,0 +1,23 @@
+services:
+  postgres:
+    image: postgres:17
+    container_name: transparenciabr-postgres
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      POSTGRES_USER: transbrasil
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD no ambiente}
+      POSTGRES_DB: transbrasil
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - transparenciabr-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U transbrasil -d transbrasil"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  transparenciabr-postgres-data:

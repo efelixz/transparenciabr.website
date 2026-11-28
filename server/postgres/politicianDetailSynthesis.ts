@@ -1,3 +1,4 @@
+import { ageAt, birthDate } from "../../shared/profile-evidence";
 import type {
   PoliticianDossierMeta,
   PoliticianFieldAttempt,
@@ -41,34 +42,6 @@ export type PoliticianDetailSynthesisRow = {
 
 type SectionItem = PoliticianSection["itens"][number];
 
-const IDEOLOGY_BY_PARTY: Record<string, string> = {
-  PT: "centro-esquerda",
-  PSOL: "esquerda",
-  PCDOB: "esquerda",
-  PV: "centro-esquerda",
-  PDT: "centro-esquerda",
-  PSB: "centro-esquerda",
-  REDE: "centro-esquerda",
-  SOLIDARIEDADE: "centro",
-  MDB: "centro",
-  PSDB: "centro",
-  CIDADANIA: "centro",
-  PODE: "centro-direita",
-  AVANTE: "centro-direita",
-  PSD: "centro-direita",
-  UNIAO: "centro-direita",
-  UNIAOBRASIL: "centro-direita",
-  PRD: "centro-direita",
-  REPUBLICANOS: "direita",
-  PP: "direita",
-  PL: "direita",
-  NOVO: "direita liberal",
-  PRB: "direita",
-  PRTB: "direita",
-  PSTU: "esquerda radical",
-  PCO: "esquerda radical",
-  UP: "esquerda radical",
-};
 
 function toStringValue(value: unknown) {
   if (typeof value !== "string") {
@@ -148,13 +121,8 @@ function normalizePartyKey(value: string | null | undefined) {
     .toUpperCase();
 }
 
-function inferIdeology(row: PoliticianDetailSynthesisRow) {
-  if (toStringValue(row.ideologia)) {
-    return String(row.ideologia);
-  }
-
-  const partyKey = normalizePartyKey(row.party_acronym);
-  return IDEOLOGY_BY_PARTY[partyKey] ?? "indefinida";
+function inferIdeology(_row: PoliticianDetailSynthesisRow) {
+  return "nao aferida individualmente";
 }
 
 function sourceKind(row: PoliticianDetailSynthesisRow) {
@@ -251,18 +219,9 @@ function makeSection(
   }
 
   return {
-    status: "partial",
-    resumo,
-    itens: [
-      {
-        label: fallback.label,
-        value: "pendente",
-        descricao: fallback.descricao,
-        url: fallback.url ?? null,
-        origemDados: fallback.origemDados ?? null,
-        confiabilidade: "media",
-      },
-    ],
+    status: "unavailable",
+    resumo: "Dados não disponíveis nesta base integrada.",
+    itens: [],
   };
 }
 
@@ -643,13 +602,9 @@ function buildSectionValues(
     confiabilidade: "media",
   }));
 
-  const auditOnlyItem = (label: string, descricao: string): SectionItem[] => [
-    makeAuditItem(label, descricao, {
-      url: row.source_url ?? null,
-      origemDados: source.nome,
-      confiabilidade: source.tipo === "oficial" ? "media" : "baixa",
-    }),
-  ];
+  // Descriptions of unimplemented collection steps are not evidence or data items.
+  const auditOnlyItem = (_label: string, _descricao: string): SectionItem[] => [];
+
 
   const sourceAuditLabel =
     source.tipo === "oficial"
@@ -999,11 +954,8 @@ export function synthesizePoliticianDetail(
 
   return {
     ...existing,
-    idade:
-      typeof existing.idade === "number"
-        ? existing.idade
-        : deriveAgeFromBirthDate(toStringValue(existing.dataNascimento)),
-    dataNascimento: toStringValue(existing.dataNascimento) ?? "Nao informado na base integrada",
+    idade: ageAt(existing.dataNascimento),
+    dataNascimento: birthDate(existing.dataNascimento),
     estadoNascimento: toStringValue(existing.estadoNascimento) ?? "Nao informado na base integrada",
     naturalidade: toStringValue(existing.naturalidade) ?? "Nao informada na base integrada",
     cpf: toStringValue(existing.cpf) ?? "Nao divulgado em base publica integrada",
@@ -1054,11 +1006,11 @@ export function synthesizePoliticianDetail(
           ? "Score calculado automaticamente com base na cobertura de campos obrigatorios, qualidade de fonte e sinais de integridade atualmente materializados."
           : "Score ainda depende de sinais adicionais; por enquanto a leitura reflete sobretudo cobertura de dados e qualidade de fonte.",
     },
-    ideologiaEstimada: existing.ideologiaEstimada ?? {
-      classificacao: ideology,
-      baseadoEmPartido: row.party_acronym ? `Estimativa inferida a partir da filiacao ${row.party_acronym}.` : "Sem partido estruturado suficiente para inferencia partidaria.",
-      baseadoEmVotacoes: "Sem historico de votacoes estruturado nesta leitura.",
-      baseadoEmDiscursos: "Sem corpus de discursos integrado nesta leitura.",
+    ideologiaEstimada: {
+      classificacao: "Não aferida individualmente",
+      baseadoEmPartido: "Filiação partidária isolada não estabelece ideologia individual.",
+      baseadoEmVotacoes: "Sem metodologia individual validada e série de votos auditada para esta classificação.",
+      baseadoEmDiscursos: "Sem corpus auditado de discursos para esta classificação.",
     },
     cargosPoliticos: mergeSection(existing.cargosPoliticos, synthesizedSections.cargosPoliticos),
     historicoDeTrabalho: mergeSection(existing.historicoDeTrabalho, synthesizedSections.historicoDeTrabalho),

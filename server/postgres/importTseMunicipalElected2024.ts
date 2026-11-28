@@ -358,7 +358,7 @@ async function run() {
     }
 
     const rows = [...uniqueRows.values()];
-  await enrichWithOfficialPhotos(rows);
+  if (process.env.TSE_FETCH_PHOTOS !== "false") await enrichWithOfficialPhotos(rows);
     await upsertBatch(rows);
 
     console.log(`[postgres] importacao TSE eleitos (${electionYear}) concluida`, {

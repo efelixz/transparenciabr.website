@@ -1,7 +1,8 @@
 import "dotenv/config";
 import axios from "axios";
 import AdmZip from "adm-zip";
-import { getPgPool } from "./client";
+import { parseTseMoney, splitTseCsvLine } from "./tseCsv";
+import { closePgPool, getPgPool } from "./client";
 
 const [electionYearRaw] = process.argv.slice(2);
 const electionYear = electionYearRaw || "2022";
@@ -11,8 +12,9 @@ async function importAssets() {
   console.log(`[TSE] Iniciando importação de patrimônios para o ano ${electionYear}...`);
   console.log(`[TSE] Baixando ${TSE_ZIP_URL}`);
 
-  const pool = getPgPool();
+  const pool = await getPgPool().connect();
   try {
+    await pool.query("BEGIN");
     const res = await axios.get(TSE_ZIP_URL, {
       responseType: "arraybuffer",
       timeout: 120000,
@@ -41,7 +43,7 @@ async function importAssets() {
       return;
     }
 
-    const headerParts = lines[0].split(";").map((h) => h.replace(/^"|"$/g, ""));
+    const headerParts = splitTseCsvLine(lines[0]);
     const sqCandidatoIndex = headerParts.indexOf("SQ_CANDIDATO");
     const vrBemIndex = headerParts.indexOf("VR_BEM_CANDIDATO");
 
@@ -57,14 +59,14 @@ async function importAssets() {
       const line = lines[i].trim();
       if (!line) continue;
       
-      const parts = line.split(";").map((p) => p.replace(/^"|"$/g, ""));
+      const parts = splitTseCsvLine(line);
       const sqCandidato = parts[sqCandidatoIndex];
       const vrBemStr = parts[vrBemIndex];
       
       if (!sqCandidato || !vrBemStr) continue;
 
       // VR_BEM_CANDIDATO is typically "150000,00"
-      const vrBem = parseFloat(vrBemStr.replace(",", "."));
+      const vrBem = parseTseMoney(vrBemStr);
       if (isNaN(vrBem)) continue;
 
       const current = assetsBySq.get(sqCandidato) || 0;
@@ -88,9 +90,9 @@ async function importAssets() {
       
       const politiciansRes = await pool.query<{id: number, external_id: string}>(`
         SELECT id, external_id FROM politicians 
-        WHERE source IN ('tse_consulta_cand_2022', 'tse_consulta_cand_2024') 
+        WHERE source = $2
         AND external_id = ANY($1)
-      `, [chunkSqs]);
+      `, [chunkSqs, `tse_consulta_cand_${electionYear}`]);
 
       for (const row of politiciansRes.rows) {
         if (row.external_id) {
@@ -138,10 +140,14 @@ async function importAssets() {
       mappedCount = mappedToInsert.length;
     }
 
+    await pool.query("COMMIT");
     console.log(`[TSE] Importação finalizada com sucesso! Salvos dados de bens de ${mappedCount} políticos.`);
   } catch (error) {
-    console.error("[TSE] Erro crítico:", error);
+    await pool.query("ROLLBACK");
+    throw error;
   } finally {
+    pool.release();
+    await closePgPool();
     const end = performance.now();
     console.log(`Tempo de execução: ${(end / 1000).toFixed(2)}s`);
   }

@@ -1,5 +1,7 @@
 import { Request, Response, Router } from "express";
+import { requireUser, sessionUser } from "../security/auth";
 import { getPgPool } from "../postgres/client";
+import { z } from "zod";
 
 declare global {
   namespace Express {
@@ -10,30 +12,23 @@ declare global {
 }
 
 const router = Router();
-
-// Middleware de mockup de auth (espera header Authorization: Bearer <user_id>)
-const requireMockUser = (req: Request, res: Response, next: Function) => {
-  const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith("Bearer mock-jwt-token-for-")) {
-    return res.status(401).json({ error: "Unauthorized" });
-  }
-  const userId = parseInt(authHeader.replace("Bearer mock-jwt-token-for-", ""), 10);
-  if (isNaN(userId)) {
-    return res.status(401).json({ error: "Unauthorized" });
-  }
-  req.user = { id: userId };
-  next();
-};
+const reactionSchema = z.object({
+  targetType: z.enum(["politician", "vote", "scandal", "comment"]),
+  targetId: z.string().trim().min(1).max(200),
+  type: z.enum(["like", "dislike"]),
+}).strict();
+const targetSchema = reactionSchema.pick({ targetType: true, targetId: true });
+const commentSchema = z.object({
+  targetType: z.enum(["politician", "vote", "scandal"]),
+  targetId: z.string().trim().min(1).max(200),
+  content: z.string().trim().min(1).max(5000),
+}).strict();
 
 // --- Reações (Like / Dislike) ---
-router.post("/reaction", requireMockUser, async (req: Request, res: Response) => {
-  const { targetType, targetId, type } = req.body;
-  if (!targetType || !targetId || !type) {
-    return res.status(400).json({ error: "targetType, targetId, and type are required" });
-  }
-  if (type !== "like" && type !== "dislike") {
-    return res.status(400).json({ error: "type must be like or dislike" });
-  }
+router.post("/reaction", requireUser, async (req: Request, res: Response) => {
+  const parsed = reactionSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Reação inválida." });
+  const { targetType, targetId, type } = parsed.data;
 
   const userId = req.user.id;
   const pool = getPgPool();
@@ -55,8 +50,10 @@ router.post("/reaction", requireMockUser, async (req: Request, res: Response) =>
   }
 });
 
-router.delete("/reaction", requireMockUser, async (req: Request, res: Response) => {
-  const { targetType, targetId } = req.body;
+router.delete("/reaction", requireUser, async (req: Request, res: Response) => {
+  const parsed = targetSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Alvo inválido." });
+  const { targetType, targetId } = parsed.data;
   const userId = req.user.id;
   const pool = getPgPool();
 
@@ -78,16 +75,12 @@ router.get("/reactions/:targetType/:targetId", async (req: Request, res: Respons
 
   // Verifica quem o usuario eh (opcionalmente) pra retornar o type que ele votou
   let userVote = null;
-  const authHeader = req.headers.authorization;
-  if (authHeader && authHeader.startsWith("Bearer mock-jwt-token-for-")) {
-    const userId = parseInt(authHeader.replace("Bearer mock-jwt-token-for-", ""), 10);
-    if (!isNaN(userId)) {
-      const userRes = await pool.query(
-        `SELECT type FROM reactions WHERE user_id = $1 AND target_type = $2 AND target_id = $3`,
-        [userId, targetType, targetId]
-      );
-      if (userRes.rows.length > 0) userVote = userRes.rows[0].type;
-    }
+  const authenticatedUser = await sessionUser(req);
+  if (authenticatedUser) {
+    const userRes = await pool.query(
+      `SELECT type FROM reactions WHERE user_id = $1 AND target_type = $2 AND target_id = $3`,
+      [authenticatedUser.id, targetType, targetId]);
+    userVote = userRes.rows[0]?.type ?? null;
   }
 
   try {
@@ -114,11 +107,10 @@ router.get("/reactions/:targetType/:targetId", async (req: Request, res: Respons
 });
 
 // --- Comentários ---
-router.post("/comment", requireMockUser, async (req: Request, res: Response) => {
-  const { targetType, targetId, content } = req.body;
-  if (!targetType || !targetId || !content) {
-    return res.status(400).json({ error: "Missing parameters" });
-  }
+router.post("/comment", requireUser, async (req: Request, res: Response) => {
+  const parsed = commentSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Comentário inválido." });
+  const { targetType, targetId, content } = parsed.data;
 
   const userId = req.user.id;
   const pool = getPgPool();
@@ -160,7 +152,7 @@ router.get("/comments/:targetType/:targetId", async (req: Request, res: Response
       FROM comments c
       JOIN users u ON c.user_id = u.id
       WHERE c.target_type = $1 AND c.target_id = $2
-      ORDER BY c.created_at DESC
+      ORDER BY c.created_at DESC LIMIT 100
     `;
     const { rows } = await pool.query(query, [targetType, targetId]);
     

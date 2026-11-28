@@ -67,8 +67,9 @@ interface ScandalEntity {
   nome: string;
   tipo: ScandalEntityType;
   papel: string;
-  nivelEvidencia: "confirmado" | "investigado" | "suspeito" | string;
+  nivelEvidencia?: "confirmado" | "investigado" | "suspeito" | string;
   fonte: string;
+  statusJuridico?: string;
 }
 
 interface ScandalVote {
@@ -85,6 +86,7 @@ interface ScandalDocument {
   data: string;
   resumoIA: string;
   url?: string;
+  linkOrigem?: string;
 }
 
 interface ScandalItem {
@@ -202,8 +204,8 @@ const SORT_OPTIONS: Array<{ value: SortMode; label: string }> = [
   { value: "temperatura", label: "Mais críticos" },
 ];
 
-function cleanText(value: string) {
-  return value
+function cleanText(value: string | null | undefined) {
+  return (value ?? "")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase();
@@ -239,7 +241,7 @@ function inferSphere(caseItem: ScandalItem) {
   const orgs = cleanText(caseItem.orgaosEnvolvidos.join(" "));
   if (/(municipal|prefeitura|camara municipal|vereador)/.test(orgs)) return "municipal";
   if (/(internacional|onu|ocde|interpol|uniao europeia|oea)/.test(orgs)) return "internacional";
-  if (/(mprj|mpsp|mpmg|mpe|policia civil|tj|tce|tc|estadual|rj|sp|mg|rs|pr|sc|ba|go|ce|pe|am|pa|mt|ms|se|al|to|ro|rr|ap|pi|pb|rn|es)/.test(orgs)) return "estadual";
+  if (/\b(mprj|mpsp|mpmg|mpe|policia civil|tj|tce|tc|estadual|rj|sp|mg|rs|pr|sc|ba|go|ce|pe|am|pa|mt|ms|se|al|to|ro|rr|ap|pi|pb|rn|es)\b/.test(orgs)) return "estadual";
   return "federal";
 }
 
@@ -271,9 +273,9 @@ function inferTheme(caseItem: ScandalItem) {
 }
 
 function getConfirmationProfile(caseItem: ScandalItem) {
-  const confirmed = caseItem.envolvidos.filter((item) => cleanText(item.nivelEvidencia) === "confirmado").length;
-  const investigated = caseItem.envolvidos.filter((item) => cleanText(item.nivelEvidencia) === "investigado").length;
-  const suspected = caseItem.envolvidos.filter((item) => cleanText(item.nivelEvidencia) === "suspeito").length;
+  const confirmed = caseItem.envolvidos.filter((item) => cleanText(item.nivelEvidencia ?? item.statusJuridico) === "confirmado").length;
+  const investigated = caseItem.envolvidos.filter((item) => cleanText(item.nivelEvidencia ?? item.statusJuridico) === "investigado").length;
+  const suspected = caseItem.envolvidos.filter((item) => cleanText(item.nivelEvidencia ?? item.statusJuridico) === "suspeito").length;
   const contested = caseItem.narrativasPoliticas.length;
 
   if (confirmed > 0) return "confirmado";
@@ -438,7 +440,7 @@ function CaseCard({
             Complexidade {getComplexityLabel(complexity)}
           </Badge>
         </div>
-        <span className="text-xs text-muted-foreground">{caseItem.ultimaAtualizacao}</span>
+        <span className="text-sm text-muted-foreground">{caseItem.ultimaAtualizacao}</span>
       </div>
 
       <div className="mb-4 space-y-2">
@@ -512,7 +514,7 @@ function CaseCard({
           </Link>
         </Button>
         <Button asChild size="sm" variant="outline" className="gap-2">
-          <Link to={`/escandalos/${caseItem.id}`}>
+          <Link to={`/escandalos/${encodeURIComponent(caseItem.id)}?aba=graph`}>
             Abrir rede <Network className="h-4 w-4" aria-hidden />
           </Link>
         </Button>
@@ -565,9 +567,9 @@ function FilterField({
 }) {
   return (
     <div className="space-y-2">
-      <div className="text-xs font-semibold uppercase tracking-[0.22em] text-muted-foreground">{label}</div>
+      <div className="text-sm font-semibold uppercase tracking-[0.22em] text-muted-foreground">{label}</div>
       <Select value={value} onValueChange={onChange}>
-        <SelectTrigger className="h-11 border-border/70 bg-background/80">
+        <SelectTrigger aria-label={label} className="h-12 border-border/70 bg-background/80">
           <SelectValue placeholder={label} />
         </SelectTrigger>
         <SelectContent>
@@ -586,10 +588,14 @@ export default function ScandalHomeExplorer() {
   const [scandals, setScandals] = useState<ScandalItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const pageSize = 6;
+
   const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
   const [viewMode, setViewMode] = useState<ViewMode>("cards");
   const [sortMode, setSortMode] = useState<SortMode>("recentes");
   const [filtersOpen, setFiltersOpen] = useState(false);
+  useEffect(() => { setPage(1); }, [query, filters, sortMode]);
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [followedIds, setFollowedIds] = useState<string[]>([]);
 
@@ -637,11 +643,17 @@ export default function ScandalHomeExplorer() {
 
   const totals = {
     cases: scandals.length,
-    docs: scandals.reduce((sum, item) => sum + item.documentos.length, 0),
+    docs: new Set(scandals.flatMap((item) => item.documentos.flatMap((doc) => {
+      try {
+        const url = new URL(doc.linkOrigem || doc.url || "");
+        if (url.protocol !== "https:" && url.protocol !== "http:") return [];
+        url.hash = "";
+        return [url.href];
+      } catch { return []; }
+    }))).size,
     people: scandals.reduce((sum, item) => sum + item.envolvidos.filter((entity) => cleanText(entity.tipo) === "pessoa").length, 0),
     companies: scandals.reduce((sum, item) => sum + item.envolvidos.filter((entity) => cleanText(entity.tipo) === "empresa").length, 0),
     organs: scandals.reduce((sum, item) => sum + item.envolvidos.filter((entity) => cleanText(entity.tipo) === "orgao").length, 0),
-    money: scandals.reduce((sum, item) => sum + parseMoneyValue(item.valorEnvolvido), 0),
   };
 
   const queryTokens = tokenizeQuery(query);
@@ -653,10 +665,10 @@ export default function ScandalHomeExplorer() {
     const matchesSphere = filters.esfera === "all" || inferSphere(item) === filters.esfera;
     const matchesTheme = filters.tema === "all" || inferTheme(item) === filters.tema;
     const matchesOrg = filters.orgao === "all" || item.orgaosEnvolvidos.some((orgao) => cleanText(orgao) === cleanText(filters.orgao) || cleanText(orgao).includes(cleanText(filters.orgao)));
-    const matchesValue = matchesRange(parseMoneyValue(item.valorEnvolvido), filters.valor);
+    const matchesValue = filters.valor === "all" || (/\d/.test(item.valorEnvolvido || "") && matchesRange(parseMoneyValue(item.valorEnvolvido), filters.valor));
     const matchesInvolvedRange =
       filters.envolvidos === "all" ||
-      (filters.envolvidos === "1_5" && item.envolvidos.length <= 5) ||
+      (filters.envolvidos === "1_5" && item.envolvidos.length >= 1 && item.envolvidos.length <= 5) ||
       (filters.envolvidos === "6_10" && item.envolvidos.length >= 6 && item.envolvidos.length <= 10) ||
       (filters.envolvidos === "11_plus" && item.envolvidos.length >= 11);
     const matchesEntity =
@@ -695,6 +707,11 @@ export default function ScandalHomeExplorer() {
     return new Date(right.ultimaAtualizacao.split("/").reverse().join("-")).getTime() - new Date(left.ultimaAtualizacao.split("/").reverse().join("-")).getTime();
   });
 
+  const pageCount = Math.max(1, Math.ceil(sorted.length / pageSize));
+  const currentPage = Math.min(page, pageCount);
+  const visibleCases = sorted.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const activeFilterCount = Object.values(filters).filter((value) => value !== "all").length;
+
   const statusCounts = scandals.reduce<Record<string, number>>((accumulator, item) => {
     accumulator[item.status] = (accumulator[item.status] || 0) + 1;
     return accumulator;
@@ -702,7 +719,7 @@ export default function ScandalHomeExplorer() {
 
   const topFeed = [...scandals]
     .sort((left, right) => parseMoneyValue(right.valorEnvolvido) - parseMoneyValue(left.valorEnvolvido))
-    .slice(0, 4);
+    .slice(0, 2);
 
   const compareCases = compareIds.map((id) => scandals.find((item) => item.id === id)).filter(Boolean) as ScandalItem[];
 
@@ -734,12 +751,12 @@ export default function ScandalHomeExplorer() {
       <div className="rounded-2xl border border-border/70 bg-card/80 p-4 shadow-sm">
         <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
           <Filter className="h-4 w-4 text-primary" aria-hidden />
-          Filtros obrigatórios
+          Refinar resultados
         </div>
         <div className="mt-4 space-y-4">
           <div className="space-y-2">
-            <div className="text-xs font-semibold uppercase tracking-[0.22em] text-muted-foreground">Status</div>
-            <div className="grid grid-cols-1 gap-2">
+            <div className="text-sm font-semibold uppercase tracking-[0.22em] text-muted-foreground">Status</div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {[
                 { value: "all", label: "Todos" },
                 { value: "investigacao", label: "Em investigação" },
@@ -782,7 +799,7 @@ export default function ScandalHomeExplorer() {
       <div className="rounded-2xl border border-border/70 bg-card/80 p-4 shadow-sm">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <div className="text-xs uppercase tracking-[0.22em] text-muted-foreground">Busca rápida</div>
+            <div className="text-sm uppercase tracking-[0.22em] text-muted-foreground">Busca rápida</div>
             <p className="mt-1 text-sm text-muted-foreground">Termos, apelidos, órgãos, processo, data, valor, fase e documentos.</p>
           </div>
           <Sparkles className="h-5 w-5 text-primary" aria-hidden />
@@ -805,45 +822,53 @@ export default function ScandalHomeExplorer() {
 
   return (
     <section className="border-b border-border/40 bg-background" aria-labelledby="home-scandals-heading">
-      <div className="relative overflow-hidden border-b border-white/5 bg-gradient-to-b from-rose-950/20 via-background to-background py-16 lg:py-24">
-        <div className="absolute -left-24 top-0 h-72 w-72 rounded-full bg-rose-500/10 blur-3xl" />
+      <div className="home-hero relative overflow-hidden border-b border-white/5 pb-16 pt-10 lg:pb-20 lg:pt-14">
+        <div className="absolute -left-24 top-0 h-72 w-72 rounded-full bg-primary/5 blur-3xl" />
         <div className="absolute -right-20 top-24 h-72 w-72 rounded-full bg-primary/10 blur-3xl" />
 
-        <div className="relative mx-auto grid max-w-7xl gap-10 px-4 md:px-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(320px,0.8fr)] lg:items-end">
+        <div className="relative mx-auto grid max-w-[1536px] gap-10 px-4 md:px-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(320px,0.8fr)] lg:items-start">
           <div className="space-y-6">
-            <div className="inline-flex items-center gap-2 rounded-full border border-rose-500/20 bg-rose-500/10 px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.26em] text-rose-200">
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-rose-300" aria-hidden />
-              Investigação em tempo real
+            <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-4 py-2 text-xs font-semibold uppercase tracking-[0.22em] text-primary">
+              <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-hidden />
+              Acompanhamento de fontes públicas
             </div>
             <div className="space-y-4">
-              <h1 id="home-scandals-heading" className="max-w-4xl text-4xl font-black tracking-tight text-foreground sm:text-5xl lg:text-7xl">
-                Dossiês inteligentes de interesse público
+              <h1 id="home-scandals-heading" className="max-w-4xl text-4xl font-extrabold tracking-tight text-foreground sm:text-5xl lg:text-6xl">
+                Entenda os dados.<br /><span className="text-primary">Acompanhe o poder público.</span>
               </h1>
               <p className="max-w-3xl text-base leading-7 text-muted-foreground sm:text-lg lg:text-xl">
-                Entenda cada caso com resumo, linha do tempo, conexões, documentos, atores, órgãos, fluxo financeiro e explicações por IA.
+                Informação pública com contexto. Explore documentos, acompanhe decisões e conheça as fontes por trás de cada registro.
               </p>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <form onSubmit={(event) => { event.preventDefault(); document.getElementById("explorer")?.scrollIntoView({ behavior: "smooth" }); }} className="flex max-w-2xl items-center gap-3 rounded-2xl border border-white/15 bg-secondary/40 p-2 shadow-xl shadow-black/10">
+              <Search className="ml-3 h-5 w-5 shrink-0 text-primary" aria-hidden />
+              <label htmlFor="home-search" className="sr-only">Buscar nos registros</label>
+              <input id="home-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Busque um tema, órgão ou operação…" className="min-w-0 flex-1 bg-transparent py-3 text-sm outline-none placeholder:text-muted-foreground" />
+              <Button type="submit" className="rounded-xl px-4 sm:px-6">Buscar <ArrowRight className="ml-2 hidden h-4 w-4 sm:block" aria-hidden /></Button>
+            </form>
+            <p className="max-w-2xl text-xs leading-5 text-muted-foreground">Coleta automática sujeita a revisão. Uma citação não comprova irregularidade ou responsabilidade.</p>
+
+            <div className="home-metrics grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
               <div className="rounded-2xl border border-border/60 bg-card/70 p-4">
-                <div className="text-xs uppercase tracking-[0.22em] text-muted-foreground">Casos monitorados</div>
+                <div className="text-sm uppercase tracking-[0.22em] text-muted-foreground">Registros coletados</div>
                 <div className="mt-2 text-2xl font-black">{totals.cases}</div>
-                <div className="mt-1 text-xs text-muted-foreground">Cobertura consolidada por escândalo</div>
+                <div className="mt-1 text-xs text-muted-foreground">Publicações sujeitas a revisão e agrupamento</div>
               </div>
               <div className="rounded-2xl border border-border/60 bg-card/70 p-4">
-                <div className="text-xs uppercase tracking-[0.22em] text-muted-foreground">Documentos indexados</div>
+                <div className="text-sm uppercase tracking-[0.22em] text-muted-foreground">Fontes referenciadas</div>
                 <div className="mt-2 text-2xl font-black">{totals.docs}</div>
-                <div className="mt-1 text-xs text-muted-foreground">Com origem e resumo por IA</div>
+                <div className="mt-1 text-xs text-muted-foreground">Links distintos nas referências coletadas</div>
               </div>
               <div className="rounded-2xl border border-border/60 bg-card/70 p-4">
-                <div className="text-xs uppercase tracking-[0.22em] text-muted-foreground">Pessoas mapeadas</div>
-                <div className="mt-2 text-2xl font-black">{totals.people}</div>
-                <div className="mt-1 text-xs text-muted-foreground">Com papéis e fontes declaradas</div>
+                <div className="text-sm uppercase tracking-[0.22em] text-muted-foreground">Menções a pessoas</div>
+                <div className="mt-2 text-2xl font-black">{totals.people || "Não consolidado"}</div>
+                <div className="mt-1 text-xs text-muted-foreground">Menções cadastradas; podem repetir pessoas</div>
               </div>
               <div className="rounded-2xl border border-border/60 bg-card/70 p-4">
-                <div className="text-xs uppercase tracking-[0.22em] text-muted-foreground">Fluxo financeiro</div>
-                <div className="mt-2 text-2xl font-black">{totals.money > 0 ? `R$ ${new Intl.NumberFormat("pt-BR").format(totals.money)}` : "—"}</div>
-                <div className="mt-1 text-xs text-muted-foreground">Soma estimada dos casos listados</div>
+                <div className="text-sm uppercase tracking-[0.22em] text-muted-foreground">Valores financeiros</div>
+                <div className="mt-2 text-2xl font-black">Não consolidados</div>
+                <div className="mt-1 text-xs text-muted-foreground">Estimativas, bloqueios e apreensões exigem classificação antes de qualquer soma</div>
               </div>
             </div>
 
@@ -878,11 +903,11 @@ export default function ScandalHomeExplorer() {
             </div>
           </div>
 
-          <div className="rounded-[1.75rem] border border-border/70 bg-card/80 p-5 shadow-2xl shadow-rose-950/20 backdrop-blur-sm">
+          <div className="rounded-[1.75rem] border border-border/70 bg-card/80 p-5 shadow-2xl shadow-black/20 backdrop-blur-sm">
             <div className="flex items-center justify-between gap-4">
               <div>
-                <div className="text-xs uppercase tracking-[0.22em] text-muted-foreground">Radar vivo</div>
-                <div className="mt-1 text-lg font-semibold">Casos quentes e atualizações</div>
+                <div className="text-sm uppercase tracking-[0.22em] text-muted-foreground">Em acompanhamento</div>
+                <div className="mt-1 text-lg font-semibold">Publicações em destaque</div>
               </div>
               <div className="rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-200">
                 {loading ? "carregando" : `${sorted.length} visíveis`}
@@ -905,7 +930,7 @@ export default function ScandalHomeExplorer() {
                       <div>
                         <div className="flex items-center gap-2">
                           <span className={cn("h-2 w-2 rounded-full", statusMeta.dot)} aria-hidden />
-                          <span className="text-xs uppercase tracking-[0.22em] text-muted-foreground">{statusMeta.label}</span>
+                          <span className="text-sm uppercase tracking-[0.22em] text-muted-foreground">{statusMeta.label}</span>
                         </div>
                         <div className="mt-2 text-sm font-semibold text-foreground group-hover:text-primary">{item.titulo}</div>
                       </div>
@@ -928,11 +953,11 @@ export default function ScandalHomeExplorer() {
         </div>
       </div>
 
-      <div id="explorer" className="mx-auto max-w-7xl px-4 py-10 md:px-6 md:py-14">
+      <div id="explorer" className="mx-auto max-w-[1536px] px-4 py-10 md:px-6 md:py-14">
         <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <div className="text-xs font-semibold uppercase tracking-[0.22em] text-muted-foreground">Busca de verdade</div>
-            <h2 className="mt-2 text-2xl font-bold md:text-3xl">Filtre por nome, órgão, valor, processo, documento, data ou narrativa</h2>
+            <div className="text-sm font-semibold uppercase tracking-[0.22em] text-muted-foreground">Explore a base</div>
+            <h2 className="mt-2 text-2xl font-bold md:text-3xl">Encontre a informação que procura</h2>
             <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">
               A busca considera nome do caso, apelidos, órgão, político, empresa, operação, cidade, estado, tipo de fraude, valor estimado, fase processual, documento, processo e data.
             </p>
@@ -950,7 +975,7 @@ export default function ScandalHomeExplorer() {
           </div>
         </div>
 
-        <div className="mb-6 grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto_auto] lg:items-center">
+        <div className="mb-6 grid min-w-0 gap-3 md:grid-cols-[minmax(0,1fr)_auto] xl:grid-cols-[minmax(0,1fr)_auto_240px_auto] xl:items-end">
           <div className="relative">
             <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
             <input
@@ -962,26 +987,12 @@ export default function ScandalHomeExplorer() {
             />
           </div>
 
-          <Button variant="outline" size="lg" className="h-14 gap-2 px-5 lg:hidden" onClick={() => setFiltersOpen(true)}>
+          <Button variant="outline" size="lg" className="h-14 gap-2 px-5" onClick={() => setFiltersOpen(true)}>
             <Filter className="h-4 w-4" aria-hidden />
-            Filtros
+            Filtros {activeFilterCount > 0 ? `(${activeFilterCount})` : ""}
           </Button>
 
-          <div className="flex items-center gap-2 rounded-2xl border border-border/70 bg-card/80 p-1 shadow-sm">
-            {SORT_OPTIONS.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                onClick={() => setSortMode(option.value)}
-                className={cn(
-                  "rounded-xl px-3 py-2 text-xs font-semibold transition",
-                  sortMode === option.value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-secondary/40 hover:text-foreground",
-                )}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
+          <FilterField label="Ordenar por" value={sortMode} onChange={(value) => setSortMode(value as SortMode)} options={SORT_OPTIONS} />
 
           <Tabs value={viewMode} onValueChange={(value) => setViewMode(value as ViewMode)} className="justify-self-start lg:justify-self-end">
             <TabsList className="h-12 rounded-2xl border border-border/70 bg-card/80 p-1">
@@ -997,41 +1008,40 @@ export default function ScandalHomeExplorer() {
           </Tabs>
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-[minmax(300px,340px)_minmax(0,1fr)]">
-          <aside className="hidden lg:block">{filterPanel}</aside>
+        <div className="min-w-0">
 
-          <div className="space-y-6">
+          <div className="min-w-0 space-y-6">
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
               <Card className="border-border/60 bg-card/80 p-4">
-                <div className="text-xs uppercase tracking-[0.22em] text-muted-foreground">Resultados</div>
+                <div className="text-sm uppercase tracking-[0.22em] text-muted-foreground">Resultados</div>
                 <div className="mt-2 text-2xl font-black">{sorted.length}</div>
                 <div className="mt-1 text-xs text-muted-foreground">Casos que atendem aos critérios</div>
               </Card>
               <Card className="border-border/60 bg-card/80 p-4">
-                <div className="text-xs uppercase tracking-[0.22em] text-muted-foreground">Órgãos cobertos</div>
+                <div className="text-sm uppercase tracking-[0.22em] text-muted-foreground">Órgãos cobertos</div>
                 <div className="mt-2 text-2xl font-black">{allOrgans.length}</div>
                 <div className="mt-1 text-xs text-muted-foreground">PF, MPF, STF, COAF e mais</div>
               </Card>
               <Card className="border-border/60 bg-card/80 p-4">
-                <div className="text-xs uppercase tracking-[0.22em] text-muted-foreground">Pontos de conexão</div>
+                <div className="text-sm uppercase tracking-[0.22em] text-muted-foreground">Pontos de conexão</div>
                 <div className="mt-2 text-2xl font-black">{totals.people + totals.companies + totals.organs}</div>
                 <div className="mt-1 text-xs text-muted-foreground">Entidades para grafo e rede</div>
               </Card>
               <Card className="border-border/60 bg-card/80 p-4">
-                <div className="text-xs uppercase tracking-[0.22em] text-muted-foreground">Status dominantes</div>
+                <div className="text-sm uppercase tracking-[0.22em] text-muted-foreground">Status dominantes</div>
                 <div className="mt-2 text-2xl font-black">{Object.keys(statusCounts).length}</div>
                 <div className="mt-1 text-xs text-muted-foreground">Ciclo processual e investigativo</div>
               </Card>
             </div>
 
             {viewMode === "cards" ? (
-              <div className="grid gap-5 xl:grid-cols-2">
+              <div aria-label="Resultados da busca" className="grid min-w-0 gap-5 md:grid-cols-2 2xl:grid-cols-3">
                 {loading ? (
                   Array.from({ length: 4 }).map((_, index) => (
                     <Card key={index} className="h-96 animate-pulse border-border/60 bg-card/70" />
                   ))
                 ) : sorted.length > 0 ? (
-                  sorted.map((caseItem) => (
+                  visibleCases.map((caseItem) => (
                     <CaseCard
                       key={caseItem.id}
                       caseItem={caseItem}
@@ -1070,7 +1080,7 @@ export default function ScandalHomeExplorer() {
                         </TableCell>
                       </TableRow>
                     ) : sorted.length > 0 ? (
-                      sorted.map((caseItem) => {
+                      visibleCases.map((caseItem) => {
                         const statusMeta = getStatusMeta(caseItem.status);
                         const temperature = getTemperature(caseItem);
                         const complexity = getComplexityLabel(getComplexityScore(caseItem));
@@ -1124,11 +1134,19 @@ export default function ScandalHomeExplorer() {
               </Card>
             )}
 
+            {!loading && sorted.length > 0 && <nav aria-label="Paginação dos resultados" className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-card p-4">
+              <p role="status" className="text-base text-muted-foreground">{(currentPage - 1) * pageSize + 1}–{Math.min(currentPage * pageSize, sorted.length)} de {sorted.length} registros · Página {currentPage} de {pageCount}</p>
+              <div className="flex gap-3">
+                <Button variant="outline" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>Anterior</Button>
+                <Button variant="outline" disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)}>Próxima</Button>
+              </div>
+            </nav>}
+
             {compareCases.length > 0 ? (
               <Card className="border-border/60 bg-card/80 p-5">
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                   <div>
-                    <div className="text-xs uppercase tracking-[0.22em] text-muted-foreground">Comparação rápida</div>
+                    <div className="text-sm uppercase tracking-[0.22em] text-muted-foreground">Comparação rápida</div>
                     <h3 className="mt-1 text-xl font-bold">{compareCases.length === 2 ? "Dois casos lado a lado" : "Caso selecionado para comparação"}</h3>
                   </div>
                   <Button variant="outline" size="sm" onClick={() => setCompareIds([])}>
@@ -1143,7 +1161,7 @@ export default function ScandalHomeExplorer() {
                         <div className="flex items-center justify-between gap-3">
                           <div>
                             <div className="text-sm font-semibold">{item.titulo}</div>
-                            <div className="text-xs text-muted-foreground">{item.subtitulo}</div>
+                            <div className="text-sm text-muted-foreground">{item.subtitulo}</div>
                           </div>
                           <Badge variant="outline" className={cn("text-xs", temperature.color)}>
                             {temperature.label}
@@ -1151,19 +1169,19 @@ export default function ScandalHomeExplorer() {
                         </div>
                         <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
                           <div className="rounded-xl border border-border/60 bg-secondary/20 p-3">
-                            <div className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Valor</div>
+                            <div className="text-sm uppercase tracking-[0.2em] text-muted-foreground">Valor</div>
                             <div className="mt-1 font-semibold">{formatValue(item.valorEnvolvido)}</div>
                           </div>
                           <div className="rounded-xl border border-border/60 bg-secondary/20 p-3">
-                            <div className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Envolvidos</div>
+                            <div className="text-sm uppercase tracking-[0.2em] text-muted-foreground">Envolvidos</div>
                             <div className="mt-1 font-semibold">{item.envolvidos.length}</div>
                           </div>
                           <div className="rounded-xl border border-border/60 bg-secondary/20 p-3">
-                            <div className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Documentos</div>
+                            <div className="text-sm uppercase tracking-[0.2em] text-muted-foreground">Documentos</div>
                             <div className="mt-1 font-semibold">{item.documentos.length}</div>
                           </div>
                           <div className="rounded-xl border border-border/60 bg-secondary/20 p-3">
-                            <div className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Eventos</div>
+                            <div className="text-sm uppercase tracking-[0.2em] text-muted-foreground">Eventos</div>
                             <div className="mt-1 font-semibold">{item.timeline.length}</div>
                           </div>
                         </div>
@@ -1185,7 +1203,7 @@ export default function ScandalHomeExplorer() {
             <Card className="border-border/60 bg-card/80 p-5">
               <div className="flex items-center justify-between gap-4">
                 <div>
-                  <div className="text-xs uppercase tracking-[0.22em] text-muted-foreground">Atualizações ao vivo</div>
+                  <div className="text-sm uppercase tracking-[0.22em] text-muted-foreground">Últimas coletas</div>
                   <h3 className="mt-1 text-xl font-bold">Mudanças recentes e pontos em movimento</h3>
                 </div>
                 <MapPinned className="h-5 w-5 text-primary" aria-hidden />
@@ -1195,7 +1213,7 @@ export default function ScandalHomeExplorer() {
                   <div key={item.id} className="rounded-2xl border border-border/60 bg-background/50 p-4">
                     <div className="flex items-center justify-between gap-3">
                       <div className="text-sm font-semibold">{item.titulo}</div>
-                      <Badge variant="outline" className="text-xs">
+                      <Badge variant="outline" className="text-sm">
                         {item.ultimaAtualizacao}
                       </Badge>
                     </div>
@@ -1225,6 +1243,10 @@ export default function ScandalHomeExplorer() {
             </SheetDescription>
           </SheetHeader>
           <div className="mt-6">{filterPanel}</div>
+          <div className="sticky bottom-0 mt-5 flex gap-3 border-t border-border bg-background py-4">
+            <Button className="flex-1" onClick={() => { setFiltersOpen(false); document.getElementById("explorer")?.scrollIntoView({ behavior: "smooth" }); }}>Ver {sorted.length} resultados</Button>
+            <Button variant="outline" onClick={clearFilters}>Limpar</Button>
+          </div>
         </SheetContent>
       </Sheet>
     </section>

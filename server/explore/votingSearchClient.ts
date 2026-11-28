@@ -6,7 +6,7 @@ export const votingSearchClient = {
       (item) =>
         Boolean(item.resultadoVotacao) ||
         Boolean(item.votacao?.resultado) ||
-        item.eventosRelevantes.some((event) => event.tipo.toLowerCase().includes("vota")),
+        (item.eventosRelevantes ?? []).some((event) => event.tipo?.toLowerCase().includes("vota")),
     );
   },
 };

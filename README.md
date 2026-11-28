@@ -1,6 +1,24 @@
 # TRANSPARENCIABR - Documentacao Completa Unificada
 
+## Economia: fontes e análise diária
+
+Execute `pnpm db:pg:migrate` antes de iniciar a versão com o painel novo. `pnpm economy:refresh` consulta as sete séries oficiais e prepara a edição do dia. Com o servidor ativo, o worker verifica a necessidade de atualização a cada 15 minutos: fontes a cada três horas e uma análise por dia, no calendário de São Paulo. Os períodos mensais e trimestrais continuam respeitando a publicação de cada instituição.
+
+A geração usa `GOOGLE_GEMINI_API_KEY` apenas no servidor. Também aceita `OPENROUTER_API_KEY` e `OPENROUTER_MODEL`; quando a chave está presente e o modelo fica vazio, o catálogo do OpenRouter é ordenado por custo e os modelos gratuitos são escolhidos primeiro, seguidos pelo mais barato. Como referência de fallback pago, usamos `openai/gpt-oss-20b`; a seleção normal continua baseada no preço ao vivo, podendo escolher `mistralai/mistral-nemo`, Qwen, GLM, DeepSeek ou outro modelo mais barato disponível. `ECONOMY_AI_MODEL` é opcional para Gemini. Após corrigir uma credencial, `pnpm economy:refresh --force-ai` permite regenerar a edição atual. Sem acesso ao provedor, a página identifica explicitamente a análise por regras. Não há orçamento estimado nem promessa de resultado sem evidência.
+
+O painel permite consultar as últimas 30 edições armazenadas, com os dados usados em cada uma. A regeneração explícita substitui a edição do mesmo dia. Detalhes, limites e verificação em [reports/economia-revisao-2026-11-19.md](reports/economia-revisao-2026-11-19.md).
+
+Os endpoints administrativos exigem sessão autenticada com papel `admin`. O painel não aceita tokens administrativos enviados pelo navegador.
+
 Este documento e a referencia unica do projeto para produto, engenharia, operacao e colaboracao.
+
+### PostgreSQL local
+
+Com o Docker Desktop ativo, execute `docker compose up -d postgres` e aguarde o healthcheck. Ajuste `POSTGRES_PASSWORD` no `docker-compose.yml` e a mesma senha em `POSTGRES_URL` antes de usar um banco novo. Depois rode `pnpm db:pg:migrate`.
+
+O endpoint `GET /api/health` pode ser usado pelo provedor de hospedagem: responde `200` quando aplicação e PostgreSQL estão disponíveis e `503` quando o banco está degradado. A resposta não inclui detalhes de conexão.
+
+O workflow de CI em `.github/workflows/ci.yml` executa instalação congelada, `pnpm typecheck`, `pnpm test` e `pnpm build` em cada push para `main`/`master` e em pull requests.
 
 ## 1. O que e o projeto
 
@@ -35,7 +53,7 @@ Arquitetura em alto nivel:
 
 Pre-requisitos:
 
-- Node.js 20+.
+- Node.js 22.12+ (ambiente validado com Node 26).
 - Corepack habilitado.
 - PostgreSQL (recomendado para ambiente real de dev).
 - Redis opcional.
@@ -106,21 +124,13 @@ corepack pnpm typecheck
 corepack pnpm test
 ```
 
-## 8. Login para testes
+## 8. Autenticação
 
-Credencial administrativa de desenvolvimento (fallback no backend):
+O login administrativo fixo e os tokens de teste foram removidos. Cadastros usam senhas com scrypt e salt individual. As sessões têm tokens aleatórios, hash no banco, expiração em 12 horas e revogação em `/api/auth/logout`. Senhas antigas em texto puro não são aceitas e precisam de redefinição por um administrador. Não há administrador ou senha padrão.
 
-- Email: `admin@transbrasil.org`
-- Senha: `admin123`
+Rotas de infraestrutura, enriquecimento, reindexação e recálculo exigem uma sessão de usuário com `role=admin`, verificada no banco. O papel mostrado no navegador não concede privilégios.
 
-Referencia da regra:
-
-- [server/routes/auth.ts](server/routes/auth.ts)
-
-Importante:
-
-- Este login e apenas para dev/teste.
-- O modulo atual de auth e mock e usa senha sem hash para fluxo local.
+O arquivo `.env` permanece local e foi retirado do índice Git. Use `.env.example` como referência. Se chaves reais já foram versionadas, elas precisam de rotação no provedor; retirar o arquivo não remove seu histórico.
 
 ## 9. Como usar (fluxo rapido)
 
@@ -337,3 +347,39 @@ Falha de resumo IA:
 - Setup tecnico e comandos: [README.md](README.md)
 - Entrada de rotas frontend: [client/App.tsx](client/App.tsx)
 - Entrada de rotas backend: [server/index.ts](server/index.ts)
+
+## Auditoria de atualização — 19/11/2026
+
+As correções e limitações estão em [reports/atualizacao-2026-11-19.md](reports/atualizacao-2026-11-19.md). Execute `pnpm data:audit` para gerar um inventário do banco com contagens, fontes e datas reais de coleta. O resultado é salvo em `reports/data-audit.json`.
+
+`pnpm check` executa TypeScript, testes e build. `pnpm audit` consulta vulnerabilidades conhecidas nas dependências. Importações são manuais; a atualização desta execução não cria garantia de sincronização contínua.
+
+O frontend usa a porta 8080. O backend usa `API_PORT` (padrão 3001); neste ambiente foi configurado 3005 para evitar conflito com outro projeto. O proxy Vite lê a mesma configuração. O servidor de desenvolvimento fica restrito a 127.0.0.1.
+
+Dados demonstrativos de escândalos ficam desativados por padrão. Fontes oficiais e registros eleitorais exigem análise de período e identidade: eleito não significa em exercício, notícia não significa condenação e data de coleta não é data do fato.
+
+## Receitas eleitorais e ALMG
+
+`pnpm db:pg:import:tse:donations:2024` e `pnpm db:pg:import:tse:donations:2026` importam receitas para as candidaturas TSE já presentes no banco do mesmo ano. O coletor consulta intervalos HTTP do ZIP oficial, processa CSV em fluxo e grava um snapshot em transação. Não soma o consolidado nacional com as partições estaduais nem mistura receitas com doadores originários. Valores são agregados em centavos, incluindo itens estimáveis. O identificador de uma receita pode aparecer em vários itens; esses itens são preservados. Os relatórios ficam em `reports/tse-donations-ANO.json`.
+
+`pnpm db:pg:import:assemblies:mg` importa os deputados em exercício pela API v2 da ALMG. Cada perfil usa o identificador oficial, com slug `almg-ID`; nenhum vínculo com um registro TSE é criado por semelhança de nome. A coleta valida os 77 registros da execução inicial antes de atualizar o banco em uma transação. A quantidade não é fixa no código. O Amazonas também foi integrado na continuação seguinte; as demais assembleias continuam pendentes. Solicitar uma UF sem coletor retorna erro explícito.
+
+O inventário atualizado está em `reports/data-audit.json`; os detalhes desta continuação estão em `reports/continuacao-2026-11-19.md`.
+
+## Contratos, registros judiciais e Amazonas
+
+O catálogo do PNCP está disponível em `/contratos`. Execute `pnpm db:pg:import:pncp [data-inicial] [data-final]`, com datas ISO e intervalo máximo de 31 dias. Os dados são contratos publicados; não são automaticamente classificados como irregularidades ou ligados a políticos. `pnpm db:pg:import:assemblies:am` importa a seleção de parlamentares ativos e mandatos atuais da API SAPL da ALEAM.
+
+O DataJud exige `DATAJUD_API_KEY` apenas no servidor e referências documentais oficiais já revisadas. Não há busca por nome de parte nem geração automática de acusações. Use `pnpm data:register-references arquivo.json` para registrar uma revisão real antes de `pnpm db:pg:import:datajud`. O módulo societário simulado foi removido.
+
+Consulte [reports/correcao-fontes-2026-11-19.md](reports/correcao-fontes-2026-11-19.md) para cobertura, regras de associação, formato das referências e pendências.
+
+
+### Evidências oficiais detalhadas da Câmara
+
+Após `pnpm db:pg:migrate`, execute `pnpm db:pg:import:camara-activity 2026` para snapshots de CEAP, presença em eventos PLEN encerrados e ocupações declaradas. `pnpm db:pg:import:camara-history` atualiza observações institucionais e partidárias por ID oficial. O ano é explícito e os comandos não agendam atualização automática. Consulte `reports/lacunas-integradas-2026-11-19.md` para regras, limitações e rastreabilidade.
+
+
+### Complementos do Senado e assembleias
+
+`pnpm db:pg:import:senado-profiles` importa biografia e registros institucionais por código parlamentar. `pnpm db:pg:import:senado-expenses 2026` importa reembolsos CEAPS com período e hash do arquivo. As importações ALMG/ALEAM também materializam atividades profissionais declaradas no painel de evidências. Consulte `reports/continuacao-senado-assembleias-2026-11-19.md` para cobertura e limites. As fontes e a coleta são explícitas; comandos não criam agendamento automático.

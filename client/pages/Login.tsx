@@ -28,9 +28,6 @@ export default function Login() {
         throw new Error(data.error || "E-mail ou senha incorretos.");
       }
 
-      if (data.token) {
-        localStorage.setItem("authToken", data.token);
-      }
       if (data.user) {
         localStorage.setItem("authUser", JSON.stringify(data.user));
       }

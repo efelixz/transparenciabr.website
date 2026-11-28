@@ -24,7 +24,12 @@ dist-ssr
 *.sw?
 
 .config/
-!.env
+.env
+.env.*
+!.env.example
 *.sqlite
 .codex-dev*.log
 package-lock.json
+
+.cache/
+.planning/

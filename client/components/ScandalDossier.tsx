@@ -1,3 +1,4 @@
+import { useSearchParams } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -339,22 +340,7 @@ function buildFallbackSections(caseItem: ScandalCaseDetail): ScandalSectionsResp
   const entities = (caseItem.envolvidos || []).map((entity, index) => normalizeEntity(entity, index));
   const timeline = (caseItem.timeline || []).map((event, index) => normalizeTimelineItem(event, index, caseItem));
   const documents = (caseItem.documentos || []).map((document, index) => normalizeDocument(document, index, caseItem));
-  const firstEntity = entities[0];
-  const moneyFlow: ScandalMoneyFlowStep[] = Array.isArray(caseItem.fluxoFinanceiro) && caseItem.fluxoFinanceiro.length > 0
-    ? caseItem.fluxoFinanceiro
-    : [
-        {
-          id: `${caseItem.id}-flow-1`,
-          origem: caseItem.orgaosEnvolvidos[0] || "Origem pública",
-          intermediario: firstEntity?.nome || null,
-          destino: caseItem.titulo,
-          valor: caseItem.valorEnvolvido,
-          data: caseItem.ultimaAtualizacao,
-          tipo: "desvio",
-          observacoes: "Trajeto consolidado a partir da narrativa central do caso.",
-          ativoAdquirido: "Ativo ou vantagem vinculada ao dossiê",
-        },
-      ];
+  const moneyFlow: ScandalMoneyFlowStep[] = Array.isArray(caseItem.fluxoFinanceiro) ? caseItem.fluxoFinanceiro : [];
 
   const graphNodes: ScandalGraphNode[] = [
     { id: `case:${caseItem.id}`, label: caseItem.titulo, kind: "case", group: "caso", size: 22, status: caseItem.status },
@@ -393,13 +379,13 @@ function buildFallbackSections(caseItem: ScandalCaseDetail): ScandalSectionsResp
   ];
 
   const graphLinks: ScandalGraphLink[] = [
-    ...entities.map((entity) => ({
+    ...entities.map<ScandalGraphLink>((entity) => ({
       source: `case:${caseItem.id}`,
       target: `entity:${entity.id}`,
       relation: "ligado a",
       label: entity.papel,
-      kind: entity.tipo === "empresa" ? "financa" : "institucional",
-      confirmacao: entity.statusJuridico === "confirmado" ? "confirmado" : entity.statusJuridico === "contestado" ? "contestado" : "investigado",
+      kind: entity.tipo === "empresa" ? "financa" as const : "institucional" as const,
+      confirmacao: entity.statusJuridico === "confirmado" ? "confirmado" as const : entity.statusJuridico === "contestado" ? "contestado" as const : "investigado" as const,
       temporalidade: caseItem.ultimaAtualizacao,
     })),
     ...documents.slice(0, 8).map((document) => ({
@@ -407,8 +393,8 @@ function buildFallbackSections(caseItem: ScandalCaseDetail): ScandalSectionsResp
       target: `doc:${document.id}`,
       relation: "citado em",
       label: document.tipo,
-      kind: "juridico",
-      confirmacao: "confirmado",
+      kind: "juridico" as const,
+      confirmacao: "confirmado" as const,
       temporalidade: document.data,
     })),
     ...timeline.slice(0, 8).map((event, index) => ({
@@ -416,8 +402,8 @@ function buildFallbackSections(caseItem: ScandalCaseDetail): ScandalSectionsResp
       target: `event:${index}`,
       relation: "gerou",
       label: event.tipo,
-      kind: "temporal",
-      confirmacao: "confirmado",
+      kind: "temporal" as const,
+      confirmacao: "confirmado" as const,
       temporalidade: event.data,
     })),
     ...moneyFlow.map((step, index) => ({
@@ -425,8 +411,8 @@ function buildFallbackSections(caseItem: ScandalCaseDetail): ScandalSectionsResp
       target: `flow:${index}`,
       relation: step.tipo,
       label: step.tipo,
-      kind: "financa",
-      confirmacao: "investigado",
+      kind: "financa" as const,
+      confirmacao: "investigado" as const,
       temporalidade: step.data || caseItem.ultimaAtualizacao,
     })),
   ];
@@ -542,7 +528,12 @@ function buildFallbackSections(caseItem: ScandalCaseDetail): ScandalSectionsResp
 }
 
 export default function ScandalDossier({ caseItem }: ScandalDossierProps) {
+  const [searchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState("overview");
+  useEffect(() => {
+    const tab = searchParams.get("aba");
+    if (tab === "graph") setActiveTab("graph");
+  }, [searchParams]);
   const [sections, setSections] = useState<ScandalSectionsResponse>(() => buildFallbackSections(caseItem));
   const [loading, setLoading] = useState(true);
   const [timelineFilters, setTimelineFilters] = useState<string[]>([]);
@@ -582,7 +573,7 @@ export default function ScandalDossier({ caseItem }: ScandalDossierProps) {
   useEffect(() => {
     let active = true;
     setLoading(true);
-    fetch(`/api/scandals/${caseItem.id}/sections`)
+    authenticatedFetch(`/api/scandals/${caseItem.id}/sections`)
       .then((response) => (response.ok ? response.json() : Promise.reject(new Error("falha ao carregar seções"))))
       .then((data: ScandalSectionsResponse) => {
         if (!active) return;
@@ -604,7 +595,7 @@ export default function ScandalDossier({ caseItem }: ScandalDossierProps) {
 
   useEffect(() => {
     let active = true;
-    fetch(`/api/scandals/${caseItem.id}/geography`)
+    authenticatedFetch(`/api/scandals/${caseItem.id}/geography`)
       .then((response) => (response.ok ? response.json() : Promise.reject(new Error("geography unavailable"))))
       .then((payload) => {
         if (!active) return;
@@ -649,7 +640,7 @@ export default function ScandalDossier({ caseItem }: ScandalDossierProps) {
     setQuizAnswers({});
     setQuizSubmitted(false);
 
-    fetch(`/api/scandals/${caseItem.id}/learning-progress?userId=${encodeURIComponent(userId)}`)
+    authenticatedFetch(`/api/scandals/${caseItem.id}/learning-progress?userId=${encodeURIComponent(userId)}`)
       .then((response) => (response.ok ? response.json() : Promise.reject(new Error("no progress"))))
       .then((payload) => {
         if (!payload) return;
@@ -684,7 +675,7 @@ export default function ScandalDossier({ caseItem }: ScandalDossierProps) {
       updatedAt: new Date().toISOString(),
     });
 
-    fetch(`/api/scandals/${caseItem.id}/learning-progress`, {
+    authenticatedFetch(`/api/scandals/${caseItem.id}/learning-progress`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -714,7 +705,7 @@ export default function ScandalDossier({ caseItem }: ScandalDossierProps) {
 
   function trackFeatureEvent(feature: "replay" | "semantic" | "learning", action: string) {
     const userId = learningUserId || "anon";
-    fetch(`/api/scandals/${caseItem.id}/feature-events`, {
+    authenticatedFetch(`/api/scandals/${caseItem.id}/feature-events`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -2208,4 +2199,9 @@ function EvidenceCard({ item, tone }: { item: ScandalEvidenceItem; tone: "emeral
       <p className="mt-2 text-xs text-muted-foreground">Fonte: {item.fonte}</p>
     </Card>
   );
+}
+
+function authenticatedFetch(input: RequestInfo | URL, init?: RequestInit) {
+  const headers = new Headers(init?.headers);
+  return fetch(input, { ...init, headers });
 }

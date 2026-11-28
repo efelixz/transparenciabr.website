@@ -28,7 +28,7 @@ export function getPgPool() {
     ssl:
       process.env.POSTGRES_SSL === "true"
         ? {
-            rejectUnauthorized: process.env.POSTGRES_SSL_REJECT_UNAUTHORIZED === "true",
+            rejectUnauthorized: process.env.POSTGRES_SSL_REJECT_UNAUTHORIZED !== "false",
           }
         : false,
   });

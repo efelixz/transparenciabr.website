@@ -132,7 +132,7 @@ export const ScoringCard: React.FC<ScoringCardProps> = ({ slug, onRefresh }) => 
   const loadScore = async () => {
     try {
       setLoading(true);
-      const res = await fetch(`/api/politicos/${slug}/score`);
+      const res = await authenticatedFetch(`/api/politicos/${slug}/score`);
 
       if (!res.ok) {
         if (res.status === 404) {
@@ -179,7 +179,7 @@ export const ScoringCard: React.FC<ScoringCardProps> = ({ slug, onRefresh }) => 
 
   const loadAudit = async () => {
     try {
-      const res = await fetch(`/api/politicos/${slug}/score/audit`);
+      const res = await authenticatedFetch(`/api/politicos/${slug}/score/audit`);
       if (res.ok) {
         const data = await res.json();
         setAudit(data.data);
@@ -192,7 +192,7 @@ export const ScoringCard: React.FC<ScoringCardProps> = ({ slug, onRefresh }) => 
   const handleRecalculate = async () => {
     try {
       setIsRecalculating(true);
-      const res = await fetch(`/api/politicos/${slug}/score/recalculate`, {
+      const res = await authenticatedFetch(`/api/politicos/${slug}/score/recalculate`, {
         method: "POST",
       });
 
@@ -568,3 +568,8 @@ export const ScoringCard: React.FC<ScoringCardProps> = ({ slug, onRefresh }) => 
 };
 
 export default ScoringCard;
+
+function authenticatedFetch(input: RequestInfo | URL, init?: RequestInit) {
+  const headers = new Headers(init?.headers);
+  return fetch(input, { ...init, headers });
+}

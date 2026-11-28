@@ -1,0 +1,43 @@
+{
+  "collectedAt": "2026-11-19T18:47:33.518Z",
+  "year": 2026,
+  "profiles": 513,
+  "counts": {
+    "expenses": 122386,
+    "attendance": 38658,
+    "work": 1788
+  },
+  "closedPlenaryEvents": 183,
+  "files": [
+    {
+      "url": "https://www.camara.leg.br/cotas/Ano-2026.csv.zip",
+      "sha256": "963a0e665931b3bc045a81b61f108a5963cc0ffc4df36bbdfdcdbbd69ad654e2",
+      "modified": "Wed, 18 Nov 2026 06:34:22 GMT"
+    },
+    {
+      "url": "https://dadosabertos.camara.leg.br/arquivos/eventosPresencaDeputados/csv/eventosPresencaDeputados-2026.csv",
+      "sha256": "11dadc4771e2e7a1bf1e0ff4fa0604527e1b43d759db85e20aa7caffaa182021",
+      "modified": "Thu, 19 Nov 2026 03:45:44 GMT"
+    },
+    {
+      "url": "https://dadosabertos.camara.leg.br/arquivos/eventos/csv/eventos-2026.csv",
+      "sha256": "e9d6014da51e7e0133ba3252347a8239eb2b3b9531376f5e208e58a2c058fb56",
+      "modified": "Thu, 19 Nov 2026 03:35:12 GMT"
+    },
+    {
+      "url": "https://dadosabertos.camara.leg.br/arquivos/eventosOrgaos/csv/eventosOrgaos-2026.csv",
+      "sha256": "a15eddd5f55dc92635c3119ce68b2ebb0586006b939472257fceb56e06e635c4",
+      "modified": "Thu, 19 Nov 2026 03:40:04 GMT"
+    },
+    {
+      "url": "https://dadosabertos.camara.leg.br/arquivos/deputadosOcupacoes/csv/deputadosOcupacoes.csv",
+      "sha256": "ba26aa09d3285c0567f22c97c321a79e4a0d1bae56ea47780a34e03cf19c1771",
+      "modified": "Thu, 19 Nov 2026 04:05:04 GMT"
+    },
+    {
+      "url": "https://dadosabertos.camara.leg.br/arquivos/deputadosProfissoes/csv/deputadosProfissoes.csv",
+      "sha256": "2855a9ee997894456b0bb95eab7d2a520057e65e275ad66ae45188607d04b30b",
+      "modified": "Thu, 19 Nov 2026 04:15:00 GMT"
+    }
+  ]
+}

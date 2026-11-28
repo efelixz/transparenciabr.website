@@ -85,20 +85,17 @@ async function fetchCamaraProposicoes(): Promise<CamaraDetalhe[]> {
       
       console.log(`[camara] fetched ${proposicoes.length} proposicoes (pagina ${pagina}) for detail mapping...`);
       
-      // Batch detail mapping
-      for (const p of proposicoes) {
-        try {
+      for (let offset = 0; offset < proposicoes.length; offset += 4) {
+        const batch = await Promise.all(proposicoes.slice(offset, offset + 4).map(async (p) => {
           const detailResp = await axios.get(`https://dadosabertos.camara.leg.br/api/v2/proposicoes/${p.id}`, {
-            timeout: 10000,
-            headers: { "User-Agent": "TransBrasil/1.0", Accept: "application/json" }
+            timeout: 20000, headers: { Accept: "application/json" }
           });
-          all.push(detailResp.data?.dados as CamaraDetalhe);
-        } catch (err) {
-          console.error(`[camara] Error getting details for ${p.id}`);
-        }
-        await new Promise(r => setTimeout(r, 200)); // Sleep to respect rate limits
+          return detailResp.data?.dados as CamaraDetalhe;
+        }));
+        all.push(...batch.filter(Boolean));
+        await new Promise((resolve) => setTimeout(resolve, 200));
       }
-      
+
       const links = listResponse.data?.links as Array<{ rel?: string }> | undefined;
       const hasNext = Array.isArray(links) && links.some((link) => link.rel === "next");
       if (!hasNext || pagina >= 10) { // Limit to 10 pages (~1000 items) to prevent infinite loops in initial sync
@@ -108,7 +105,8 @@ async function fetchCamaraProposicoes(): Promise<CamaraDetalhe[]> {
       }
     }
   } catch (err) {
-    console.error("[camara] Failed to list proposicoes", err);
+    console.error("[camara] Failed to list proposicoes");
+    throw err;
   }
   return all;
 }
@@ -127,27 +125,24 @@ async function fetchSenadoMaterias(): Promise<SenadoMateria[]> {
     
     const tree = listResponse.data?.PesquisaBasicaMateria?.Materias?.Materia;
     const materias = Array.isArray(tree) ? tree : (tree ? [tree] : []);
-    const limited = materias.slice(0, 500); // Aumentado para buscar até 500 das materias mais recentes no ano
+    const limited = materias.slice(-500).reverse(); // Aumentado para buscar até 500 das materias mais recentes no ano
     
     console.log(`[senado] fetched ${limited.length} materias from top list for detail mapping...`);
     
-    for (const m of limited) {
-      try {
-        const detailResp = await axios.get(`https://legis.senado.leg.br/dadosabertos/materia/${m.IdentificacaoMateria?.CodigoMateria}`, {
-          timeout: 10000,
-          headers: { "User-Agent": "TransBrasil/1.0", Accept: "application/json" }
+    for (let offset = 0; offset < limited.length; offset += 4) {
+      const batch = await Promise.all(limited.slice(offset, offset + 4).map(async (m: SenadoMateria) => {
+        const detailResp = await axios.get(`https://legis.senado.leg.br/dadosabertos/materia/${(m as SenadoMateria & { Codigo?: string }).Codigo || m.IdentificacaoMateria?.CodigoMateria}`, {
+          timeout: 20000, headers: { Accept: "application/json" }
         });
-        const fullDetail = detailResp.data?.DetalheMateria?.Materia;
-        if (fullDetail) {
-          all.push(fullDetail);
-        }
-      } catch (err) {
-         console.error(`[senado] Error getting details for ${m.IdentificacaoMateria?.CodigoMateria}`);
-      }
-      await new Promise(r => setTimeout(r, 200)); // Sleep to respect rate limits
+        return detailResp.data?.DetalheMateria?.Materia as SenadoMateria | undefined;
+      }));
+      all.push(...batch.filter((item): item is SenadoMateria => Boolean(item)));
+      await new Promise((resolve) => setTimeout(resolve, 200));
     }
+
   } catch(err) {
-    console.error("[senado] Failed to list materias", err);
+    console.error("[senado] Failed to list materias");
+    throw err;
   }
   
   return all;

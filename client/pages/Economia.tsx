@@ -1,16 +1,17 @@
-import { useEffect, useMemo, useState } from "react";
-import Header from "@/components/Header";
-import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Separator } from "@/components/ui/separator";
-import { EconomicIndicator } from "@shared/api";
+  Activity,
+  ArrowRight,
+  ArrowUpRight,
+  ArrowDownRight,
+  Minus,
+  RefreshCw,
+  ExternalLink,
+  BookOpen,
+  Lightbulb,
+  CalendarClock,
+} from "lucide-react";
 import {
   Line,
   LineChart,
@@ -18,759 +19,819 @@ import {
   Tooltip,
   XAxis,
   YAxis,
+  CartesianGrid,
 } from "recharts";
-
-const REFRESH_INTERVAL_MS = 3 * 60 * 60 * 1000;
-
-type Panorama = {
-  titulo: string;
-  status: "positivo" | "atencao";
-  resumo: string;
-  pontosFortes: string[];
-  pontosAtencao: string[];
-  recomendacao: string;
+import Header from "@/components/Header";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
+import { Skeleton } from "@/components/ui/skeleton";
+import type {
+  EconomyResponse,
+  EconomySeries,
+  EconomyReport,
+  PolicyProposal,
+} from "@shared/economy";
+import { economyChange, formatEconomyValue } from "@shared/economy";
+const frequency = {
+  daily: "Diária · dias observados",
+  monthly: "Mensal",
+  quarterly: "Trimestral",
+  "rolling-quarter": "Trimestre móvel",
 };
-
-function getIndicatorFrequency(label: string) {
-  const frequencies: Record<string, string> = {
-    IPCA: "anualizado",
-    "IPCA mensal": "mensal",
-    "Tendência da inflação": "mensal",
-    PIB: "trimestral",
-    "PIB crescimento": "trimestral",
-    "Ritmo do PIB": "trimestral",
-    SELIC: "diario",
-    "Juro real estimado": "composto",
-    "Câmbio": "diario",
-    "Tendência do dólar": "diario",
-    Desemprego: "mensal",
-    "Tendência do desemprego": "mensal",
-  };
-
-  return frequencies[label] ?? "oficial";
-}
-
-function formatNumber(value: number, digits = 2) {
-  return new Intl.NumberFormat("pt-BR", {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  }).format(value);
-}
-
-function formatPercent(value: number, digits = 2) {
-  return `${formatNumber(value, digits)}%`;
-}
-
-function formatSignedPercent(value: number, digits = 2) {
-  const signal = value > 0 ? "+" : "";
-  return `${signal}${formatNumber(value, digits)}%`;
-}
-
-function formatPontosPercentuais(value: number, digits = 2) {
-  const signal = value > 0 ? "+" : "";
-  return `${signal}${formatNumber(value, digits)} p.p.`;
-}
-
-function parseNumericValue(value: string | null | undefined) {
-  if (!value) return 0;
-
-  const sanitized = value
-    .replace(/[R$\s]/g, "")
-    .replace("tri", "")
-    .replace(/\./g, "")
-    .replace(",", ".")
-    .replace(/[^\d.-]/g, "");
-
-  const parsed = Number.parseFloat(sanitized);
-  return Number.isFinite(parsed) ? parsed : 0;
-}
-
-function getLastValue(values: number[]) {
-  return values[values.length - 1] ?? 0;
-}
-
-function getPreviousValue(values: number[]) {
-  return values.length > 1 ? values[values.length - 2] : getLastValue(values);
-}
-
-function getFirstValue(values: number[]) {
-  return values[0] ?? 0;
-}
-
-function buildChartData(values: number[]) {
-  return values.map((value, index) => ({
-    periodo: index === 0 ? "Mais antiga" : index === values.length - 1 ? "Mais recente" : "",
-    valor: value,
-  }));
-}
-
-function buildDerivedIndicators(baseIndicators: EconomicIndicator[]) {
-  const byLabel = Object.fromEntries(baseIndicators.map((item) => [item.label, item]));
-  const ipca = byLabel["IPCA"];
-  const pib = byLabel["PIB"];
-  const selic = byLabel["SELIC"];
-  const cambio = byLabel["Câmbio"];
-  const desemprego = byLabel["Desemprego"];
-
-  const derived: EconomicIndicator[] = [];
-
-  if (ipca) {
-    const currentMonthly = getLastValue(ipca.grafico);
-    const prevMonthly = getPreviousValue(ipca.grafico);
-    const trend = currentMonthly - getFirstValue(ipca.grafico);
-
-    derived.push({
-      id: 1001,
-      label: "IPCA mensal",
-      icone: "🧺",
-      atual: formatPercent(currentMonthly),
-      ano: ipca.atual,
-      cinco: null,
-      variacao: formatPontosPercentuais(currentMonthly - prevMonthly),
-      grafico: ipca.grafico,
-      explicacao:
-        "Mostra a inflação do último mês. Ele ajuda a ver pressões de preços mais imediatas do que o acumulado de 12 meses.",
-      impacto:
-        "Quando sobe rápido, o custo de vida piora logo. Quando desacelera, o orçamento das famílias ganha algum fôlego.",
-      previsao: "Derivado da série oficial do IBGE",
-      previsaoDetalhada:
-        "Leitura automática do mês mais recente da série oficial do IBGE. Este card ajuda a enxergar o pulso curto da inflação.",
-      alerta: currentMonthly >= 0.6 ? "Pressão mensal elevada" : null,
-      detalhe:
-        "Card derivado da mesma série oficial do IBGE usada no indicador principal de inflação.",
-      atualizadoEm: ipca.atualizadoEm,
-      fonte: ipca.fonte,
-      analiseIA: {
-        resumo:
-          `A inflação do mês mais recente ficou em ${formatPercent(currentMonthly)}. ` +
-          "Isso mostra se a pressão de preços está acelerando ou perdendo força agora, sem esperar o acumulado anual.",
-        positivo:
-          "Quando a leitura mensal vem mais baixa, aumenta a chance de alívio no custo de vida e melhora a previsibilidade para consumo e investimento.",
-        negativo:
-          "Quando a leitura mensal sobe demais, a percepção é de pressão imediata em alimentos, serviços e outros itens essenciais.",
-      },
-    });
-
-    derived.push({
-      id: 1002,
-      label: "Tendência da inflação",
-      icone: "🌡️",
-      atual: formatPontosPercentuais(trend),
-      ano: ipca.atual,
-      cinco: null,
-      variacao: ipca.variacao,
-      grafico: ipca.grafico,
-      explicacao:
-        "Compara a leitura mais recente da inflação mensal com a mais antiga do gráfico exibido para mostrar a direção recente.",
-      impacto:
-        "Ajuda a perceber se a inflação está ganhando tração ou desacelerando ao longo das últimas divulgações.",
-      previsao: "Derivado da série oficial do IBGE",
-      previsaoDetalhada:
-        "Leitura automática da direção recente da inflação, comparando o começo e o fim da série oficial mostrada no gráfico.",
-      alerta: trend > 0 ? "Inflação recente acelerou" : null,
-      detalhe:
-        "A direção da inflação foi calculada a partir das últimas leituras oficiais do IBGE já exibidas no card principal.",
-      atualizadoEm: ipca.atualizadoEm,
-      fonte: ipca.fonte,
-      analiseIA: {
-        resumo:
-          `Nas leituras recentes, a inflação mensal variou ${formatPontosPercentuais(trend)} entre o início e o fim da série mostrada. ` +
-          "Isso ajuda a perceber a direção do custo de vida no curtíssimo prazo.",
-        positivo:
-          "Quando essa tendência cede, o país ganha um ambiente melhor para renda real, planejamento e possível queda de juros no futuro.",
-        negativo:
-          "Quando a tendência sobe, cresce o risco de repasse para preços e de manutenção de juros altos por mais tempo.",
-      },
-    });
-  }
-
-  if (pib) {
-    const growth = parseNumericValue(pib.ano);
-    const trend = getLastValue(pib.grafico) - getFirstValue(pib.grafico);
-
-    derived.push({
-      id: 1003,
-      label: "PIB crescimento",
-      icone: "🏗️",
-      atual: formatPercent(growth),
-      ano: pib.atual,
-      cinco: null,
-      variacao: pib.variacao,
-      grafico: pib.grafico,
-      explicacao:
-        "Mostra o ritmo de crescimento acumulado do PIB. É uma leitura mais direta do fôlego da atividade econômica.",
-      impacto:
-        "Crescimento sustentado tende a ajudar emprego, arrecadação e investimento. Ritmo fraco indica menor tração da economia.",
-      previsao: "Derivado da série oficial do IBGE",
-      previsaoDetalhada:
-        "Leitura automática do crescimento acumulado do PIB a partir da base oficial do IBGE usada no card principal.",
-      alerta: growth < 1.5 ? "Crescimento moderado" : null,
-      detalhe:
-        "Card derivado do campo de crescimento oficial já trazido pelo indicador principal de PIB.",
-      atualizadoEm: pib.atualizadoEm,
-      fonte: pib.fonte,
-      analiseIA: {
-        resumo:
-          `O crescimento acumulado mais recente do PIB está em ${formatPercent(growth)}. ` +
-          "Esse número mostra se a economia está conseguindo expandir produção, renda e arrecadação de forma consistente.",
-        positivo:
-          "Quando o crescimento é sólido, há mais espaço para geração de empregos, aumento de renda e melhoria da confiança empresarial.",
-        negativo:
-          "Quando o ritmo perde força, a economia tende a girar mais devagar e isso pode aparecer em investimento menor e consumo mais fraco.",
-      },
-    });
-
-    derived.push({
-      id: 1004,
-      label: "Ritmo do PIB",
-      icone: "📉",
-      atual: formatPontosPercentuais(trend),
-      ano: pib.atual,
-      cinco: null,
-      variacao: pib.variacao,
-      grafico: pib.grafico,
-      explicacao:
-        "Compara o início e o fim da série recente do PIB para mostrar se a atividade vem acelerando ou desacelerando.",
-      impacto:
-        "Ajuda a enxergar a direção do crescimento, e não apenas o valor pontual mais recente.",
-      previsao: "Derivado da série oficial do IBGE",
-      previsaoDetalhada:
-        "Leitura automática da direção recente do PIB com base nas últimas leituras oficiais da série mostrada no gráfico.",
-      alerta: trend < 0 ? "Atividade perdeu ritmo" : null,
-      detalhe:
-        "O cálculo usa as leituras oficiais mais recentes do gráfico de PIB para mostrar a direção da atividade econômica.",
-      atualizadoEm: pib.atualizadoEm,
-      fonte: pib.fonte,
-      analiseIA: {
-        resumo:
-          `O ritmo recente do PIB mudou ${formatPontosPercentuais(trend)} entre o início e o fim da série exibida. ` +
-          "Isso ajuda a ver se a economia está ganhando ou perdendo tração.",
-        positivo:
-          "Quando o ritmo melhora, o país tende a entrar em um ciclo melhor para emprego, renda e investimento privado.",
-        negativo:
-          "Quando o ritmo enfraquece, cresce a chance de a economia continuar andando de lado mesmo com números absolutos altos.",
-      },
-    });
-  }
-
-  if (selic && ipca) {
-    const jurosNominais = parseNumericValue(selic.atual);
-    const inflacao12m = parseNumericValue(ipca.atual);
-    const jurosReais = jurosNominais - inflacao12m;
-
-    derived.push({
-      id: 1005,
-      label: "Juro real estimado",
-      icone: "🏦",
-      atual: formatPercent(jurosReais),
-      ano: selic.atual,
-      cinco: ipca.atual,
-      variacao: formatPontosPercentuais(jurosReais),
-      grafico: [],
-      explicacao:
-        "É uma conta simples entre Selic e inflação em 12 meses. Ajuda a entender quão apertada está a política monetária.",
-      impacto:
-        "Juro real muito alto ajuda a conter inflação, mas pesa no crédito e na atividade. Juro real mais baixo tende a aliviar a economia.",
-      previsao: "Derivado de Banco Central + IBGE",
-      previsaoDetalhada:
-        "Leitura automática construída a partir de dois dados oficiais: Selic do Banco Central e IPCA em 12 meses do IBGE.",
-      alerta: jurosReais >= 8 ? "Aperto monetário forte" : null,
-      detalhe:
-        "Este card cruza duas fontes oficiais para mostrar o tamanho aproximado do juro acima da inflação.",
-      atualizadoEm: selic.atualizadoEm ?? ipca.atualizadoEm,
-      fonte: selic.fonte,
-      analiseIA: {
-        resumo:
-          `O juro real estimado está em ${formatPercent(jurosReais)}, resultado da diferença entre a Selic e a inflação acumulada em 12 meses. ` +
-          "Ele é uma boa referência para saber se a economia está sob aperto monetário forte.",
-        positivo:
-          "Quando esse juro está alto, ele pode ajudar a frear a inflação e dar mais segurança para quem investe em renda fixa.",
-        negativo:
-          "Quando sobe demais, ele encarece o crédito, segura investimentos e pode deixar a economia travada por mais tempo.",
-      },
-    });
-  }
-
-  if (cambio) {
-    const change = getLastValue(cambio.grafico) - getFirstValue(cambio.grafico);
-    const first = getFirstValue(cambio.grafico);
-    const changePercent = first === 0 ? 0 : (change / first) * 100;
-
-    derived.push({
-      id: 1006,
-      label: "Tendência do dólar",
-      icone: "💵",
-      atual: formatSignedPercent(changePercent),
-      ano: cambio.atual,
-      cinco: null,
-      variacao: cambio.variacao,
-      grafico: cambio.grafico,
-      explicacao:
-        "Resume a direção recente do dólar a partir das últimas leituras oficiais do Banco Central mostradas no gráfico.",
-      impacto:
-        "Movimentos persistentes do dólar afetam inflação, custo de insumos, viagens e confiança do mercado.",
-      previsao: "Derivado da série oficial do Banco Central",
-      previsaoDetalhada:
-        "Leitura automática da tendência cambial recente usando a própria série oficial exibida no indicador de câmbio.",
-      alerta: changePercent >= 2 ? "Dólar ganhou força" : null,
-      detalhe:
-        "A tendência compara o começo e o fim da série cambial oficial mostrada no card principal.",
-      atualizadoEm: cambio.atualizadoEm,
-      fonte: cambio.fonte,
-      analiseIA: {
-        resumo:
-          `Nas leituras recentes, o dólar variou ${formatSignedPercent(changePercent)} entre o início e o fim da série exibida. ` +
-          "Isso ajuda a ver se há pressão cambial acumulando no curto prazo.",
-        positivo:
-          "Quando o dólar perde força, a inflação tende a encontrar menos pressão em itens importados e combustíveis.",
-        negativo:
-          "Quando o dólar sobe em sequência, o custo da economia aumenta e a percepção de risco costuma piorar.",
-      },
-    });
-  }
-
-  if (desemprego) {
-    const change = getLastValue(desemprego.grafico) - getFirstValue(desemprego.grafico);
-
-    derived.push({
-      id: 1007,
-      label: "Tendência do desemprego",
-      icone: "👷",
-      atual: formatPontosPercentuais(change),
-      ano: desemprego.atual,
-      cinco: null,
-      variacao: desemprego.variacao,
-      grafico: desemprego.grafico,
-      explicacao:
-        "Compara o início e o fim da série recente do desemprego para mostrar se o mercado de trabalho está melhorando ou piorando.",
-      impacto:
-        "É uma leitura rápida para entender se a renda das famílias pode ganhar fôlego ou perder tração nos próximos meses.",
-      previsao: "Derivado da série oficial do IBGE",
-      previsaoDetalhada:
-        "Leitura automática da direção recente da desocupação usando a própria série oficial mostrada no indicador principal.",
-      alerta: change > 0 ? "Mercado de trabalho perdeu força" : null,
-      detalhe:
-        "O cálculo usa a série oficial do IBGE já exibida no card de desemprego para indicar a direção recente.",
-      atualizadoEm: desemprego.atualizadoEm,
-      fonte: desemprego.fonte,
-      analiseIA: {
-        resumo:
-          `A série recente do desemprego mudou ${formatPontosPercentuais(change)} entre o começo e o fim das leituras mostradas. ` +
-          "Isso ajuda a entender se o mercado de trabalho está melhorando ou perdendo fôlego.",
-        positivo:
-          "Quando a tendência cai, aumenta a chance de mais renda circulando na economia e melhora do consumo das famílias.",
-        negativo:
-          "Quando a tendência sobe, a demanda tende a perder força e o humor econômico das famílias costuma piorar.",
-      },
-    });
-  }
-
-  return derived;
-}
-
-function buildPanorama(indicadores: EconomicIndicator[]): Panorama | null {
-  if (indicadores.length === 0) return null;
-
-  const byLabel = Object.fromEntries(indicadores.map((item) => [item.label, item]));
-  const ipca = parseNumericValue(byLabel["IPCA"]?.atual);
-  const pibCrescimento = parseNumericValue(byLabel["PIB crescimento"]?.atual || byLabel["PIB"]?.ano);
-  const selic = parseNumericValue(byLabel["SELIC"]?.atual);
-  const cambio = parseNumericValue(byLabel["Câmbio"]?.atual);
-  const desemprego = parseNumericValue(byLabel["Desemprego"]?.atual);
-  const ritmoPib = parseNumericValue(byLabel["Ritmo do PIB"]?.atual);
-  const tendenciaDesemprego = parseNumericValue(byLabel["Tendência do desemprego"]?.atual);
-
-  const pontosFortes: string[] = [];
-  const pontosAtencao: string[] = [];
-
-  if (ipca <= 4.5) {
-    pontosFortes.push("A inflação acumulada está em nível mais administrável.");
-  } else {
-    pontosAtencao.push("A inflação segue acima de uma zona confortável.");
-  }
-
-  if (pibCrescimento >= 2) {
-    pontosFortes.push("O PIB ainda mostra crescimento relevante.");
-  } else {
-    pontosAtencao.push("O crescimento do PIB está fraco ou moderado.");
-  }
-
-  if (desemprego <= 7) {
-    pontosFortes.push("O mercado de trabalho segue relativamente resiliente.");
-  } else {
-    pontosAtencao.push("O desemprego segue alto para a realidade brasileira.");
-  }
-
-  if (selic >= 12) {
-    pontosAtencao.push("Os juros continuam muito altos e seguram a economia.");
-  } else {
-    pontosFortes.push("Os juros já pesam menos sobre crédito e investimento.");
-  }
-
-  if (cambio >= 5.4) {
-    pontosAtencao.push("O câmbio segue pressionado e pode contaminar preços.");
-  } else {
-    pontosFortes.push("O câmbio está sob controle relativo no curto prazo.");
-  }
-
-  if (ritmoPib < 0) {
-    pontosAtencao.push("O ritmo recente do PIB perdeu força.");
-  }
-
-  if (tendenciaDesemprego > 0) {
-    pontosAtencao.push("A tendência recente do desemprego piorou.");
-  }
-
-  const status = pontosAtencao.length > pontosFortes.length ? "atencao" : "positivo";
-  const titulo =
-    status === "positivo"
-      ? "O Brasil mostra sinais mistos, mas ainda está em trajetória administrável."
-      : "O Brasil precisa de atenção extra porque o cenário ainda está apertado.";
-
-  const resumo =
-    status === "positivo"
-      ? "O quadro geral combina inflação mais comportada e mercado de trabalho ainda firme, mas com juros altos e perda de ritmo na atividade."
-      : "O quadro geral mistura crescimento perdendo força, juros muito altos e risco de desaceleração, mesmo com alguns pontos de resiliência.";
-
-  const recomendacao =
-    status === "positivo"
-      ? "O país parece no caminho certo em alguns fundamentos, mas precisa continuar reduzindo pressões inflacionárias e criar espaço para juros menores sem perder credibilidade."
-      : "O país precisa ganhar tração em atividade e renda sem reacender inflação. Para o cidadão, isso significa acompanhar emprego, preços e custo do crédito com atenção.";
-
-  return {
-    titulo,
-    status,
-    resumo,
-    pontosFortes,
-    pontosAtencao,
-    recomendacao,
-  };
-}
-
-export default function Economia() {
-  const [indicadoresBase, setIndicadoresBase] = useState<EconomicIndicator[]>([]);
-  const [selected, setSelected] = useState<EconomicIndicator | null>(null);
-  const [open, setOpen] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let active = true;
-
-    async function loadIndicadores() {
-      try {
-        const response = await fetch("/api/indicadores");
-        if (!response.ok) {
-          throw new Error("Nao foi possivel carregar os indicadores.");
-        }
-
-        const data = (await response.json()) as EconomicIndicator[];
-        if (active) {
-          setIndicadoresBase(Array.isArray(data) ? data : []);
-          setError(null);
-        }
-      } catch (_error) {
-        if (active) {
-          setIndicadoresBase([]);
-          setError("Nao foi possivel carregar os indicadores oficiais agora.");
-        }
-      } finally {
-        if (active) {
-          setLoading(false);
-        }
-      }
-    }
-
-    void loadIndicadores();
-    const intervalId = window.setInterval(() => {
-      void loadIndicadores();
-    }, REFRESH_INTERVAL_MS);
-
-    return () => {
-      active = false;
-      window.clearInterval(intervalId);
-    };
-  }, []);
-
-  const indicadores = useMemo(() => {
-    const derivados = buildDerivedIndicators(indicadoresBase);
-    return [...indicadoresBase, ...derivados];
-  }, [indicadoresBase]);
-
-  const panorama = useMemo(() => buildPanorama(indicadores), [indicadores]);
-  const chartData = useMemo(
-    () => (selected ? buildChartData(selected.grafico) : []),
-    [selected],
+const date = (value: string | null | undefined) =>
+  value
+    ? new Date(
+        value.length === 10 ? `${value}T12:00:00` : value,
+      ).toLocaleString("pt-BR", {
+        dateStyle: "short",
+        ...(value.length === 10 ? {} : { timeStyle: "short" }),
+      })
+    : "Não informada";
+function Change({ series }: { series: EconomySeries }) {
+  const change = economyChange(series);
+  if (!change)
+    return (
+      <p className="text-sm text-muted-foreground">Comparação indisponível</p>
+    );
+  const Icon =
+    change.value > 0 ? ArrowUpRight : change.value < 0 ? ArrowDownRight : Minus;
+  return (
+    <div>
+      <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+        <Icon className="h-4 w-4 shrink-0" aria-hidden />
+        {change.value > 0 ? "+" : ""}
+        {change.value.toLocaleString("pt-BR", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        })}{" "}
+        {change.unit}
+        <span className="sr-only"> contra a observação anterior</span>
+      </p>
+      <p className="mt-1 text-sm leading-6 text-muted-foreground">
+        {series.id === "gdpValue"
+          ? "Variação nominal contra o trimestre anterior; não é crescimento real."
+          : "Contra a observação anterior da mesma série."}
+      </p>
+    </div>
   );
-
+}
+function IndicatorDetails({ series }: { series: EconomySeries }) {
+  const points = series.points;
+  const last = points[points.length - 1];
+  return (
+    <div className="space-y-7">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Card className="border-border bg-secondary/30 p-5">
+          <p className="text-sm text-muted-foreground">
+            Última observação disponível
+          </p>
+          <p className="mt-2 text-3xl font-bold text-primary">
+            {last
+              ? formatEconomyValue(last.value, series.unit)
+              : "Não disponível"}
+          </p>
+          <p className="mt-2 font-medium">
+            {last?.label || "Sem período integrado"}
+          </p>
+        </Card>
+        <Card className="space-y-3 border-border p-5">
+          <p className="font-semibold">Comparação correta</p>
+          <Change series={series} />
+          <p className="text-sm leading-6 text-muted-foreground">
+            {series.comparison}
+          </p>
+        </Card>
+      </div>
+      <section>
+        <h3 className="text-lg font-semibold">O que mede</h3>
+        <p className="mt-2 leading-7 text-muted-foreground">
+          {series.description}
+        </p>
+      </section>
+      <section>
+        <h3 className="text-lg font-semibold">Como pode afetar o dia a dia</h3>
+        <p className="mt-2 leading-7 text-muted-foreground">{series.impact}</p>
+      </section>
+      <section className="min-w-0">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-lg font-semibold">Histórico observado</h3>
+          <span className="text-sm text-muted-foreground">
+            {series.unit === "percent"
+              ? "Percentual"
+              : series.unit === "brl"
+                ? "R$ por US$"
+                : "R$ trilhões"}{" "}
+            · {frequency[series.frequency]}
+          </span>
+        </div>
+        {points.length > 0 ? (
+          <div className="h-64 min-w-0 rounded-2xl border border-border bg-secondary/15 p-2">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart
+                data={points}
+                margin={{ top: 16, right: 20, left: 0, bottom: 10 }}
+              >
+                <CartesianGrid
+                  stroke="hsl(var(--border))"
+                  strokeDasharray="4 4"
+                  vertical={false}
+                />
+                <XAxis
+                  dataKey="label"
+                  minTickGap={55}
+                  tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }}
+                  tickLine={false}
+                  axisLine={false}
+                />
+                <YAxis
+                  width={55}
+                  domain={[(min: number) => Math.min(0, min), "auto"]}
+                  tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }}
+                  tickFormatter={(value: number) =>
+                    (series.unit === "million-brl"
+                      ? value / 1000000
+                      : value
+                    ).toLocaleString("pt-BR", { maximumFractionDigits: 2 })
+                  }
+                  tickLine={false}
+                  axisLine={false}
+                />
+                <Tooltip
+                  labelStyle={{ color: "hsl(var(--foreground))" }}
+                  contentStyle={{
+                    background: "hsl(var(--popover))",
+                    border: "1px solid hsl(var(--border))",
+                    borderRadius: 12,
+                    color: "hsl(var(--foreground))",
+                  }}
+                  formatter={(value: number) => [
+                    formatEconomyValue(value, series.unit),
+                    "Observado",
+                  ]}
+                />
+                <Line
+                  dataKey="value"
+                  name="Observado"
+                  stroke="hsl(var(--primary))"
+                  strokeWidth={3}
+                  dot={points.length < 15}
+                  connectNulls={false}
+                  isAnimationActive={false}
+                />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        ) : (
+          <p className="rounded-xl border border-dashed border-border p-6">
+            A série não pôde ser consultada. Não substituímos dados ausentes por
+            zero.
+          </p>
+        )}
+        <details className="mt-4 rounded-xl border border-border p-4">
+          <summary className="cursor-pointer font-semibold">
+            Ver valores e períodos em tabela
+          </summary>
+          <div className="mt-3 max-h-72 overflow-auto">
+            <table className="w-full text-left text-base">
+              <caption className="sr-only">
+                Observações de {series.label}
+              </caption>
+              <thead>
+                <tr className="border-b border-border">
+                  <th className="py-3">Período</th>
+                  <th className="py-3 text-right">Valor</th>
+                </tr>
+              </thead>
+              <tbody>
+                {points.map((point) => (
+                  <tr key={point.period} className="border-b border-border/50">
+                    <td className="py-3">{point.label}</td>
+                    <td className="py-3 text-right font-medium">
+                      {formatEconomyValue(point.value, series.unit)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      </section>
+      <section className="rounded-2xl border border-primary/20 bg-primary/5 p-5">
+        <h3 className="text-lg font-semibold">Limites da interpretação</h3>
+        <p className="mt-2 leading-7 text-muted-foreground">{series.limits}</p>
+        {series.id === "exchange" && (
+          <p className="mt-3 text-sm font-medium leading-6 text-amber-200">
+            Esta é a referência oficial do BCB, não uma cotação em tempo real.
+            Uma cotação de mercado exibida por outro serviço pode variar por
+            horário, provedor e tipo de preço.
+          </p>
+        )}
+      </section>
+      <section className="space-y-3 border-t border-border pt-5">
+        <h3 className="text-lg font-semibold">Fonte, método e atualidade</h3>
+        <p className="leading-7">{series.source.method}</p>
+        <dl className="grid gap-3 text-sm text-muted-foreground sm:grid-cols-2">
+          <div>
+            <dt>Última coleta bem-sucedida</dt>
+            <dd className="mt-1 text-foreground">{date(series.collectedAt)}</dd>
+          </div>
+          <div>
+            <dt>Última tentativa de consulta</dt>
+            <dd className="mt-1 text-foreground">{date(series.checkedAt)}</dd>
+          </div>
+        </dl>
+        <p className="text-sm leading-6 text-muted-foreground">
+          A data de publicação não é fornecida por esta consulta. O período do
+          dado é diferente da data da coleta. Séries mensais e trimestrais não
+          ganham uma nova observação a cada dia.
+        </p>
+        {series.lastError && (
+          <p role="status" className="text-sm text-amber-200">
+            A consulta mais recente falhou; uma observação anterior pode ter
+            sido preservada.
+          </p>
+        )}
+        <a
+          href={series.source.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex min-h-12 items-center gap-2 font-semibold text-primary underline underline-offset-4"
+        >
+          {series.source.name}
+          <ExternalLink className="h-4 w-4" aria-hidden />
+        </a>
+      </section>
+    </div>
+  );
+}
+function Proposal({
+  proposal,
+  report,
+}: {
+  proposal: PolicyProposal;
+  report: EconomyReport;
+}) {
+  const evidence = report.inputs.filter((series) =>
+    proposal.evidenceIds.includes(series.id),
+  );
+  return (
+    <Card className="min-w-0 space-y-5 border-border p-6">
+      <div>
+        <p className="text-sm font-semibold text-primary">
+          Hipótese para avaliação
+        </p>
+        <h3 className="mt-2 text-xl font-bold leading-8">{proposal.title}</h3>
+      </div>
+      <div>
+        <h4 className="font-semibold">O que fazer</h4>
+        <p className="mt-2 leading-7 text-muted-foreground">
+          {proposal.action}
+        </p>
+      </div>
+      <div>
+        <h4 className="font-semibold">Por que considerar</h4>
+        <p className="mt-2 leading-7 text-muted-foreground">{proposal.why}</p>
+      </div>
+      <div className="space-y-2 rounded-xl bg-secondary/30 p-4">
+        <h4 className="text-sm font-semibold">Dados usados nesta edição</h4>
+        {evidence.map((series) => {
+          const last = series.points[series.points.length - 1];
+          return (
+            <a
+              key={series.id}
+              href={series.source.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="block min-h-11 py-2 text-sm leading-6 text-primary underline underline-offset-4"
+            >
+              {series.shortLabel}:{" "}
+              {last
+                ? formatEconomyValue(last.value, series.unit)
+                : "Não disponível"}{" "}
+              · {last?.label}
+            </a>
+          );
+        })}
+      </div>
+      <details className="rounded-xl border border-border p-4">
+        <summary className="cursor-pointer font-semibold leading-7">
+          Custos, riscos, alternativas e avaliação
+        </summary>
+        <div className="mt-4 space-y-5 text-base leading-7">
+          <div>
+            <h4 className="font-semibold">
+              Responsabilidade e horizonte a validar
+            </h4>
+            <p className="text-muted-foreground">
+              {proposal.authority} {proposal.horizon}
+            </p>
+          </div>
+          <div>
+            <h4 className="font-semibold">Custo e financiamento</h4>
+            <p className="text-muted-foreground">{proposal.cost}</p>
+          </div>
+          <div>
+            <h4 className="font-semibold">Riscos</h4>
+            <ul className="list-disc space-y-2 pl-5 text-muted-foreground">
+              {proposal.risks.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </div>
+          <div>
+            <h4 className="font-semibold">Alternativa</h4>
+            <p className="text-muted-foreground">{proposal.alternative}</p>
+          </div>
+          <div>
+            <h4 className="font-semibold">
+              Quem ganha e quem pode arcar com custos
+            </h4>
+            <p className="text-muted-foreground">{proposal.distribution}</p>
+          </div>
+          <div>
+            <h4 className="font-semibold">Como avaliar se funcionou</h4>
+            <ul className="list-disc space-y-2 pl-5 text-muted-foreground">
+              {proposal.metrics.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </div>
+          <div>
+            <h4 className="font-semibold">O que ainda falta medir</h4>
+            <ul className="list-disc space-y-2 pl-5 text-muted-foreground">
+              {proposal.missingEvidence.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </details>
+    </Card>
+  );
+}
+export default function Economia() {
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [group, setGroup] = useState("all");
+  const [edition, setEdition] = useState("");
+  const query = useQuery({
+    queryKey: ["economy-dashboard-v2", edition],
+    queryFn: async ({ signal }) => {
+      const response = await fetch(
+        `/api/economia${edition ? `?edition=${encodeURIComponent(edition)}` : ""}`,
+        {
+          signal: AbortSignal.any([signal, AbortSignal.timeout(20000)]),
+        },
+      );
+      if (!response.ok)
+        throw new Error("Não foi possível consultar a economia.");
+      return response.json() as Promise<EconomyResponse>;
+    },
+    staleTime: 60000,
+    refetchInterval: 60000,
+    retry: false,
+  });
+  const newsQuery = useQuery({
+    queryKey: ["economy-news-context"],
+    queryFn: async () => {
+      const response = await fetch("/api/economia/noticias");
+      if (!response.ok) throw new Error("Notícias indisponíveis");
+      return response.json() as Promise<{ items: Array<{ title: string; url: string; domain: string }> }>;
+    },
+    staleTime: 15 * 60 * 1000,
+    retry: false,
+  });
+  const marketQuery = useQuery({
+    queryKey: ["economy-market-dollar"],
+    queryFn: async () => {
+      const response = await fetch("/api/economia/mercado");
+      if (!response.ok) throw new Error("Cotação indisponível");
+      return response.json() as Promise<{ quote: { value: number; observedAt: string; source: string; delayed: boolean }; disclaimer: string }>;
+    },
+    staleTime: 60000,
+    refetchInterval: 60000,
+    retry: false,
+  });
+  const data = query.data;
+  const selected =
+    data?.series.find((series) => series.id === selectedId) || null;
+  const report = data?.report;
+  const filtered = (data?.series || []).filter(
+    (series) =>
+      group === "all" ||
+      (group === "prices"
+        ? ["ipca12", "ipcaMonth", "selic", "exchange"].includes(series.id)
+        : ["gdpGrowth", "gdpValue", "unemployment"].includes(series.id)),
+  );
+  const available =
+    data?.series.filter((series) => series.points.length && !series.isStale)
+      .length || 0;
   return (
     <div className="min-h-screen bg-background text-foreground">
       <Header />
-      <main className="pt-24 md:pt-28">
-        <section className="mx-auto max-w-7xl px-4 py-12 md:px-6 md:py-16">
-          <div className="mb-8 max-w-3xl">
-            <h1 className="mb-4 text-4xl font-bold md:text-5xl">Economia</h1>
-            <p className="text-lg text-muted-foreground">
-              Indicadores oficiais do IBGE e do Banco Central, revalidados a cada 3
-              horas, com leitura automatica para ajudar a entender o que esta bom,
-              ruim e para onde o Brasil parece estar indo.
-            </p>
+      <main
+        id="main-content"
+        className="mx-auto max-w-[1536px] space-y-12 px-4 pb-16 pt-28 md:px-6"
+      >
+        <section className="home-hero rounded-3xl border border-border p-6 md:p-10">
+          <div className="mb-5 flex items-center gap-2 text-primary">
+            <Activity className="h-5 w-5" aria-hidden />
+            Observatório econômico
           </div>
-
-          {panorama ? (
-            <Card
-              className={`mb-8 border-2 p-6 ${
-                panorama.status === "positivo"
-                  ? "border-emerald-500/40 bg-emerald-950/30 text-slate-50"
-                  : "border-amber-500/40 bg-amber-950/30 text-slate-50"
-              }`}
-            >
-              <div className="mb-4 flex items-center justify-between gap-4">
-                <div>
-                  <div className="text-sm font-semibold uppercase tracking-[0.25em] text-slate-300">
-                    Visão geral do Brasil
-                  </div>
-                  <h2 className="mt-2 text-2xl font-bold text-white">{panorama.titulo}</h2>
-                </div>
-                <Badge
-                  className={
-                    panorama.status === "positivo"
-                      ? "bg-emerald-600 text-white hover:bg-emerald-600"
-                      : "bg-amber-600 text-white hover:bg-amber-600"
-                  }
-                >
-                  {panorama.status === "positivo" ? "Trajetória mista" : "Pede atenção"}
-                </Badge>
+          <div className="grid gap-8 lg:grid-cols-[minmax(0,1.4fr)_minmax(260px,0.6fr)]">
+            <div>
+              <h1 className="max-w-3xl text-4xl font-extrabold leading-tight md:text-5xl">
+                A economia brasileira,
+                <br />
+                <span className="text-primary">com dados e contexto.</span>
+              </h1>
+              <p className="mt-5 max-w-3xl text-lg leading-8 text-muted-foreground">
+                Entenda os indicadores, confira as fontes e explore propostas de
+                políticas públicas com razões, riscos e critérios de avaliação.
+              </p>
+              <div className="mt-6 flex flex-wrap gap-3">
+                <Button asChild>
+                  <a href="#economy-indicators">
+                    Ver indicadores
+                    <ArrowRight className="ml-2 h-4 w-4" aria-hidden />
+                  </a>
+                </Button>
+                <Button asChild variant="outline">
+                  <a href="#economy-plans">Explorar propostas</a>
+                </Button>
               </div>
-
-              <p className="mb-5 text-base leading-7 text-slate-200">{panorama.resumo}</p>
-
-              <div className="grid gap-4 md:grid-cols-2">
-                <div className="rounded-xl border border-emerald-500/30 bg-emerald-950/50 p-4">
-                  <h3 className="mb-3 text-sm font-bold uppercase tracking-[0.2em] text-emerald-300">
-                    Pontos fortes
-                  </h3>
-                  <div className="space-y-2 text-sm leading-6 text-slate-200">
-                    {panorama.pontosFortes.map((item) => (
-                      <p key={item}>{item}</p>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="rounded-xl border border-amber-500/30 bg-amber-950/50 p-4">
-                  <h3 className="mb-3 text-sm font-bold uppercase tracking-[0.2em] text-amber-300">
-                    Pontos de atenção
-                  </h3>
-                  <div className="space-y-2 text-sm leading-6 text-slate-200">
-                    {panorama.pontosAtencao.map((item) => (
-                      <p key={item}>{item}</p>
-                    ))}
-                  </div>
-                </div>
+            </div>
+            <Card className="space-y-4 self-center border-primary/20 bg-card/70 p-6">
+              <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+                <CalendarClock className="h-4 w-4" aria-hidden />
+                Cobertura desta consulta
               </div>
-
-              <Separator className="my-5 bg-white/10" />
-
-              <p className="text-sm leading-7 text-slate-200">
-                <strong className="text-white">Leitura automática:</strong> {panorama.recomendacao}
+              <p className="text-3xl font-bold">
+                {query.isPending
+                  ? "Consultando…"
+                  : query.isError
+                    ? "Consulta indisponível"
+                    : `${available} de ${data?.series.length || 0} séries`}
+              </p>
+              <p className="leading-7 text-muted-foreground">
+                IBGE e Banco Central. Referências diárias, mensais e
+                trimestrais, cada uma no seu período.
+              </p>
+              <p className="border-t border-border pt-3 text-sm leading-6 text-muted-foreground">
+                Consulta das fontes a cada três horas, com o servidor ativo.
+                Edição analítica diária, sem inventar novas observações.
               </p>
             </Card>
-          ) : null}
-
-          {loading ? (
-            <Card className="mb-8 p-6 text-sm text-muted-foreground">
-              Carregando indicadores oficiais...
-            </Card>
-          ) : null}
-
-          {error ? (
-            <Card className="mb-8 border-destructive/40 p-6 text-sm text-destructive">
-              {error}
-            </Card>
-          ) : null}
-
-          <div className="mb-12 grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
-            {indicadores.map((ind) => (
-              <Card
-                key={ind.id}
-                className="cursor-pointer border-border/60 p-6 transition hover:border-primary/40 hover:bg-muted/30"
-                onClick={() => {
-                  setSelected(ind);
-                  setOpen(true);
-                }}
-              >
-                <div className="mb-4 flex items-start justify-between gap-4">
-                  <div>
-                    <div className="text-3xl">{ind.icone}</div>
-                    <div className="mt-3 flex flex-wrap items-center gap-2">
-                      <h2 className="text-xl font-semibold">{ind.label}</h2>
-                      <Badge variant="outline" className="text-[10px] uppercase tracking-[0.2em]">
-                        {getIndicatorFrequency(ind.label)}
-                      </Badge>
-                    </div>
-                  </div>
-                  {ind.alerta ? <Badge variant="destructive">{ind.alerta}</Badge> : null}
-                </div>
-
-                <div className="mb-2 text-3xl font-bold">{ind.atual ?? "N/D"}</div>
-                <div className="mb-4 text-sm text-muted-foreground">
-                  Variacao recente: {ind.variacao ?? "N/D"}
-                </div>
-                <p className="mb-4 text-sm leading-relaxed text-muted-foreground">
-                  {ind.explicacao}
-                </p>
-
-                <div className="flex flex-wrap gap-2">
-                  {ind.previsao ? <Badge variant="outline">{ind.previsao}</Badge> : null}
-                  {ind.fonte ? <Badge variant="secondary">{ind.fonte.nome}</Badge> : null}
-                </div>
-
-                {ind.atualizadoEm ? (
-                  <div className="mt-4 text-xs text-muted-foreground">
-                    Atualizado em{" "}
-                    {new Date(ind.atualizadoEm).toLocaleString("pt-BR")}
-                  </div>
-                ) : null}
-              </Card>
-            ))}
           </div>
         </section>
-      </main>
-
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
-          {selected ? (
-            <>
-              <DialogHeader>
-                <DialogTitle className="flex items-center gap-3 text-2xl">
-                  <span className="text-3xl">{selected.icone}</span>
-                  <span>{selected.label}</span>
-                  <Badge variant="outline" className="text-[10px] uppercase tracking-[0.2em]">
-                    {getIndicatorFrequency(selected.label)}
-                  </Badge>
-                </DialogTitle>
-                <DialogDescription className="text-sm leading-relaxed">
-                  {selected.detalhe ?? selected.explicacao}
-                </DialogDescription>
-              </DialogHeader>
-
-              <div className="grid gap-4 md:grid-cols-2">
-                <Card className="p-4">
-                  <div className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
-                    Valor atual
-                  </div>
-                  <div className="mt-2 text-3xl font-bold">{selected.atual ?? "N/D"}</div>
-                </Card>
-                <Card className="p-4">
-                  <div className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
-                    Variacao recente
-                  </div>
-                  <div className="mt-2 text-3xl font-bold">
-                    {selected.variacao ?? "N/D"}
-                  </div>
-                </Card>
+        {marketQuery.data?.quote && (
+          <section className="rounded-2xl border border-amber-300/30 bg-amber-200/5 p-5">
+            <div className="flex flex-wrap items-baseline justify-between gap-3">
+              <div>
+                <p className="text-sm font-semibold uppercase tracking-[0.18em] text-primary">Mercado agora · indicativo</p>
+                <p className="mt-2 text-3xl font-bold">US$ 1 = R$ {marketQuery.data.quote.value.toFixed(4).replace(".", ",")}</p>
               </div>
-
-              {chartData.length > 0 ? (
-                <Card className="p-4">
-                  <div className="mb-4 text-sm font-medium text-foreground">
-                    Serie recente oficial
-                  </div>
-                  <div className="h-60">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <LineChart data={chartData}>
-                        <XAxis dataKey="periodo" tickLine={false} axisLine={false} />
-                        <YAxis tickLine={false} axisLine={false} width={48} />
-                        <Tooltip />
-                        <Line
-                          type="monotone"
-                          dataKey="valor"
-                          stroke="hsl(var(--primary))"
-                          strokeWidth={3}
-                          dot={{ r: 3 }}
+              <span className="text-sm text-muted-foreground">{marketQuery.data.quote.source} · {new Date(marketQuery.data.quote.observedAt).toLocaleString("pt-BR")}</span>
+            </div>
+            <p className="mt-3 text-sm leading-6 text-muted-foreground">{marketQuery.data.disclaimer}</p>
+          </section>
+        )}
+        {query.isError && (
+          <Card role="alert" className="border-destructive/40 p-6">
+            <h2 className="text-lg font-semibold">
+              A consulta está indisponível
+            </h2>
+            <p className="mt-2 leading-7 text-muted-foreground">
+              Não substituímos falhas por números de demonstração.
+            </p>
+            <Button className="mt-4" onClick={() => void query.refetch()}>
+              Tentar novamente
+            </Button>
+          </Card>
+        )}
+        <section
+          id="economy-indicators"
+          aria-labelledby="economy-heading"
+          className="scroll-mt-28 space-y-6"
+        >
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="text-sm font-semibold text-primary">
+                Observações oficiais
+              </p>
+              <h2 id="economy-heading" className="mt-2 text-3xl font-bold">
+                Indicadores do Brasil
+              </h2>
+              <p className="mt-3 leading-7 text-muted-foreground">
+                A direção de uma taxa não significa, sozinha, melhora ou piora
+                para toda a economia.
+              </p>
+            </div>
+            <Button
+              variant="outline"
+              disabled={query.isFetching}
+              onClick={() => void query.refetch()}
+            >
+              <RefreshCw
+                className={
+                  query.isFetching ? "h-4 w-4 animate-spin" : "h-4 w-4"
+                }
+                aria-hidden
+              />
+              Consultar painel
+            </Button>
+          </div>
+          <div
+            className="flex flex-wrap gap-3"
+            role="group"
+            aria-label="Grupo de indicadores"
+          >
+            {[
+              { id: "all", label: "Todos" },
+              { id: "prices", label: "Preços, juros e câmbio" },
+              { id: "activity", label: "Atividade e trabalho" },
+            ].map((item) => (
+              <Button
+                key={item.id}
+                variant={group === item.id ? "default" : "outline"}
+                aria-pressed={group === item.id}
+                onClick={() => setGroup(item.id)}
+              >
+                {item.label}
+              </Button>
+            ))}
+          </div>
+          <div className="grid gap-5 md:grid-cols-2 2xl:grid-cols-3">
+            {query.isPending
+              ? Array.from({ length: 6 }, (_, i) => (
+                  <Skeleton key={i} className="h-64 rounded-2xl" />
+                ))
+              : filtered.map((series) => {
+                  const last = series.points[series.points.length - 1];
+                  return (
+                    <button
+                      key={series.id}
+                      type="button"
+                      aria-label={`Ver detalhes de ${series.shortLabel}`}
+                      onClick={() => setSelectedId(series.id)}
+                      className="group min-w-0 rounded-2xl border border-border bg-card p-6 text-left transition hover:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <h3 className="text-lg font-semibold leading-7">
+                          {series.shortLabel}
+                        </h3>
+                        <ArrowUpRight
+                          className="h-5 w-5 shrink-0 text-muted-foreground group-hover:text-primary"
+                          aria-hidden
                         />
-                      </LineChart>
-                    </ResponsiveContainer>
-                  </div>
-                  <p className="mt-3 text-xs text-muted-foreground">
-                    O gráfico vai da leitura mais antiga para a mais recente. Os pontos
-                    intermediarios foram simplificados para melhorar a leitura.
-                  </p>
-                </Card>
-              ) : null}
-
-              <Card className="border-2 border-slate-300 bg-slate-50 p-5 text-slate-950 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-50">
-                <h3 className="mb-3 text-lg font-semibold">Leitura automatica</h3>
-                <p className="whitespace-pre-line text-sm leading-7">
-                  {selected.analiseIA.resumo}
-                </p>
-              </Card>
-
-              <div className="grid gap-4 md:grid-cols-2">
-                <div className="rounded-xl border-2 border-emerald-500/50 bg-emerald-100 p-5 text-slate-950 dark:bg-emerald-950/30 dark:text-slate-50">
-                  <div className="mb-2 text-base font-bold text-emerald-900 dark:text-emerald-300">
-                    Impacto positivo
-                  </div>
-                  <p className="text-sm leading-7">{selected.analiseIA.positivo}</p>
-                </div>
-                <div className="rounded-xl border-2 border-rose-500/50 bg-rose-100 p-5 text-slate-950 dark:bg-rose-950/30 dark:text-slate-50">
-                  <div className="mb-2 text-base font-bold text-rose-900 dark:text-rose-300">
-                    Impacto negativo
-                  </div>
-                  <p className="text-sm leading-7">{selected.analiseIA.negativo}</p>
-                </div>
+                      </div>
+                      <p className="mt-5 text-3xl font-bold tracking-tight">
+                        {last
+                          ? formatEconomyValue(last.value, series.unit)
+                          : "Não disponível"}
+                      </p>
+                      <p className="mt-2 font-medium text-primary">
+                        Referência:{" "}
+                        {series.frequency === "rolling-quarter" && last
+                          ? "trimestre encerrado em "
+                          : ""}
+                        {last?.label || "Sem dado integrado"}
+                      </p>
+                      <div className="mt-4">
+                        <Change series={series} />
+                      </div>
+                      <p className="mt-3 text-sm leading-6 text-muted-foreground">
+                        {frequency[series.frequency]}
+                        {series.id === "selic" ? " · taxa ao ano" : ""}
+                        {series.id === "gdpValue" ? " · valor nominal" : ""}
+                      </p>
+                      <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4 text-sm">
+                        <span className="text-muted-foreground">
+                          {series.source.name.split(" · ")[0]}
+                        </span>
+                        <span
+                          className={
+                            series.lastError || series.isStale
+                              ? "text-amber-200"
+                              : "text-foreground"
+                          }
+                        >
+                          {series.lastError
+                            ? "Falha na última consulta"
+                            : series.isStale
+                              ? "Consulta desatualizada"
+                              : "Fonte consultada"}
+                        </span>
+                      </div>
+                      <p className="mt-3 text-sm font-semibold text-primary">
+                        Entender o indicador e conferir a fonte
+                      </p>
+                    </button>
+                  );
+                })}
+          </div>
+        </section>
+        <section
+          id="economy-analysis"
+          aria-labelledby="daily-heading"
+          className="scroll-mt-28 space-y-5"
+        >
+          <div className="flex items-center gap-3">
+            <BookOpen className="h-6 w-6 text-primary" aria-hidden />
+            <h2 id="daily-heading" className="text-3xl font-bold">
+              Leitura do dia
+            </h2>
+          </div>
+          {(data?.editionDates?.length || 0) > 0 && (
+            <label className="block max-w-sm space-y-2 font-medium">
+              Edição da análise
+              <select
+                aria-label="Edição da análise"
+                value={edition}
+                onChange={(event) => setEdition(event.target.value)}
+                className="block min-h-12 w-full rounded-xl border border-border bg-card px-3 text-base"
+              >
+                <option value="">Última edição disponível</option>
+                {data?.editionDates?.map((day) => (
+                  <option key={day} value={day}>
+                    {date(day)}
+                  </option>
+                ))}
+              </select>
+              <span className="block text-sm font-normal text-muted-foreground">
+                Últimas trinta edições armazenadas, com o retrato de dados usado
+                em cada uma.
+              </span>
+            </label>
+          )}
+          {report ? (
+            <Card className="space-y-5 border-border p-6 md:p-8">
+              <div className="flex flex-wrap items-center gap-3">
+                <Badge variant="outline" className="px-3 py-2 text-sm">
+                  Edição {date(report.date)}
+                </Badge>
+                <Badge className="px-3 py-2 text-sm" variant="secondary">
+                  {report.mode === "generative"
+                    ? "Propostas com IA generativa"
+                    : "Análise automatizada por regras"}
+                </Badge>
               </div>
-
-              <Card className="p-5">
-                <h3 className="mb-3 text-lg font-semibold">Fonte oficial</h3>
-                <div className="space-y-2 text-sm text-muted-foreground">
+              <p className="text-lg leading-8">{report.summary}</p>
+              {report.mode === "rules" && (
+                <p className="rounded-xl border border-border bg-secondary/30 p-4 text-base leading-7 text-muted-foreground">
+                  {report.providerStatus.includes("credencial recusada") ? (
+                    <>
+                      A credencial do provedor de IA foi recusada nesta edição.
+                      As propostas abaixo vêm de regras e critérios explícitos,
+                      sem simular uma resposta de modelo. Depois de corrigir a
+                      chave privada do servidor, execute{" "}
+                      <code className="rounded bg-background px-1.5 py-0.5 text-sm">
+                        pnpm economy:refresh --force-ai
+                      </code>
+                      .
+                    </>
+                  ) : (
+                    <>
+                      A IA generativa não está disponível nesta edição. As
+                      propostas abaixo vêm de regras e critérios explícitos,
+                      sem simular uma resposta de modelo.
+                    </>
+                  )}
+                </p>
+              )}
+              {data?.reportInputsChanged && (
+                <p className="text-sm leading-7 text-amber-200">
+                  Os indicadores receberam uma nova consulta após esta edição.
+                  Cada proposta mantém os dados usados na geração para permitir
+                  conferência.
+                </p>
+              )}
+              <details className="rounded-xl border border-border p-4">
+                <summary className="cursor-pointer py-1 font-semibold">
+                  Como esta leitura foi produzida
+                </summary>
+                <div className="mt-4 space-y-3 leading-7 text-muted-foreground">
                   <p>
-                    <strong className="text-foreground">Origem:</strong>{" "}
-                    {selected.fonte?.nome ?? "Nao informada"}
+                    Geração: {date(report.generatedAt)}.{" "}
+                    {report.model
+                      ? `Modelo: ${report.model}.`
+                      : "Sem modelo generativo nesta edição."}{" "}
+                    Método: {report.methodVersion}.
                   </p>
-                  {selected.fonte?.link ? (
-                    <p>
-                      <strong className="text-foreground">Link:</strong>{" "}
-                      <a
-                        className="underline underline-offset-4"
-                        href={selected.fonte.link}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        Abrir consulta oficial
-                      </a>
-                    </p>
-                  ) : null}
-                  {selected.fonte?.calculo ? (
-                    <p>
-                      <strong className="text-foreground">Calculo:</strong>{" "}
-                      {selected.fonte.calculo}
-                    </p>
-                  ) : null}
-                  {selected.fonte?.tratamento ? (
-                    <p>
-                      <strong className="text-foreground">Tratamento:</strong>{" "}
-                      {selected.fonte.tratamento}
-                    </p>
-                  ) : null}
-                  {selected.atualizadoEm ? (
-                    <p>
-                      <strong className="text-foreground">Ultima atualizacao:</strong>{" "}
-                      {new Date(selected.atualizadoEm).toLocaleString("pt-BR")}
-                    </p>
-                  ) : null}
+                  <p>
+                    A edição diária usa um retrato das observações disponíveis.
+                    A geração automática depende de o servidor estar ativo; a
+                    última edição permanece identificada pela data.
+                  </p>
+                  <ul className="list-disc space-y-2 pl-5">
+                    {report.limitations.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                  {report.references.map((source) => (
+                    <a
+                      key={source.url}
+                      className="block min-h-11 py-2 text-primary underline"
+                      href={source.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {source.title}
+                    </a>
+                  ))}
                 </div>
-              </Card>
-            </>
-          ) : null}
+              </details>
+            </Card>
+          ) : (
+            <Card className="p-6 leading-7 text-muted-foreground">
+              {query.isPending || data?.refreshing
+                ? "Preparando a edição com as observações disponíveis…"
+                : "Não há edição analítica disponível. A geração exige dados oficiais consultáveis."}
+            </Card>
+          )}
+        </section>
+        <section
+          id="economy-plans"
+          aria-labelledby="plans-heading"
+          className="scroll-mt-28 space-y-6"
+        >
+          <div>
+            <div className="mb-3 flex items-center gap-2 text-primary">
+              <Lightbulb className="h-5 w-5" aria-hidden />
+              Laboratório de políticas públicas
+            </div>
+            <h2 id="plans-heading" className="text-3xl font-bold">
+              Propostas para avaliar, com as razões à vista
+            </h2>
+            <p className="mt-4 max-w-4xl text-lg leading-8 text-muted-foreground">
+              Um ponto de partida para discutir caminhos de governo. Cada
+              hipótese precisa de diagnóstico, orçamento, avaliação de
+              alternativas e medição de resultados antes de virar um programa.
+            </p>
+          </div>
+          <div className="grid gap-5 xl:grid-cols-3">
+            {report?.proposals.map((proposal) => (
+              <Proposal key={proposal.id} proposal={proposal} report={report} />
+            ))}
+          </div>
+          {!report?.proposals.length && (
+            <Card className="p-6 text-muted-foreground">
+              Ainda não há base suficiente para apresentar propostas nesta
+              edição.
+            </Card>
+          )}
+        </section>
+        <section className="space-y-5">
+          <div>
+            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-primary">Contexto jornalístico</p>
+            <h2 className="mt-2 text-3xl font-bold">O que está sendo noticiado</h2>
+            <p className="mt-3 max-w-3xl text-base leading-7 text-muted-foreground">Notícias ajudam a explicar o ambiente, mas não substituem os indicadores oficiais.</p>
+          </div>
+          {newsQuery.data?.items?.length ? (
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+              {newsQuery.data.items.map((item) => (
+                <a key={item.url} href={item.url} target="_blank" rel="noreferrer" className="group rounded-2xl border border-border bg-card p-5 transition hover:border-primary">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{item.domain}</p>
+                  <h3 className="mt-3 line-clamp-4 text-lg font-semibold leading-7 group-hover:text-primary">{item.title}</h3>
+                  <span className="mt-5 inline-flex items-center gap-2 text-sm text-primary">Abrir fonte <ExternalLink className="h-4 w-4" /></span>
+                </a>
+              ))}
+            </div>
+          ) : <Card className="p-5 text-muted-foreground">O contexto jornalístico será atualizado quando a fonte estiver disponível.</Card>}
+        </section>
+        <footer className="border-t border-border pt-6 text-sm leading-7 text-muted-foreground">
+          Fontes primárias: IBGE e Banco Central. Dados sujeitos às revisões da
+          fonte. As propostas são exploratórias e não representam plano oficial
+          de governo.
+        </footer>
+      </main>
+      <Dialog
+        open={selectedId !== null}
+        onOpenChange={(open) => {
+          if (!open) setSelectedId(null);
+        }}
+      >
+        <DialogContent className="flex max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-4xl flex-col gap-0 overflow-hidden border-border bg-background p-0">
+          <DialogHeader className="shrink-0 border-b border-border bg-secondary/30 p-5 pr-14 text-left md:p-6 md:pr-14">
+            <DialogTitle className="text-2xl leading-8">
+              {selected?.label || "Indicador"}
+            </DialogTitle>
+            <DialogDescription className="mt-2 text-base leading-7">
+              Definição, série observada, comparação e limites da informação.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="min-h-0 overflow-y-auto overscroll-contain p-5 md:p-6">
+            {selected && <IndicatorDetails series={selected} />}
+          </div>
         </DialogContent>
       </Dialog>
-
-      <footer className="mt-12 border-t border-border/30 bg-background py-12 text-center text-xs text-muted-foreground md:py-16">
-        <div className="mx-auto max-w-7xl px-4 md:px-6">
-          <p>© {new Date().getFullYear()} TRANSPARÊNCIABR — O PODER DO CONTROLE SOCIAL.</p>
-        </div>
-      </footer>
     </div>
   );
 }

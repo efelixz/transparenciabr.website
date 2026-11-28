@@ -60,7 +60,8 @@ export const getLegislativeItems: RequestHandler = async (req, res) => {
   } catch (error: any) {
     res.status(502).json({
       message: "Falha ao consultar dados legislativos oficiais.",
-      detail: error?.message ?? "Erro desconhecido",
+      code: /ECONNREFUSED|connect/i.test(String(error?.message || "")) ? "DATABASE_UNAVAILABLE" : "OFFICIAL_SOURCE_UNAVAILABLE",
+      ...(process.env.NODE_ENV !== "production" ? { detail: error?.message ?? "Erro desconhecido" } : {}),
     });
   }
 };
@@ -90,7 +91,7 @@ export const getLegislativeMatter: RequestHandler = async (req, res) => {
   } catch (error: any) {
     res.status(502).json({
       message: "Falha ao consultar o detalhe da matéria nas fontes oficiais.",
-      detail: error?.message ?? "Erro desconhecido",
+      ...(process.env.NODE_ENV !== "production" ? { detail: error?.message ?? "Erro desconhecido" } : {}),
     });
   }
 };
@@ -121,7 +122,7 @@ export const getLegislativeAgenda: RequestHandler = async (req, res) => {
   } catch (error: any) {
     res.status(502).json({
       message: "Falha ao consultar a agenda legislativa oficial.",
-      detail: error?.message ?? "Erro desconhecido",
+      ...(process.env.NODE_ENV !== "production" ? { detail: error?.message ?? "Erro desconhecido" } : {}),
     });
   }
 };

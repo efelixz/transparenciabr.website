@@ -91,7 +91,7 @@ export default function Privacidade() {
             <section>
               <h2 className="mb-3 text-xl font-semibold text-foreground">6. Sobre o CPF</h2>
               <p>
-                O CPF é coletado exclusivamente para <strong>verificação de unicidade de cadastro</strong> — garantindo que cada pessoa física mantenha somente uma conta na Plataforma. O CPF é armazenado de forma criptografada, nunca é exibido a outros usuários e não é utilizado para fins de pontuação de crédito ou qualquer análise financeira.
+                O CPF é coletado exclusivamente para <strong>verificação de unicidade de cadastro</strong> — garantindo que cada pessoa física mantenha somente uma conta na Plataforma. O CPF é pseudonimizado por hash criptográfico com segredo do servidor, nunca é exibido a outros usuários e não é utilizado para fins de pontuação de crédito ou qualquer análise financeira.
               </p>
             </section>
 
@@ -102,7 +102,7 @@ export default function Privacidade() {
               </p>
               <ul className="mt-3 list-inside list-disc space-y-2 text-muted-foreground">
                 <li>Criptografia de dados sensíveis em repouso e em trânsito (HTTPS/TLS);</li>
-                <li>Armazenamento de senhas em hash seguro (bcrypt);</li>
+                <li>Armazenamento de senhas em hash resistente a ataques de força bruta (scrypt);</li>
                 <li>Controles de acesso baseados em função (RBAC);</li>
                 <li>Auditorias periódicas de segurança.</li>
               </ul>

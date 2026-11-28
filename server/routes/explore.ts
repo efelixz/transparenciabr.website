@@ -76,7 +76,7 @@ export const getExploreResults: RequestHandler = async (req, res) => {
   } catch (error: any) {
     res.status(502).json({
       message: "Falha ao consultar as fontes oficiais da experiência Explorar.",
-      detail: error?.message ?? "Erro desconhecido",
+      ...(process.env.NODE_ENV !== "production" ? { detail: error?.message ?? "Erro desconhecido" } : {}),
     });
   }
 };
@@ -99,7 +99,7 @@ export const getExploreSuggestions: RequestHandler = async (req, res) => {
   } catch (error: any) {
     res.status(502).json({
       message: "Falha ao consultar o autocomplete oficial da experiência Explorar.",
-      detail: error?.message ?? "Erro desconhecido",
+      ...(process.env.NODE_ENV !== "production" ? { detail: error?.message ?? "Erro desconhecido" } : {}),
     });
   }
 };

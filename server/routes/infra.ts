@@ -13,8 +13,8 @@ import {
   processQueuedEnrichmentJobs,
   refreshProfileCache,
 } from "../postgres/enrichment";
-import { importRegionalIndicators } from "../postgres/importRegionalData";
-import { importDataJudEvents } from "../postgres/importDataJud";
+import { launchTrackedWorker } from "../postgres/trackedWorker";
+import { assertDataJudReady, DataJudNotReadyError, importDataJudEvents } from "../postgres/importDataJud";
 import { importPncpContracts } from "../postgres/importPncpData";
 import { enqueuePhotoSearchJobs, processQueuedPhotoSearchJobs } from "../postgres/photoSearchPipeline";
 import { getPgPool } from "../postgres/client";
@@ -154,28 +154,29 @@ export const postRunEnrichmentWorker: RequestHandler = async (req, res) => {
   const batchSize = Number(req.body?.batchSize || req.query.batchSize || 100);
 
   try {
-    const { worker } = req.body as { worker?: string };
-    const pool = getPgPool();
-    
-    if (worker === 'regional_economy') {
-       await pool.query("INSERT INTO system_logs (level, category, message) VALUES ($1, $2, $3)", 
-         ['JOBS', 'DB', `Iniciando Robô de Economia SICONFI...`]);
-       void importRegionalIndicators().catch(e => console.error("Worker regional falhou:", e));
-       return res.json({ success: true, message: "Worker de Economia (SICONFI) iniciado." });
+    const worker = req.body?.worker;
+    if (worker !== undefined && !["pncp", "datajud"].includes(worker)) {
+      res.status(422).json({ error: "Este coletor ainda não possui execução monitorada no painel. Nenhum trabalho diferente foi iniciado." });
+      return;
     }
-
-    if (worker === 'datajud') {
-       await pool.query("INSERT INTO system_logs (level, category, message) VALUES ($1, $2, $3)", 
-         ['JOBS', 'DB', `Iniciando Varredura Judicial DataJud...`]);
-       void importDataJudEvents().catch(e => console.error("Worker DataJud falhou:", e));
-       return res.json({ success: true, message: "Worker Judicial (DataJud CNJ) iniciado." });
+    if (worker === "pncp" || worker === "datajud") {
+      try {
+        if (worker === "datajud") await assertDataJudReady();
+      } catch (error) {
+        if (error instanceof DataJudNotReadyError) {
+          await getPgPool().query("UPDATE automation_jobs SET status='error',last_error_message=$2 WHERE id=$1", [worker,error.message]);
+          res.status(422).json({ error: error.message });
+          return;
+        }
+        throw error;
+      }
+      const launched = await launchTrackedWorker(worker, worker === "pncp" ? () => importPncpContracts() : importDataJudEvents);
+      if (!launched) { res.status(409).json({ error: "Este coletor já está em execução." }); return; }
+      res.status(202).json({ accepted: true, worker, message: "Coleta iniciada. O resultado será atualizado na lista de trabalhos." });
+      return;
     }
-
-    if (worker === 'pncp') {
-       await pool.query("INSERT INTO system_logs (level, category, message) VALUES ($1, $2, $3)", 
-         ['JOBS', 'DB', `Iniciando Varredura de Contratos PNCP...`]);
-       void importPncpContracts().catch(e => console.error("Worker PNCP falhou:", e));
-       return res.json({ success: true, message: "Worker de Contratos (PNCP) iniciado." });
+    if (!Number.isInteger(batchSize) || batchSize < 1 || batchSize > 1000) {
+      res.status(400).json({ error: "batchSize deve ser um inteiro de 1 a 1000." }); return;
     }
 
     const summary = await processQueuedEnrichmentJobs(batchSize);
@@ -448,7 +449,7 @@ export const getAutomationJobs: RequestHandler = async (_req, res) => {
     const result = await pool.query(`
       SELECT 
         id, name, job_type as type, status, description,
-        last_run_at as "lastRun", success_rate as "successRate", progress_percent as "progress"
+        last_run_at as "lastRun", success_rate as "successRate", progress_percent as "progress", last_error_message as "lastError"
       FROM automation_jobs
       ORDER BY id ASC
     `);
@@ -490,12 +491,12 @@ export const getHealthMetrics: RequestHandler = async (_req, res) => {
          today: parseInt(newsToday.rows[0].count)
       },
       dbIntegrity: {
-         overall: 99.8, // Calculado por lógica interna de foreign keys
+         overall: null, // Não há auditoria de integridade medida nesta consulta.
          politicians: parseInt(orphansResult.rows[0].total_politicians),
          values: parseInt(orphansResult.rows[0].total_values)
       },
       iaLatency: {
-         avg: 1.25,
+         avg: null,
          unit: 's'
       }
     });

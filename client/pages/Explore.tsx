@@ -43,8 +43,8 @@ const TRENDING_TABS: { id: TrendingTab; label: string; icon: React.ElementType }
   { id: "territorios", label: "Recortes territoriais", icon: Building2 },
 ];
 
-function fetchJson<T>(url: string): Promise<T> {
-  return fetch(url).then(async (r) => {
+function fetchJson<T>(url: string, signal?: AbortSignal): Promise<T> {
+  return fetch(url, { signal: AbortSignal.any([AbortSignal.timeout(15000), ...(signal ? [signal] : [])]) }).then(async (r) => {
     if (!r.ok) { const p = await r.json().catch(() => null); throw new Error(p?.message || "Falha ao consultar fontes oficiais."); }
     return r.json();
   });
@@ -164,8 +164,8 @@ function TrendingSection({ data, setParam }: { data: ExploreResponse | undefined
             <Flame className="h-4 w-4 text-primary" />
           </div>
           <div>
-            <div className="text-xs uppercase tracking-[0.22em] text-muted-foreground">Mais acessados agora</div>
-            <h2 className="text-xl font-semibold">Em Alta</h2>
+            <div className="text-xs uppercase tracking-[0.22em] text-muted-foreground">Seleção no recorte atual</div>
+            <h2 className="text-xl font-semibold">Descubra na base</h2>
           </div>
         </div>
 
@@ -227,6 +227,7 @@ export default function Explore() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [draft, setDraft] = useState(searchParams.get("q") || "");
+  const [debouncedDraft, setDebouncedDraft] = useState(draft);
   const [history, setHistory] = useState<string[]>([]);
   const [autocompleteOpen, setAutocompleteOpen] = useState(false);
 
@@ -235,13 +236,15 @@ export default function Explore() {
 
   useEffect(() => {
     const t = window.setTimeout(() => {
+      setDebouncedDraft(draft.trim());
+      if (draft.trim() === (searchParams.get("q") || "")) return;
       const next = new URLSearchParams(searchParams);
       if (draft.trim()) next.set("q", draft.trim()); else next.delete("q");
       next.set("page", "1");
       setSearchParams(next, { replace: true });
     }, 350);
     return () => window.clearTimeout(t);
-  }, [draft]);
+  }, [draft, searchParams, setSearchParams]);
 
   const queryString = useMemo(() => buildQuery(searchParams), [searchParams]);
   const filtersActive = useMemo(() =>
@@ -250,18 +253,22 @@ export default function Explore() {
 
   const resultsQuery = useQuery({
     queryKey: ["explore-results", queryString],
-    queryFn: () => fetchJson<ExploreResponse>(`/api/explore?${queryString}`),
+    queryFn: ({ signal }) => fetchJson<ExploreResponse>(`/api/explore?${queryString}`, signal),
+    staleTime: 30_000,
+    retry: false,
   });
 
   const suggestionsQuery = useQuery({
-    queryKey: ["explore-suggestions", draft, queryString],
-    queryFn: () => {
+    queryKey: ["explore-suggestions", debouncedDraft, queryString],
+    queryFn: ({ signal }) => {
       const next = new URLSearchParams(searchParams);
-      if (draft.trim()) next.set("q", draft.trim()); else next.delete("q");
+      if (debouncedDraft) next.set("q", debouncedDraft); else next.delete("q");
       next.set("pageSize", "10");
-      return fetchJson<ExploreSuggestionsResponse>(`/api/explore/suggestions?${next.toString()}`);
+      return fetchJson<ExploreSuggestionsResponse>(`/api/explore/suggestions?${next.toString()}`, signal);
     },
-    enabled: draft.trim().length >= 2,
+    enabled: autocompleteOpen && debouncedDraft.length >= 2 && draft.trim() === debouncedDraft,
+    staleTime: 30_000,
+    retry: false,
   });
 
   useEffect(() => {

@@ -68,6 +68,7 @@ export const getPoliticians: RequestHandler = async (req, res) => {
       state: typeof req.query.state === "string" ? req.query.state : undefined,
       house: typeof req.query.house === "string" ? req.query.house : undefined,
       activeOnly: req.query.activeOnly === "true",
+      sort: ["relevance", "name", "office"].includes(String(req.query.sort)) ? req.query.sort as "relevance" | "name" | "office" : "relevance" as const,
       page:
         typeof req.query.page === "string" && Number.isFinite(Number(req.query.page))
           ? Number(req.query.page)

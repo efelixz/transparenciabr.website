@@ -1,6 +1,6 @@
 import { getPgPool } from "../postgres/client";
 import { getScandalBySlug, getScandals, Scandal } from "../postgres/scandalAdapter";
-import { buildScandalSearchDocument, bulkIndexScandals, indexScandalDocument, searchScandals } from "../platform/search/opensearch";
+import { ensureOpenSearchIndex, pingOpenSearch, buildScandalSearchDocument, bulkIndexScandals, indexScandalDocument, searchScandals } from "../platform/search/opensearch";
 import { putJsonArtifact, putObjectArtifact, pingObjectStorage } from "../platform/storage/object-store";
 import { pingNeo4j, syncScandalGraph } from "../platform/graph/neo4j";
 import type {
@@ -136,13 +136,13 @@ function buildGraphArtifacts(caseItem: ScandalCaseDetail, entities: ScandalEntit
   ];
 
   const links: ScandalGraphLink[] = [
-    ...entities.map((entity) => ({
+    ...entities.map<ScandalGraphLink>((entity) => ({
       source: `case:${caseItem.id}`,
       target: `entity:${entity.id}`,
       relation: "ligado a",
       label: entity.papel,
-      kind: entity.tipo === "empresa" ? "financa" : "institucional",
-      confirmacao: entity.statusJuridico === "confirmado" ? "confirmado" : entity.statusJuridico === "contestado" ? "contestado" : "investigado",
+      kind: entity.tipo === "empresa" ? "financa" as const : "institucional" as const,
+      confirmacao: entity.statusJuridico === "confirmado" ? "confirmado" as const : entity.statusJuridico === "contestado" ? "contestado" as const : "investigado" as const,
       temporalidade: caseItem.ultimaAtualizacao,
     })),
     ...documents.slice(0, 12).map((document) => ({
@@ -182,32 +182,8 @@ function buildMoneyFlow(caseItem: ScandalCaseDetail): ScandalMoneyFlowStep[] {
     return caseItem.fluxoFinanceiro;
   }
 
-  const firstEntity = caseItem.envolvidos.find((entity) => entity.tipo === "empresa") || caseItem.envolvidos.find((entity) => entity.tipo === "operador") || caseItem.envolvidos[0];
+  return [];
 
-  return [
-    {
-      id: `${caseItem.id}-flow-1`,
-      origem: caseItem.orgaosEnvolvidos[0] || "Origem pública",
-      intermediario: firstEntity?.nome || null,
-      destino: caseItem.titulo,
-      valor: caseItem.valorEnvolvido,
-      data: caseItem.ultimaAtualizacao,
-      tipo: "desvio",
-      observacoes: "Trajeto consolidado a partir da narrativa central do caso.",
-      ativoAdquirido: "Ativo ou vantagem vinculada ao dossiê",
-    },
-    {
-      id: `${caseItem.id}-flow-2`,
-      origem: firstEntity?.nome || caseItem.titulo,
-      intermediario: "Conta de passagem",
-      destino: "Ativo oculto / lavagem",
-      valor: caseItem.valorEnvolvido,
-      data: caseItem.ultimaAtualizacao,
-      tipo: "lavagem",
-      observacoes: "Camada de ocultação patrimonial inferida dos elementos disponíveis.",
-      ativoAdquirido: "Bem ou contrato vinculado ao dossiê",
-    },
-  ];
 }
 
 function recordIngestionRun(slug: string, status: ScandalIngestionResult["status"], payload: ScandalIngestionResult) {

@@ -1,3 +1,6 @@
+import OfficialActivityPanel from "@/components/OfficialActivityPanel";
+import ProfileEvidenceReview from "@/components/ProfileEvidenceReview";
+import { maskedCpf, publicSourceUrl } from "@shared/profile-evidence";
 import Header from "@/components/Header";
 import ScoringCard from "@/components/ScoringCard";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -186,7 +189,7 @@ function SectionCard({
               variant={data.status === "available" && !inTriagem ? "secondary" : "outline"}
               className={inTriagem ? "opacity-50" : ""}
             >
-              {inTriagem ? "em triagem" : data.status}
+              {inTriagem ? "Em triagem" : data.status === "available" ? "Cadastrado" : data.status === "partial" ? "Parcial" : "Não integrado"}
             </Badge>
           </div>
           <p className="text-sm leading-7 text-muted-foreground">{data.resumo}</p>
@@ -213,6 +216,7 @@ function SectionCard({
             <DialogTitle>{title}</DialogTitle>
             <DialogDescription>{data.resumo}</DialogDescription>
           </DialogHeader>
+          <p className="text-sm leading-7 text-muted-foreground">O estado “disponível” descreve o cadastro. Verifique a fonte, o período e a relação com esta pessoa; o rótulo não certifica a afirmação.</p>
           <div className="space-y-3">
             {data.itens.length > 0 ? (
               data.itens.map((item, index) =>
@@ -222,6 +226,7 @@ function SectionCard({
               <p className="text-sm text-muted-foreground">Nenhum item detalhado nesta leitura.</p>
             )}
           </div>
+          <div className="space-y-3 border-t border-border pt-4"><h4 className="font-semibold">Documentos dos itens</h4>{data.itens.flatMap((item,index) => typeof item !== "string" && publicSourceUrl(item.url) ? [<a key={index} href={publicSourceUrl(item.url)!} target="_blank" rel="noopener noreferrer" className="block break-all text-primary underline">{item.origemDados || item.label} · consultar fonte</a>] : [])}</div>
         </DialogContent>
       </Dialog>
     </>
@@ -389,6 +394,8 @@ export default function PoliticoProfile() {
   const [loadingVotes, setLoadingVotes] = useState(false);
   const [alerts, setAlerts] = useState<any[]>([]);
   const [loadingAlerts, setLoadingAlerts] = useState(false);
+  const [votesError, setVotesError] = useState(false);
+  const [alertsError, setAlertsError] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -460,19 +467,15 @@ export default function PoliticoProfile() {
 
     if (id) {
       void load();
-      setLoadingVotes(true);
-      fetch(`/api/politicos/${id}/votos`)
-         .then(res => res.json())
-         .then(data => setVotes(data))
-         .catch(err => console.error("Falha ao buscar votos:", err))
-         .finally(() => setLoadingVotes(false));
-
-      setLoadingAlerts(true);
-      fetch(`/api/politicos/${id}/alertas`)
-         .then(res => res.json())
-         .then(data => setAlerts(data))
-         .catch(err => console.error("Falha ao buscar alertas:", err))
-         .finally(() => setLoadingAlerts(false));
+      setVotes([]); setAlerts([]); setVotesError(false); setAlertsError(false);
+      setLoadingVotes(true); setLoadingAlerts(true);
+      const loadArray = async (suffix: string) => {
+        const response = await fetch(`/api/politicos/${encodeURIComponent(id)}/${suffix}`, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]) });
+        if (!response.ok) throw new Error("Consulta indisponível");
+        const data = await response.json(); if (!Array.isArray(data)) throw new Error("Resposta inválida"); return data;
+      };
+      void loadArray("votos").then((data) => { if (active) setVotes(data); }).catch(() => { if (active) setVotesError(true); }).finally(() => { if (active) setLoadingVotes(false); });
+      void loadArray("alertas").then((data) => { if (active) setAlerts(data); }).catch(() => { if (active) setAlertsError(true); }).finally(() => { if (active) setLoadingAlerts(false); });
     }
 
     return () => {
@@ -527,13 +530,13 @@ export default function PoliticoProfile() {
     return entries
       .filter((item) => {
         const key = `${item.fonteNome}|${item.fonteTipo}|${item.fonteUrl ?? ""}`;
-        if (!item.fonteNome || seen.has(key)) {
+        if (!item.fonteNome || !publicSourceUrl(item.fonteUrl) || item.valor === null || seen.has(key)) {
           return false;
         }
         seen.add(key);
         return true;
       })
-      .slice(0, 10);
+      ;
   }, [politician]);
   const attemptEntries = useMemo(() => {
     const groups = politician?.detalhe.dossieMeta?.tentativasPorCampo ?? {};
@@ -593,7 +596,7 @@ export default function PoliticoProfile() {
     <div className="min-h-screen bg-background text-foreground">
       <Header />
 
-      <main className="pt-24 md:pt-28">
+      <main id="main-content" className="politician-profile pt-24 md:pt-28">
         {loading ? (
           <div className="mx-auto max-w-7xl px-4 py-16 md:px-6">Carregando dossie...</div>
         ) : null}
@@ -651,7 +654,7 @@ export default function PoliticoProfile() {
                   </p>
 
                   <div className="flex flex-wrap gap-3">
-                    <Button variant="outline" className="flex items-center gap-2">
+                    <Button variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(window.location.href); } catch { window.prompt("Copie o link do perfil", window.location.href); } }} className="flex items-center gap-2">
                       <Share2 className="h-4 w-4" />
                       Compartilhar
                     </Button>
@@ -678,27 +681,7 @@ export default function PoliticoProfile() {
                 </div>
 
                 <div className="md:col-span-2">
-                  <div className={`mb-8 rounded-lg border p-6 ${riskUi.panel}`}>
-                    <div className="flex flex-col gap-5 lg:flex-row lg:items-center">
-                      <div
-                        className={`flex h-28 w-28 flex-shrink-0 items-center justify-center rounded-full border-8 text-3xl font-bold ${riskUi.circle}`}
-                      >
-                        {politician.scoreRisco}
-                      </div>
-                      <div className="space-y-3">
-                        <div>
-                          <p className="mb-2 text-xs uppercase tracking-wide text-muted-foreground">
-                            Score de confiabilidade
-                          </p>
-                          <p className="text-xl font-bold uppercase">{politician.nivelRisco}</p>
-                        </div>
-                        <p className="text-sm leading-7 text-muted-foreground">{riskExplanation}</p>
-                        <p className="rounded-lg border border-white/10 bg-black/10 px-3 py-2 text-sm text-foreground/90">
-                          {riskLegend(politician.nivelRisco)}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
+                  <ProfileEvidenceReview profile={politician} votes={votes} judicial={alerts} />
 
                   <Card className="mb-8 p-5">
                     <div className="mb-3 flex items-center justify-between gap-3">
@@ -707,7 +690,7 @@ export default function PoliticoProfile() {
                           Fontes desta leitura
                         </p>
                         <p className="mt-1 text-lg font-semibold text-foreground">
-                          Bases realmente usadas neste perfil
+                          Fontes associadas aos campos estruturados
                         </p>
                       </div>
                       <Badge variant="outline">{integratedSources.length} fontes</Badge>
@@ -846,9 +829,9 @@ export default function PoliticoProfile() {
                     </Card>
                     <Card className="p-4">
                       <p className="mb-2 text-xs uppercase tracking-wide text-muted-foreground">
-                        Ideologia estimada
+                        Ideologia · interpretação
                       </p>
-                      <p className="text-lg font-bold">{politician.ideologiaEstimada}</p>
+                      <p className="text-lg font-bold">Não aferida individualmente</p>
                     </Card>
                   </div>
                 </div>
@@ -884,9 +867,10 @@ export default function PoliticoProfile() {
                   <div className="grid gap-8 lg:grid-cols-3">
                     <div className="space-y-8 lg:col-span-2">
                       <Card className="border border-blue-500/30 bg-blue-900/20 p-6">
-                        <h3 className="mb-4 text-lg font-bold">Sumario de Inteligencia (IA)</h3>
+                        <h3 className="mb-4 text-lg font-bold">Resumo automatizado · exige conferência</h3>
                         <p className="leading-7 text-muted-foreground">
-                          {politician.detalhe.sumarioIA}
+                          {`Síntese do cadastro: ${politician.nome}. Cargo informado: ${politician.cargo}. Origem: ${politician.casa}. Partido no cadastro: ${politician.partido || "não informado"}. UF no cadastro: ${politician.estado || "não informada"}. Dados históricos e eleitorais não comprovam exercício atual.`}
+                          <span className="mt-3 block text-sm">Esta síntese não é uma fonte independente e pode conter inferências. Confira os documentos e a auditoria por tópico antes de usá-la.</span>
                         </p>
                       </Card>
 
@@ -915,7 +899,7 @@ export default function PoliticoProfile() {
                             {politician.detalhe.naturalidade ?? "N/D"}
                           </p>
                           <p>
-                            <strong>CPF:</strong> {politician.detalhe.cpf ?? "N/D"}
+                            <strong>CPF:</strong> {maskedCpf(politician.detalhe.cpf)}
                           </p>
                           <p>
                             <strong>ID do TSE:</strong>{" "}
@@ -997,6 +981,8 @@ export default function PoliticoProfile() {
                         data={politician.detalhe.agendasEconomicas}
                       />
                       
+                      <OfficialActivityPanel slug={politician.slug} />
+
                       <EngagementPanel targetType="politician" targetId={politician.slug} />
                       
                     </div>
@@ -1013,20 +999,20 @@ export default function PoliticoProfile() {
                             {politician.detalhe.carreiraPolitica}
                           </p>
                           <p>
-                            <strong>Ideologia estimada:</strong>{" "}
-                            {politician.detalhe.ideologiaEstimada.classificacao}
+                            <strong>Ideologia · interpretação:</strong>{" "}
+                            Não aferida individualmente
                           </p>
                           <p>
                             <strong>Baseado em partido:</strong>{" "}
-                            {politician.detalhe.ideologiaEstimada.baseadoEmPartido}
+                            Filiação isolada não estabelece ideologia individual.
                           </p>
                           <p>
                             <strong>Baseado em votacoes:</strong>{" "}
-                            {politician.detalhe.ideologiaEstimada.baseadoEmVotacoes}
+                            Não há metodologia individual validada para este perfil.
                           </p>
                           <p>
                             <strong>Baseado em discursos:</strong>{" "}
-                            {politician.detalhe.ideologiaEstimada.baseadoEmDiscursos}
+                            Não há corpus auditado de discursos para esta classificação.
                           </p>
                         </div>
                       </Card>
@@ -1079,6 +1065,7 @@ export default function PoliticoProfile() {
                         </div>
                         <p className="leading-7 text-amber-50/80">
                           {politician.detalhe.ai_connections_report}
+                          <span className="mt-3 block text-sm">Texto automatizado não equivale a vínculo verificado. Confira as referências dos itens e a auditoria de relações.</span>
                         </p>
                       </Card>
                     )}
@@ -1087,26 +1074,14 @@ export default function PoliticoProfile() {
                     <Card className="p-6">
                       <div className="mb-6 flex items-center justify-between">
                         <div>
-                          <h3 className="text-lg font-bold">Mapa de Influencia e Conexoes</h3>
-                          <p className="text-sm text-muted-foreground">Vizualização interativa da rede de relacionamentos (Político, Empresas, Doadores e Casos).</p>
+                          <h3 className="text-lg font-bold">Relações documentadas · cobertura do grafo</h3>
+                          <p className="text-sm text-muted-foreground">Somente relações com fonte explícita podem integrar uma rede.</p>
                         </div>
                         <Badge variant="outline" className="border-primary/30 text-primary">Beta</Badge>
                       </div>
                       
-                      <div className="h-[450px] w-full">
-                        <ConnectionGraph 
-                          envolvidos={alerts.map(a => ({
-                            nome: a.court_name || a.tipo,
-                            tipo: a.tipo.includes('CONTRATO') ? 'empresa' : 'orgao' as any,
-                            papel: a.resumo
-                          }))}
-                          tituloCaso={politician.nome}
-                        />
-                      </div>
-                      
-                      <p className="mt-4 text-xs text-muted-foreground italic">
-                        * O grafo representa visualmente as entidades citadas nos registros de integridade, contratos e doações.
-                      </p>
+                      <div className="rounded-xl border border-dashed border-border p-6 leading-7 text-muted-foreground">Ainda não há um conjunto auditado de relações com identidade, tipo de vínculo, período e documento para desenhar esta rede. Um tribunal citado em um processo não representa influência ou conexão pessoal. Consulte os vínculos documentados nos blocos abaixo.</div>
+
                     </Card>
 
                     <div className="grid gap-6 lg:grid-cols-2">
@@ -1138,7 +1113,7 @@ export default function PoliticoProfile() {
                 {activeTab === "integridade" ? (
                   <div className="grid gap-6 lg:grid-cols-2">
                     <SectionCard
-                      title="Movimentacoes financeiras suspeitas"
+                      title="Registros financeiros sinalizados por fontes"
                       data={politician.detalhe.movimentacoesSuspeitas}
                     />
                     <SectionCard
@@ -1159,30 +1134,30 @@ export default function PoliticoProfile() {
                       data={politician.detalhe.privilegiosERegalias}
                     />
                     <SectionCard
-                      title="Deteccao proxy de empresa de fachada"
+                      title="Indicadores societários pendentes de revisão"
                       data={politician.detalhe.deteccaoProxyEmpresaFachada}
                     />
                     
                     <Card className="p-6 lg:col-span-2">
                       <h3 className="mb-4 flex items-center gap-2 text-lg font-bold">
                         <AlertCircle className="h-5 w-5 text-rose-500" />
-                         Alertas de Integridade e Risco Judicial
+                         Registros judiciais na base · consulte evidências
                       </h3>
                       {loadingAlerts ? (
-                         <p className="py-4 text-center text-sm text-muted-foreground">Buscando alertas judiciais e infrações...</p>
-                      ) : alerts.length > 0 ? (
+                         <p className="py-4 text-center text-sm text-muted-foreground">Consultando registros judiciais verificados...</p>
+                      ) : alertsError ? <p role="alert">A consulta judicial falhou. Não é possível concluir ausência de registros.</p> : alerts.length > 0 ? (
                         <div className="space-y-4">
                           {alerts.map((alert, i) => (
-                            <div key={i} className="flex gap-4 p-4 rounded-lg border border-rose-500/20 bg-rose-500/5">
+                            <div key={i} className="flex gap-4 p-4 rounded-lg border border-border bg-muted/20">
                               <div className="flex-shrink-0">
-                                <Badge variant="destructive" className="uppercase">{alert.status}</Badge>
+                                <Badge variant="outline" className="uppercase">{alert.status}</Badge>
                               </div>
                               <div>
-                                <p className="font-semibold text-rose-200">{alert.tipo.replace(/_/g, ' ')}</p>
+                                <p className="font-semibold">{alert.tipo.replace(/_/g, ' ')}</p>
                                 <p className="mt-1 text-sm leading-6 text-muted-foreground">{alert.resumo}</p>
                                 <div className="mt-2 flex items-center gap-3">
                                   <span className="text-xs text-muted-foreground">{new Date(alert.data).toLocaleDateString('pt-BR')}</span>
-                                  {alert.url && (
+                                  {publicSourceUrl(alert.url) && (
                                     <a href={alert.url} target="_blank" rel="noreferrer" className="text-xs text-primary flex items-center gap-1">
                                       <ExternalLink className="h-3 w-3" /> Ver fonte
                                     </a>
@@ -1205,10 +1180,10 @@ export default function PoliticoProfile() {
                   <div className="space-y-6">
                     <Card className="p-6">
                       <h3 className="mb-4 text-lg font-bold">Registro de Votos em Plenário</h3>
-                      <p className="mb-4 text-sm text-muted-foreground">Últimas 100 votações registradas oficialmente.</p>
+                      <p className="mb-4 text-sm text-muted-foreground">Até 100 votos individuais integrados. A cobertura pode ser parcial; ausência e abstenção são situações diferentes de voto contrário.</p>
                       {loadingVotes ? (
                          <div className="py-8 text-center text-sm text-muted-foreground">Carregando votações...</div>
-                      ) : votes.length > 0 ? (
+                      ) : votesError ? <p role="alert">A consulta de votos falhou. Recarregue o perfil para tentar novamente.</p> : votes.length > 0 ? (
                         <div className="space-y-4">
                           {votes.map((v, i) => (
                             <div key={i} className="flex flex-col md:flex-row gap-4 p-4 rounded-lg border border-border/40 hover:bg-secondary/10 transition">
@@ -1219,7 +1194,7 @@ export default function PoliticoProfile() {
                                 <p className="mt-2 text-xs text-center text-muted-foreground">{new Date(v.data).toLocaleDateString('pt-BR')}</p>
                               </div>
                               <div className="flex-grow">
-                                <a href={v.link} target="_blank" rel="noreferrer" className="font-semibold text-primary hover:underline">{v.materia}</a>
+                                <a href={publicSourceUrl(v.link) || undefined} target="_blank" rel="noreferrer" className="font-semibold text-primary hover:underline">{v.materia}</a>
                                 <p className="mt-1 text-sm leading-6 text-muted-foreground">
                                   {v.ementa || "Sem ementa disponível."}
                                 </p>
@@ -1241,10 +1216,10 @@ export default function PoliticoProfile() {
                       data={politician.detalhe.analiseNoticiasEscandalos}
                     />
                     <Card className="p-6">
-                      <h3 className="mb-4 text-lg font-bold">Ultimas 10 noticias</h3>
+                      <h3 className="mb-4 text-lg font-bold">Até 10 notícias indexadas</h3><p className="mb-4 text-sm leading-7 text-muted-foreground">A cobertura pode estar incompleta. Data não informada impede confirmar a atualidade. Notícias não comprovam acusações.</p>
                       {politician.detalhe.ultimasNoticias.length > 0 ? (
                         <div className="space-y-4">
-                          {politician.detalhe.ultimasNoticias.map((news) => (
+                          {politician.detalhe.ultimasNoticias.filter((news) => publicSourceUrl(news.link)).sort((a,b) => (Date.parse(b.publishedAt || "") || 0) - (Date.parse(a.publishedAt || "") || 0)).slice(0,10).map((news) => (
                             <a
                               key={`${news.link}-${news.title}`}
                               href={news.link}

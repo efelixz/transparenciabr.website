@@ -4,6 +4,7 @@ import Header from "@/components/Header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import {
   AlertTriangle,
   ArrowRight,
@@ -606,6 +607,17 @@ export default function Escandalos() {
   const [loading, setLoading] = useState(true);
   const [casoSelecionado, setCasoSelecionado] = useState<string | null>(null);
   const [busca, setBusca] = useState("");
+  const [viewMode, setViewMode] = useState<"all" | "dossiers" | "monitoring">("all");
+  const [sourceFilter, setSourceFilter] = useState("all");
+  const [linkedOnly, setLinkedOnly] = useState(false);
+  const [periodFilter, setPeriodFilter] = useState("all");
+  const [sortFilter, setSortFilter] = useState("newest");
+  const [monitoramento, setMonitoramento] = useState<Array<{title:string;link:string;source:string;relatedSources?: string[];relatedLinks?: string[];publishedAt:string|null;confirmation:string;entities?: Array<{name:string;type:string}>;investigationLinks?: string[];officialSearches?: Array<{source:string;url:string;type:string}>;timeline?: Array<{event:string;at:string;source:string}>;politicianLinks?: Array<{id:number;slug:string;name:string;office:string|null;confidence:string}>}>>([]);
+  const [monitoramentoColeta, setMonitoramentoColeta] = useState<string | null>(null);
+  const [monitoramentoCarregando, setMonitoramentoCarregando] = useState(true);
+  const [monitoramentoErro, setMonitoramentoErro] = useState(false);
+  const [monitoramentoSelecionado, setMonitoramentoSelecionado] = useState<typeof monitoramento[number] | null>(null);
+  const [monitoramentoLimite, setMonitoramentoLimite] = useState(12);
 
   useEffect(() => {
     fetch("/api/scandals")
@@ -619,6 +631,14 @@ export default function Escandalos() {
         setScandals([]);
         setLoading(false);
       });
+  }, []);
+
+  useEffect(() => {
+    fetch("/api/escandalos/monitoramento")
+      .then((res) => res.ok ? res.json() : Promise.reject(new Error("monitoramento indisponível")))
+      .then((data) => { setMonitoramento(Array.isArray(data?.items) ? data.items : []); setMonitoramentoColeta(typeof data?.collectedAt === "string" ? data.collectedAt : null); })
+      .catch(() => { setMonitoramento([]); setMonitoramentoErro(true); })
+      .finally(() => setMonitoramentoCarregando(false));
   }, []);
 
   useEffect(() => {
@@ -637,6 +657,17 @@ export default function Escandalos() {
   const filtrados = Array.isArray(scandals) ? scandals.filter(e =>
     !busca || e.titulo.toLowerCase().includes(busca.toLowerCase()) || e.subtitulo.toLowerCase().includes(busca.toLowerCase())
   ) : [];
+  const monitoramentoFiltrado = monitoramento.filter((item) =>
+    (!busca || `${item.title} ${item.source}`.toLowerCase().includes(busca.toLowerCase())) &&
+    (sourceFilter === "all" || item.source === sourceFilter) &&
+    (!linkedOnly || Boolean(item.politicianLinks?.length)) &&
+    (periodFilter === "all" || (item.publishedAt && Date.now() - Date.parse(item.publishedAt) <= Number(periodFilter) * 86400000)),
+  );
+  const monitoringSources = [...new Set(monitoramento.map((item) => item.source))].sort();
+  const sortedMonitoring = [...monitoramentoFiltrado].sort((a, b) => sortFilter === "source" ? a.source.localeCompare(b.source) : (Date.parse(b.publishedAt || "") - Date.parse(a.publishedAt || "")) * (sortFilter === "oldest" ? -1 : 1));
+  const monitoramentoVisivel = sortedMonitoring.slice(0, monitoramentoLimite);
+  const showDossiers = viewMode !== "monitoring";
+  const showMonitoring = viewMode !== "dossiers";
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -683,17 +714,41 @@ export default function Escandalos() {
                   <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
                   <input
                     value={busca}
-                    onChange={e => setBusca(e.target.value)}
+                    onChange={e => { setBusca(e.target.value); setMonitoramentoLimite(12); }}
                     placeholder="Buscar caso..."
                     className="w-full rounded-xl border border-border bg-secondary/30 pl-9 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                     aria-label="Buscar escândalos"
                   />
                 </div>
                 <Badge variant="secondary">{filtrados.length} caso(s)</Badge>
+                {monitoramentoFiltrado.length > 0 && (
+                  <Badge variant="outline" className="border-amber-500/40 text-amber-200">
+                    {monitoramentoFiltrado.length} em monitoramento
+                  </Badge>
+                )}
+              </div>
+              <div className="mb-6 flex flex-wrap gap-2" role="tablist" aria-label="Tipo de registro">
+                {([["all", "Todos"], ["dossiers", "Dossiês confirmados"], ["monitoring", "Monitoramento"]] as const).map(([value, label]) => (
+                  <Button key={value} type="button" size="sm" variant={viewMode === value ? "default" : "outline"} onClick={() => setViewMode(value)}>{label}</Button>
+                ))}
+              </div>
+              <div className="mb-6 flex flex-wrap items-center gap-3">
+                <label className="text-sm text-muted-foreground">Veículo
+                  <select value={sourceFilter} onChange={(event) => setSourceFilter(event.target.value)} className="ml-2 min-h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+                    <option value="all">Todos</option>{monitoringSources.map((source) => <option key={source} value={source}>{source}</option>)}
+                  </select>
+                </label>
+                <label className="inline-flex items-center gap-2 text-sm text-muted-foreground"><input type="checkbox" checked={linkedOnly} onChange={(event) => setLinkedOnly(event.target.checked)} /> Só com político relacionado</label>
+                <label className="text-sm text-muted-foreground">Período
+                  <select value={periodFilter} onChange={(event) => setPeriodFilter(event.target.value)} className="ml-2 min-h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground"><option value="all">Todo o histórico</option><option value="1">Últimas 24 horas</option><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option></select>
+                </label>
+                <label className="text-sm text-muted-foreground">Ordenar
+                  <select value={sortFilter} onChange={(event) => setSortFilter(event.target.value)} className="ml-2 min-h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground"><option value="newest">Mais recentes</option><option value="oldest">Mais antigas</option><option value="source">Por veículo</option></select>
+                </label>
               </div>
 
               {/* Cards de casos */}
-              <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+              {showDossiers && <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
                 {filtrados.map(e => {
                   const st = statusConfig(e.status);
                   return (
@@ -749,13 +804,46 @@ export default function Escandalos() {
                     </button>
                   );
                 })}
-              </div>
+              </div>}
 
-              {filtrados.length === 0 && (
+              {showDossiers && filtrados.length === 0 && (
                 <Card className="p-8 text-center text-muted-foreground">
                   <Info className="mx-auto mb-3 h-10 w-10 opacity-30" aria-hidden />
-                  Nenhum caso encontrado para "{busca}"
+                  {busca
+                    ? `Nenhum dossiê confirmado encontrado para "${busca}"`
+                    : monitoramentoFiltrado.length
+                      ? "Nenhum dossiê confirmado nesta edição. Há casos em monitoramento abaixo."
+                      : "Nenhum dossiê com vínculo político documentado está disponível nesta edição."}
                 </Card>
+              )}
+
+              {showMonitoring && monitoramentoCarregando && <Card className="mt-10 p-6 text-muted-foreground">Consultando fontes jornalísticas...</Card>}
+              {showMonitoring && !monitoramentoCarregando && monitoramentoErro && <Card className="mt-10 flex flex-wrap items-center justify-between gap-4 p-6 text-muted-foreground"><span>Não foi possível consultar as fontes jornalísticas agora.</span><Button type="button" variant="outline" onClick={() => window.location.reload()}>Tentar novamente</Button></Card>}
+              {showMonitoring && !monitoramentoCarregando && monitoramentoFiltrado.length > 0 && (
+                <section className="mt-10 space-y-4" aria-labelledby="monitoramento-heading">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-amber-300">Descoberta jornalística</p>
+                    <h2 id="monitoramento-heading" className="mt-2 text-2xl font-bold">Casos em monitoramento</h2>
+                    <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">Matérias recentes que podem originar um dossiê. Elas ainda aguardam confirmação documental e não são condenações.</p>
+                    {monitoramentoColeta && <p className="mt-2 text-xs text-muted-foreground">Coleta atualizada em {new Date(monitoramentoColeta).toLocaleString("pt-BR")}</p>}
+                    <p className="mt-1 text-xs text-muted-foreground">Origem da descoberta: GDELT e Google Notícias. A fonte original permanece disponível em cada pré-dossiê.</p>
+                  </div>
+                  <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                    {monitoramentoVisivel.map((item) => (
+                      <button type="button" key={item.link} onClick={() => setMonitoramentoSelecionado(item)} className="rounded-2xl border border-amber-500/20 bg-amber-500/5 p-5 text-left transition hover:border-amber-300/60">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-amber-200">{item.source}</p>
+                        <h3 className="mt-2 line-clamp-3 text-base font-semibold leading-6">{item.title}</h3>
+                        <p className="mt-3 text-xs leading-5 text-muted-foreground">{item.confirmation}</p>
+                        <span className="mt-4 inline-block text-sm text-amber-200">Ler matéria original ↗</span>
+                      </button>
+                    ))}
+                  </div>
+                  {monitoramentoVisivel.length < monitoramentoFiltrado.length && (
+                    <Button type="button" variant="outline" onClick={() => setMonitoramentoLimite((value) => value + 12)}>
+                      Carregar mais matérias ({monitoramentoFiltrado.length - monitoramentoVisivel.length} restantes)
+                    </Button>
+                  )}
+                </section>
               )}
 
               {/* Aviso de dados */}
@@ -769,6 +857,55 @@ export default function Escandalos() {
           )}
         </section>
       </main>
+      <Dialog open={Boolean(monitoramentoSelecionado)} onOpenChange={(open) => !open && setMonitoramentoSelecionado(null)}>
+        <DialogContent className="max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-2xl overflow-y-auto border-border bg-background">
+          <DialogHeader>
+            <DialogTitle>{monitoramentoSelecionado?.title || "Pré-dossiê em monitoramento"}</DialogTitle>
+            <DialogDescription>Registro interno de descoberta jornalística. Ainda não é confirmação judicial.</DialogDescription>
+          </DialogHeader>
+          {monitoramentoSelecionado && (
+            <div className="space-y-5 text-base leading-7">
+              <p><strong>Fonte:</strong> {monitoramentoSelecionado.source}{monitoramentoSelecionado.relatedSources && monitoramentoSelecionado.relatedSources.length > 1 ? ` + ${monitoramentoSelecionado.relatedSources.length - 1} fonte(s) relacionada(s)` : ""}</p>
+              {monitoramentoSelecionado.relatedLinks && monitoramentoSelecionado.relatedLinks.length > 1 && (
+                <div className="rounded-xl border border-border bg-secondary/20 p-4">
+                  <h3 className="font-semibold">Fontes que trataram o mesmo caso</h3>
+                  <ul className="mt-2 space-y-2 text-sm">
+                    {monitoramentoSelecionado.relatedLinks.map((link, index) => <li key={link}><a href={link} target="_blank" rel="noreferrer" className="text-primary underline">Fonte {index + 1} ↗</a></li>)}
+                  </ul>
+                </div>
+              )}
+              <p>{monitoramentoSelecionado.confirmation}</p>
+              <div className="rounded-xl border border-border bg-secondary/20 p-4">
+                <h3 className="font-semibold">Políticos relacionados</h3>
+                {monitoramentoSelecionado.politicianLinks?.length ? (
+                  <ul className="mt-2 space-y-2">
+                    {monitoramentoSelecionado.politicianLinks.map((politician) => (
+                      <li key={politician.id}>
+                        <Link className="text-primary underline" to={`/politicos/${politician.slug}`} onClick={() => setMonitoramentoSelecionado(null)}>
+                          {politician.name}
+                        </Link>
+                        {politician.office ? ` · ${politician.office}` : ""}
+                        <span className="ml-2 text-xs text-muted-foreground">({politician.confidence})</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : <p className="mt-2 text-muted-foreground">Nenhuma correspondência segura encontrada. A associação aguarda revisão.</p>}
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div><h3 className="font-semibold">Entidades encontradas</h3><p className="mt-2 text-sm text-muted-foreground">{monitoramentoSelecionado.entities?.length ? monitoramentoSelecionado.entities.map((entity) => `${entity.name} (${entity.type})`).join(", ") : "Nenhuma entidade segura extraída."}</p></div>
+                <div><h3 className="font-semibold">Fontes oficiais relacionadas</h3><p className="mt-2 text-sm text-muted-foreground">{monitoramentoSelecionado.investigationLinks?.length ? `${monitoramentoSelecionado.investigationLinks.length} link(s) oficial(is) encontrado(s).` : "Nenhum link oficial encontrado na matéria."}</p></div>
+              </div>
+              {monitoramentoSelecionado.officialSearches?.length ? <div><h3 className="font-semibold">Pesquisar documentos oficiais</h3><div className="mt-2 flex flex-wrap gap-2">{monitoramentoSelecionado.officialSearches.map((search) => <a key={search.source} href={search.url} target="_blank" rel="noreferrer" className="rounded-full border border-border px-3 py-1 text-sm text-primary hover:bg-secondary">{search.source} ↗</a>)}</div><p className="mt-2 text-xs text-muted-foreground">São buscas sugeridas; os resultados ainda não são evidência confirmada.</p></div> : null}
+              <div><h3 className="font-semibold">Histórico da coleta</h3><ul className="mt-2 space-y-1 text-sm text-muted-foreground">{(monitoramentoSelecionado.timeline || []).map((event) => <li key={`${event.event}-${event.at}`}>{event.event} · {new Date(event.at).toLocaleString("pt-BR")}</li>)}</ul></div>
+              <div className="rounded-xl border border-border bg-secondary/20 p-4">
+                <h3 className="font-semibold">Próximas verificações</h3>
+                <p className="mt-2 text-muted-foreground">Identificar pessoas, processos e documentos oficiais antes de criar um dossiê confirmado.</p>
+              </div>
+              <a href={monitoramentoSelecionado.link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-primary underline">Abrir matéria original <ExternalLink className="h-4 w-4" /></a>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -1,0 +1,80 @@
+{
+  "series": [
+    {
+      "id": "ipca12",
+      "points": 12,
+      "latest": {
+        "label": "out. de 2026",
+        "value": 4.63,
+        "period": "202610"
+      },
+      "error": null
+    },
+    {
+      "id": "ipcaMonth",
+      "points": 12,
+      "latest": {
+        "label": "out. de 2026",
+        "value": 0.14,
+        "period": "202610"
+      },
+      "error": null
+    },
+    {
+      "id": "selic",
+      "points": 46,
+      "latest": {
+        "label": "19/11/2026",
+        "value": 13.75,
+        "period": "2026-11-19"
+      },
+      "error": null
+    },
+    {
+      "id": "exchange",
+      "points": 32,
+      "latest": {
+        "label": "19/11/2026",
+        "value": 5.8889,
+        "period": "2026-11-19"
+      },
+      "error": null
+    },
+    {
+      "id": "unemployment",
+      "points": 12,
+      "latest": {
+        "label": "set. de 2026",
+        "value": 5.2,
+        "period": "202609"
+      },
+      "error": null
+    },
+    {
+      "id": "gdpValue",
+      "points": 8,
+      "latest": {
+        "label": "2º trimestre 2026",
+        "value": 3425728,
+        "period": "202602"
+      },
+      "error": null
+    },
+    {
+      "id": "gdpGrowth",
+      "points": 8,
+      "latest": {
+        "label": "2º trimestre 2026",
+        "value": 1.9,
+        "period": "202602"
+      },
+      "error": null
+    }
+  ],
+  "report": {
+    "date": "2026-11-19",
+    "mode": "generative",
+    "status": "Resposta gerada por IA e validada estruturalmente; requer avaliação humana",
+    "model": "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free"
+  }
+}

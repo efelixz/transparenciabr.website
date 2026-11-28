@@ -1,4 +1,4 @@
-import { LayoutDashboard, LogOut, Menu, Settings, Shield, User, X } from "lucide-react";
+import { LayoutDashboard, LogOut, Menu, Search, Settings, Shield, User, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -18,11 +18,14 @@ const navLinks = [
   { to: "/politicos", label: "Políticos" },
   { to: "/radar-regional", label: "Radar Regional" },
   { to: "/economia", label: "Economia" },
+  { to: "/contratos", label: "Contratos" },
   { to: "/verificador", label: "Verificador" },
 ];
 
 export default function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const [searchResults, setSearchResults] = useState<Array<{ type: string; title: string; subtitle?: string; href: string }>>([]);
   const [authUser, setAuthUser] = useState<any>(() => {
     try {
       const raw = localStorage.getItem("authUser");
@@ -87,34 +90,52 @@ export default function Header() {
   };
 
   const handleLogout = () => {
+    void fetch("/api/auth/logout", { method: "POST" });
     localStorage.removeItem("authUser");
     setAuthUser(null);
     setMobileMenuOpen(false);
     navigate("/");
   };
 
+  useEffect(() => {
+    if (search.trim().length < 2) { setSearchResults([]); return; }
+    const timer = window.setTimeout(() => {
+      fetch(`/api/busca?q=${encodeURIComponent(search.trim())}`)
+        .then((response) => response.ok ? response.json() : Promise.reject(new Error("busca")))
+        .then((data) => setSearchResults(Array.isArray(data?.results) ? data.results : []))
+        .catch(() => setSearchResults([]));
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
   return (
-    <header className="fixed inset-x-0 top-0 z-50 border-b border-border/60 bg-background/95 backdrop-blur-sm" role="banner">
-      <div className="mx-auto flex h-16 max-w-7xl items-center gap-4 px-4 md:px-6">
+    <header className="fixed inset-x-0 top-0 z-50 border-b border-border/60 bg-background/85 backdrop-blur-xl" role="banner">
+      <div className="mx-auto flex h-20 max-w-[1440px] items-center gap-4 px-4 md:px-6">
 
         {/* Logo */}
         <Link to="/" aria-label="TRANSPARÊNCIABR — Página inicial" className="flex-shrink-0 flex items-center gap-2">
           <Shield className="h-5 w-5 text-primary" />
-          <span className="text-base font-bold tracking-tight text-foreground whitespace-nowrap">
-            TRANSPARÊNCIABR
+          <span className="text-sm font-extrabold tracking-tight text-foreground whitespace-nowrap">
+            TRANSPARÊNCIA<span className="text-primary">BR</span>
           </span>
         </Link>
 
+        <div className="relative hidden min-w-48 flex-1 2xl:flex 2xl:max-w-xs">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+          <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar no site" aria-label="Buscar no site" className="h-10 w-full rounded-full border border-border bg-secondary/40 pl-9 pr-3 text-sm outline-none focus:border-primary" />
+          {searchResults.length > 0 && <div className="absolute left-0 right-0 top-12 z-50 rounded-xl border border-border bg-background p-2 shadow-xl">{searchResults.slice(0, 6).map((result) => <Link key={`${result.type}-${result.href}`} to={result.href} onClick={() => { setSearch(""); setSearchResults([]); }} className="block rounded-lg px-3 py-2 hover:bg-secondary"><span className="text-xs uppercase text-primary">{result.type}</span><span className="mt-1 block text-sm font-medium">{result.title}</span></Link>)}</div>}
+        </div>
+
         {/* Desktop Nav */}
-        <nav className="hidden lg:flex flex-1 items-center justify-center gap-1" aria-label="Navegação principal">
+        <nav className="hidden 2xl:flex flex-1 items-center justify-center gap-0.5 rounded-full border border-white/10 bg-secondary/40 p-1" aria-label="Navegação principal">
           {navLinks.map((link) => (
             <Link
               key={link.to}
               to={link.to}
               className={cn(
-                "rounded-lg px-3 py-1.5 text-sm font-medium transition-colors whitespace-nowrap",
+                "rounded-full px-2.5 py-2 text-sm font-medium transition-colors whitespace-nowrap",
                 isActive(link.to)
-                  ? "bg-primary/10 text-primary"
+                  ? "bg-primary/15 text-primary"
                   : "text-muted-foreground hover:bg-secondary hover:text-foreground"
               )}
             >
@@ -123,15 +144,15 @@ export default function Header() {
           ))}
           <Link
             to="/escandalos"
-            className="rounded-full border border-rose-500/50 bg-rose-500/10 px-3 py-1.5 text-sm font-semibold text-rose-400 transition hover:bg-rose-500/20 whitespace-nowrap"
+            className="rounded-full px-2.5 py-2 text-sm font-semibold text-muted-foreground transition hover:bg-secondary hover:text-foreground whitespace-nowrap"
             aria-label="Escândalos — Dossiê de investigação"
           >
-            🔴 Escândalos
+            Dossiês
           </Link>
         </nav>
 
         {/* Desktop CTA */}
-        <div className="hidden lg:flex items-center gap-3 flex-shrink-0">
+        <div className="hidden 2xl:flex items-center gap-3 flex-shrink-0">
           {authUser ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -143,7 +164,7 @@ export default function Header() {
                 >
                   <Avatar className="h-10 w-10 border border-border bg-secondary">
                     <AvatarImage src={userPhotoSrc || undefined} alt={userDisplayName} />
-                    <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
+                    <AvatarFallback className="bg-primary/15 text-primary text-xs font-semibold">
                       {userInitials}
                     </AvatarFallback>
                   </Avatar>
@@ -174,7 +195,7 @@ export default function Header() {
         </div>
 
         {/* Mobile: Conta + Hamburger */}
-        <div className="flex flex-1 items-center justify-end gap-2 lg:hidden">
+        <div className="flex flex-1 items-center justify-end gap-2 2xl:hidden">
           {authUser ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -186,7 +207,7 @@ export default function Header() {
                 >
                   <Avatar className="h-10 w-10 border border-border bg-secondary">
                     <AvatarImage src={userPhotoSrc || undefined} alt={userDisplayName} />
-                    <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
+                    <AvatarFallback className="bg-primary/15 text-primary text-xs font-semibold">
                       {userInitials}
                     </AvatarFallback>
                   </Avatar>
@@ -210,7 +231,7 @@ export default function Header() {
           ) : null}
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="rounded-lg p-2 text-muted-foreground hover:bg-secondary hover:text-foreground transition"
+            className="flex h-12 w-12 items-center justify-center rounded-lg p-2 text-muted-foreground hover:bg-secondary hover:text-foreground transition"
             aria-label={mobileMenuOpen ? "Fechar menu" : "Abrir menu"}
             aria-expanded={mobileMenuOpen}
           >
@@ -221,8 +242,13 @@ export default function Header() {
 
       {/* Mobile Menu */}
       {mobileMenuOpen && (
-        <div className="border-t border-border bg-background lg:hidden">
+        <div className="border-t border-border bg-background 2xl:hidden">
           <nav className="flex flex-col gap-1 px-4 py-3" aria-label="Menu móvel">
+            <div className="relative mb-2">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+              <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar no site" aria-label="Buscar no site" className="h-11 w-full rounded-xl border border-border bg-secondary/40 pl-9 pr-3 text-base outline-none focus:border-primary" />
+              {searchResults.length > 0 && <div className="mt-2 rounded-xl border border-border bg-background p-2">{searchResults.slice(0, 5).map((result) => <Link key={`mobile-${result.type}-${result.href}`} to={result.href} onClick={() => { setSearch(""); setSearchResults([]); setMobileMenuOpen(false); }} className="block rounded-lg px-3 py-2 hover:bg-secondary"><span className="text-xs uppercase text-primary">{result.type}</span><span className="mt-1 block text-sm font-medium">{result.title}</span></Link>)}</div>}
+            </div>
             {navLinks.map((link) => (
               <Link
                 key={link.to}
@@ -230,7 +256,7 @@ export default function Header() {
                 className={cn(
                   "rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
                   isActive(link.to)
-                    ? "bg-primary/10 text-primary"
+                    ? "bg-primary/15 text-primary"
                     : "text-muted-foreground hover:bg-secondary hover:text-foreground"
                 )}
                 onClick={() => setMobileMenuOpen(false)}
@@ -243,7 +269,7 @@ export default function Header() {
               className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2.5 text-sm font-semibold text-rose-400 transition hover:bg-rose-500/20"
               onClick={() => setMobileMenuOpen(false)}
             >
-              🔴 Escândalos
+              Dossiês
             </Link>
             {!authUser ? (
               <div className="mt-2 border-t border-border pt-2">

@@ -88,7 +88,7 @@ export default function BackfillAdmin() {
   const fetchStatus = async () => {
     try {
       // Usamos o status do infra de enriquecimento
-      const resp = await fetch("/api/infra/status");
+      const resp = await authenticatedFetch("/api/infra/status");
       const data = await resp.json();
       // Adaptar para o estado local se necessário
       if (data.status) {
@@ -117,7 +117,7 @@ export default function BackfillAdmin() {
   const fetchCoverage = async () => {
     setLoadingCoverage(true);
     try {
-      const resp = await fetch("/api/dossier/field-status");
+      const resp = await authenticatedFetch("/api/dossier/field-status");
       const data = await resp.json();
       if (data.success) {
         setCoverage({
@@ -165,7 +165,7 @@ export default function BackfillAdmin() {
   const handleRunAll = async () => {
     setLoading(true);
     try {
-      const resp = await fetch("/api/dossier/enrich-all", {
+      const resp = await authenticatedFetch("/api/dossier/enrich-all", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ batchSize, limit, startId }),
@@ -193,7 +193,7 @@ export default function BackfillAdmin() {
     setLoading(true);
     setSingleResult(null);
     try {
-      const resp = await fetch(`/api/dossier/enrich/${encodeURIComponent(slug)}`, { method: "POST" });
+      const resp = await authenticatedFetch(`/api/dossier/enrich/${encodeURIComponent(slug)}`, { method: "POST" });
       const data = await resp.json();
       if (data.success) {
         setSingleResult({ success: true, message: data.message });
@@ -549,4 +549,9 @@ export default function BackfillAdmin() {
       </main>
     </div>
   );
+}
+
+function authenticatedFetch(input: RequestInfo | URL, init?: RequestInit) {
+  const headers = new Headers(init?.headers);
+  return fetch(input, { ...init, headers });
 }

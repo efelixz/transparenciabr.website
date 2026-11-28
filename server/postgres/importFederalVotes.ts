@@ -39,13 +39,13 @@ async function fetchCamaraVotosParaMateria(matterIdDb: string | number, proposic
            }
            
            await client.query(`
-             INSERT INTO legislative_votes (matter_id, politician_id, voter_name, vote_choice, voted_at)
-             VALUES ($1, $2, $3, $4, $5)
-             ON CONFLICT (matter_id, voter_name) DO UPDATE SET
+             INSERT INTO legislative_votes (matter_id, politician_id, voter_name, vote_choice, voted_at, external_vote_id, source_url)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)
+             ON CONFLICT (matter_id, external_vote_id, voter_name) DO UPDATE SET
                vote_choice = EXCLUDED.vote_choice,
                voted_at = EXCLUDED.voted_at,
                politician_id = COALESCE(EXCLUDED.politician_id, legislative_votes.politician_id)
-           `, [matterIdDb, polIdToInsert, politicoNome, escolha, dataVoto]);
+           `, [matterIdDb, polIdToInsert, politicoNome, escolha, dataVoto, String(v.id), `https://dadosabertos.camara.leg.br/api/v2/votacoes/${v.id}/votos`]);
         } finally {
           client.release();
         }
@@ -55,6 +55,7 @@ async function fetchCamaraVotosParaMateria(matterIdDb: string | number, proposic
   } catch(e: any) {
     if (e?.response?.status !== 404) {
       console.error(`[camara] falha ao buscar votos da proposicao ${proposicaoId}`);
+      process.exitCode = 1;
     }
   }
 }
@@ -62,27 +63,27 @@ async function fetchCamaraVotosParaMateria(matterIdDb: string | number, proposic
 async function fetchSenadoVotosParaMateria(matterIdDb: string | number, codigoMateria: string) {
   const pool = getPgPool();
   try {
-    const votacoesResp = await axios.get(`https://legis.senado.leg.br/dadosabertos/materia/votacoes/${codigoMateria}`, {
+    const votacoesResp = await axios.get(`https://legis.senado.leg.br/dadosabertos/votacao?codigoMateria=${codigoMateria}`, {
       timeout: 15000,
       headers: { "User-Agent": "TransBrasil/1.0", Accept: "application/json" }
     });
     
-    const tree = votacoesResp.data?.VotacaoMateria?.Materia?.Votacoes?.Votacao;
+    const tree = Array.isArray(votacoesResp.data) ? votacoesResp.data : [];
     if (!tree) return;
     
     const votacoes = Array.isArray(tree) ? tree : [tree];
     
     for (const v of votacoes) {
-      const votosTree = v.Votos?.VotoParlamentar;
+      const votingId = v.codigoSessaoVotacao;
+      if (!votingId) { console.warn(`[senado] votacao sem identificador na materia ${codigoMateria}; ignorada`); continue; }
+      const votosTree = v.votos;
       if (!votosTree) continue;
       const votos: any[] = Array.isArray(votosTree) ? votosTree : [votosTree];
       
       for (const voto of votos) {
-        const iden = voto.IdentificacaoParlamentar;
-        if (!iden) continue;
-        const politicoNome = iden.NomeCompletoParlamentar || iden.NomeParlamentar;
-        const politicoId = iden.CodigoParlamentar;
-        const escolha = voto.DescricaoVoto;
+        const politicoNome = voto.nomeParlamentar;
+        const politicoId = voto.codigoParlamentar;
+        const escolha = voto.siglaVotoParlamentar;
         if (!politicoNome || !escolha) continue;
 
         const client = await pool.connect();
@@ -96,12 +97,12 @@ async function fetchSenadoVotosParaMateria(matterIdDb: string | number, codigoMa
            }
            
            await client.query(`
-             INSERT INTO legislative_votes (matter_id, politician_id, voter_name, vote_choice, voted_at)
-             VALUES ($1, $2, $3, $4, null)
-             ON CONFLICT (matter_id, voter_name) DO UPDATE SET
+             INSERT INTO legislative_votes (matter_id, politician_id, voter_name, vote_choice, voted_at, external_vote_id, source_url)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)
+             ON CONFLICT (matter_id, external_vote_id, voter_name) DO UPDATE SET
                vote_choice = EXCLUDED.vote_choice,
                politician_id = COALESCE(EXCLUDED.politician_id, legislative_votes.politician_id)
-           `, [matterIdDb, polIdToInsert, politicoNome, escolha]);
+           `, [matterIdDb, polIdToInsert, politicoNome, escolha, v.dataSessao || null, String(votingId), `https://legis.senado.leg.br/dadosabertos/votacao?codigoMateria=${codigoMateria}`]);
         } finally {
           client.release();
         }
@@ -110,6 +111,7 @@ async function fetchSenadoVotosParaMateria(matterIdDb: string | number, codigoMa
   } catch(e: any) {
     if (e?.response?.status !== 404) {
       console.error(`[senado] falha ao buscar votos da materia ${codigoMateria}`);
+      process.exitCode = 1;
     }
   }
 }
@@ -120,7 +122,7 @@ async function run() {
     const res = await pool.query(`
       SELECT id, house, external_id 
       FROM legislative_matters 
-      ORDER BY id DESC LIMIT 200
+      ORDER BY updated_at DESC LIMIT 200
     `); // processing recent ones
     
     const matters = res.rows;

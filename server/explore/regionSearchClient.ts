@@ -60,7 +60,7 @@ async function fetchStates() {
   }
 
   const response = await axios.get<IbgeState[]>(`${IBGE_API}/estados`, {
-    timeout: 30000,
+    timeout: 8000,
   });
   setCached("explore:ibge:states", response.data, REGIONS_TTL_MS);
   return { items: response.data, cachedAt: Date.now(), ageSeconds: 0 };
@@ -73,7 +73,7 @@ async function fetchCities() {
   }
 
   const response = await axios.get<IbgeCity[]>(`${IBGE_API}/municipios?orderBy=nome`, {
-    timeout: 45000,
+    timeout: 8000,
   });
   setCached("explore:ibge:cities", response.data, REGIONS_TTL_MS);
   return { items: response.data, cachedAt: Date.now(), ageSeconds: 0 };
@@ -81,7 +81,11 @@ async function fetchCities() {
 
 export const regionSearchClient = {
   async search(query: string, stateFilter?: string, limit = 10) {
-    const [statesPayload, citiesPayload] = await Promise.all([fetchStates(), fetchCities()]);
+    // The initial view only displays states; downloading every municipality delays unrelated results.
+    const [statesPayload, citiesPayload] = await Promise.all([
+      fetchStates(),
+      query.trim() ? fetchCities() : Promise.resolve({ items: [] as IbgeCity[], cachedAt: Date.now(), ageSeconds: 0 }),
+    ]);
     const queryText = normalizeText(query);
 
     const stateRecords: RegionRecord[] = statesPayload.items.map((state) => ({

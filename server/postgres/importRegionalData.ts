@@ -73,6 +73,6 @@ export async function importRegionalIndicators() {
 }
 
 import { fileURLToPath } from "url";
-if (fileURLToPath(import.meta.url) === process.argv[1]) {
+if (process.argv[1]?.endsWith("importRegionalData.ts") && fileURLToPath(import.meta.url) === process.argv[1]) {
   importRegionalIndicators().then(() => process.exit(0));
 }

@@ -101,13 +101,26 @@ function mergeScandalSources(primary: Scandal[], secondary: Scandal[], tertiary:
   return [...merged.values()];
 }
 
+// A notícia oficial sobre uma operação não é, sozinha, um escândalo político.
+// A listagem pública exige um vínculo político explícito no texto ou nas entidades.
+function hasDocumentedPoliticalLink(item: Scandal) {
+  if (String(item.explicacaoSimples || "").toLowerCase().includes("aprovado editorialmente")) return true;
+  const text = `${item.titulo || ""} ${item.resumo30s || ""} ${item.explicacaoDetalhada || ""}`
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const politicalTerms = /\b(deputad|senad|minist|governador|prefeit|vereador|candidat|parlamentar|congress|partido|mandato|gabinete|assembleia legislativa|camara dos deputados|senado federal)\w*/;
+  const namedPerson = Array.isArray(item.envolvidos) && item.envolvidos.some((entity: any) =>
+    entity?.tipo === "pessoa" && typeof entity?.nome === "string" && entity.nome.trim().length > 3,
+  );
+  return politicalTerms.test(text) && namedPerson;
+}
+
 function parseSlug(rawSlug: unknown) {
   const parsed = slugSchema.safeParse(rawSlug);
   return parsed.success ? parsed.data : null;
 }
 
 function enforceWriteRateLimit(req: Parameters<RequestHandler>[0], res: Parameters<RequestHandler>[1], route: string) {
-  const ip = (req.headers["x-forwarded-for"] as string | undefined)?.split(",")[0]?.trim() || req.ip || "unknown";
+  const ip = req.ip || "unknown";
   const key = `${route}:${ip}`;
   const now = Date.now();
   const current = writeRateBucket.get(key);
@@ -128,20 +141,11 @@ function enforceWriteRateLimit(req: Parameters<RequestHandler>[0], res: Paramete
   return true;
 }
 
-function enforceAdminGuard(req: Parameters<RequestHandler>[0], res: Parameters<RequestHandler>[1]) {
-  const required = process.env.SCANDAL_ADMIN_TOKEN;
-  if (!required) return true;
-
-  const received = String(req.headers["x-admin-token"] || "");
-  if (received !== required) {
-    res.status(401).json({ error: "Nao autorizado." });
+function enforceUserHeaderConsistency(req: Parameters<RequestHandler>[0], res: Parameters<RequestHandler>[1], userId: string) {
+  if (req.user && String(req.user.id) !== userId) {
+    res.status(403).json({ error: "Identidade inconsistente na requisicao." });
     return false;
   }
-
-  return true;
-}
-
-function enforceUserHeaderConsistency(req: Parameters<RequestHandler>[0], res: Parameters<RequestHandler>[1], userId: string) {
   const headerUserId = req.headers["x-user-id"];
   if (!headerUserId) return true;
 
@@ -235,33 +239,8 @@ function buildMoneyFlow(caseItem: ScandalCaseDetail): ScandalMoneyFlowStep[] {
     return caseItem.fluxoFinanceiro;
   }
 
-  const firstEntity = caseItem.envolvidos.find((entity) => entity.tipo === "empresa") || caseItem.envolvidos.find((entity) => entity.tipo === "operador") || caseItem.envolvidos[0];
-  const secondEntity = caseItem.envolvidos.find((entity) => entity.tipo === "orgao") || caseItem.orgaosEnvolvidos[0];
+  return [];
 
-  return [
-    {
-      id: `${caseItem.id}-flow-1`,
-      origem: caseItem.orgaosEnvolvidos[0] || "Origem pública",
-      intermediario: firstEntity?.nome || null,
-      destino: caseItem.titulo,
-      valor: caseItem.valorEnvolvido,
-      data: caseItem.ultimaAtualizacao,
-      tipo: "desvio",
-      observacoes: "Trajeto consolidado a partir da narrativa central do caso.",
-      ativoAdquirido: secondEntity ? `Relacionamento com ${typeof secondEntity === "string" ? secondEntity : secondEntity.nome}` : null,
-    },
-    {
-      id: `${caseItem.id}-flow-2`,
-      origem: firstEntity?.nome || caseItem.titulo,
-      intermediario: "Conta de passagem",
-      destino: "Ativo oculto / lavagem",
-      valor: caseItem.valorEnvolvido,
-      data: caseItem.ultimaAtualizacao,
-      tipo: "lavagem",
-      observacoes: "Camada de ocultação patrimonial inferida dos elementos disponíveis.",
-      ativoAdquirido: "Bem ou contrato vinculado ao dossiê",
-    },
-  ];
 }
 
 function buildScandalSections(caseItem: ScandalCaseDetail): ScandalSectionsResponse {
@@ -273,16 +252,16 @@ function buildScandalSections(caseItem: ScandalCaseDetail): ScandalSectionsRespo
   const graphNodes: ScandalGraphNode[] = [
     { id: `case:${caseItem.id}`, label: caseItem.titulo, kind: "case", group: "caso", size: 22, status: caseItem.status },
     ...entities.map((entity) => ({ id: `entity:${entity.id}`, label: entity.nome, kind: entity.tipo, group: entity.tipo, size: Math.max(8, Math.min(18, entity.grauCentralidade / 8)), status: entity.statusJuridico })),
-    ...documents.slice(0, 8).map((document) => ({ id: `doc:${document.id}`, label: document.titulo, kind: "evento", group: "documento", size: document.grauRelevancia === "alta" ? 12 : 9, status: document.confiabilidade })),
-    ...timeline.slice(0, 8).map((event, index) => ({ id: `event:${index}`, label: event.titulo, kind: "evento", group: event.tipo, size: 7, status: event.tipo })),
-    ...moneyFlow.map((step, index) => ({ id: `flow:${index}`, label: step.destino, kind: "conta", group: step.tipo, size: 8, status: step.tipo })),
+    ...documents.slice(0, 8).map((document) => ({ id: `doc:${document.id}`, label: document.titulo, kind: "evento" as const, group: "documento", size: document.grauRelevancia === "alta" ? 12 : 9, status: document.confiabilidade })),
+    ...timeline.slice(0, 8).map((event, index) => ({ id: `event:${index}`, label: event.titulo, kind: "evento" as const, group: event.tipo, size: 7, status: event.tipo })),
+    ...moneyFlow.map((step, index) => ({ id: `flow:${index}`, label: step.destino, kind: "conta" as const, group: step.tipo, size: 8, status: step.tipo })),
   ];
 
   const graphLinks: ScandalGraphLink[] = [
-    ...entities.map((entity) => ({ source: `case:${caseItem.id}`, target: `entity:${entity.id}`, relation: "ligado a", label: entity.papel, kind: entity.tipo === "empresa" ? "financa" : "institucional", confirmacao: entity.statusJuridico === "confirmado" ? "confirmado" : entity.statusJuridico === "contestado" ? "contestado" : "investigado", temporalidade: caseItem.ultimaAtualizacao })),
-    ...documents.slice(0, 8).map((document) => ({ source: `entity:${slugify(document.envolvidosCitados[0] || caseItem.titulo)}`, target: `doc:${document.id}`, relation: "citado em", label: document.tipo, kind: "juridico", confirmacao: "confirmado" as const, temporalidade: document.data })),
-    ...timeline.slice(0, 8).map((event, index) => ({ source: `case:${caseItem.id}`, target: `event:${index}`, relation: "gerou", label: event.tipo, kind: "temporal", confirmacao: "confirmado" as const, temporalidade: event.data })),
-    ...moneyFlow.map((step, index) => ({ source: `case:${caseItem.id}`, target: `flow:${index}`, relation: step.tipo, label: step.tipo, kind: "financa", confirmacao: "investigado" as const, temporalidade: step.data || caseItem.ultimaAtualizacao })),
+    ...entities.map<ScandalGraphLink>((entity) => ({ source: `case:${caseItem.id}`, target: `entity:${entity.id}`, relation: "ligado a", label: entity.papel, kind: entity.tipo === "empresa" ? "financa" as const : "institucional" as const, confirmacao: entity.statusJuridico === "confirmado" ? "confirmado" as const : entity.statusJuridico === "contestado" ? "contestado" as const : "investigado" as const, temporalidade: caseItem.ultimaAtualizacao })),
+    ...documents.slice(0, 8).map((document) => ({ source: `entity:${slugify(document.envolvidosCitados[0] || caseItem.titulo)}`, target: `doc:${document.id}`, relation: "citado em", label: document.tipo, kind: "juridico" as const, confirmacao: "confirmado" as const, temporalidade: document.data })),
+    ...timeline.slice(0, 8).map((event, index) => ({ source: `case:${caseItem.id}`, target: `event:${index}`, relation: "gerou", label: event.tipo, kind: "temporal" as const, confirmacao: "confirmado" as const, temporalidade: event.data })),
+    ...moneyFlow.map((step, index) => ({ source: `case:${caseItem.id}`, target: `flow:${index}`, relation: step.tipo, label: step.tipo, kind: "financa" as const, confirmacao: "investigado" as const, temporalidade: step.data || caseItem.ultimaAtualizacao })),
   ];
 
   const evidence = {
@@ -503,48 +482,12 @@ function ensureScandalCompleteness(scandal: Scandal): Scandal {
     explicacaoTecnica:
       scandal.explicacaoTecnica ||
       "O dossie segue metodologia de verificacao por evidencias e classificacao de confiabilidade das fontes.",
-    fatosConfirmados:
-      Array.isArray(scandal.fatosConfirmados) && scandal.fatosConfirmados.length > 0
-        ? scandal.fatosConfirmados
-        : ["Existem registros oficiais vinculados ao caso em bases de controle."],
+    fatosConfirmados: Array.isArray(scandal.fatosConfirmados) ? scandal.fatosConfirmados : [],
     emInvestigacao: Array.isArray(scandal.emInvestigacao) ? scandal.emInvestigacao : [],
     narrativasPoliticas: Array.isArray(scandal.narrativasPoliticas) ? scandal.narrativasPoliticas : [],
-    timeline:
-      Array.isArray(scandal.timeline) && scandal.timeline.length > 0
-        ? scandal.timeline
-        : [
-            {
-              data: new Date().toLocaleDateString("pt-BR"),
-              titulo: "Registro inicial do dossie",
-              descricao: "Caso adicionado ao monitoramento com base em dados oficiais disponiveis.",
-              tipo: "documento",
-              iaExplica: "O monitoramento foi iniciado enquanto novas etapas sao consolidadas.",
-            },
-          ],
-    envolvidos:
-      Array.isArray(scandal.envolvidos) && scandal.envolvidos.length > 0
-        ? scandal.envolvidos
-        : [
-            {
-              nome: "Entidades em apuracao",
-              tipo: "orgao",
-              papel: "A identificacao detalhada segue em consolidacao pelos orgaos de controle.",
-              nivelEvidencia: "investigado",
-              fonte: "Base oficial",
-            },
-          ],
-    votos: Array.isArray(scandal.votos) ? scandal.votos : [],
-    documentos:
-      Array.isArray(scandal.documentos) && scandal.documentos.length > 0
-        ? scandal.documentos
-        : [
-            {
-              titulo: "Registro de acompanhamento",
-              tipo: "Documento",
-              data: new Date().toLocaleDateString("pt-BR"),
-              resumoIA: "Item placeholder para manter o dossie completo enquanto novas provas sao publicadas.",
-            },
-          ],
+    timeline: Array.isArray(scandal.timeline) ? scandal.timeline : [],
+    envolvidos: Array.isArray(scandal.envolvidos) ? scandal.envolvidos : [],
+    documentos: Array.isArray(scandal.documentos) ? scandal.documentos : [],
     glossario:
       scandal.glossario && Object.keys(scandal.glossario).length > 0
         ? scandal.glossario
@@ -560,12 +503,12 @@ export const listScandals: RequestHandler = async (_req, res) => {
 
   try {
     const scandals = await getScandals();
-    const source = mergeScandalSources(scandals, officialCache, SCANDALS_FALLBACK as Scandal[]);
-    res.json(source.map(ensureScandalCompleteness));
+    const source = mergeScandalSources(scandals, officialCache, (process.env.ENABLE_DEMO_DATA === "true" ? SCANDALS_FALLBACK as Scandal[] : []));
+    res.json(source.filter(hasDocumentedPoliticalLink).map(ensureScandalCompleteness));
   } catch (error) {
     console.error("Erro ao listar escandalos, usando fallback:", error);
-    const source = mergeScandalSources([], officialCache, SCANDALS_FALLBACK as Scandal[]);
-    res.json(source.map(ensureScandalCompleteness));
+    const source = mergeScandalSources([], officialCache, (process.env.ENABLE_DEMO_DATA === "true" ? SCANDALS_FALLBACK as Scandal[] : []));
+    res.json(source.filter(hasDocumentedPoliticalLink).map(ensureScandalCompleteness));
   }
 };
 
@@ -585,7 +528,7 @@ export const getScandalDetails: RequestHandler = async (req, res) => {
       return;
     }
 
-    const fallback = mergeScandalSources([], officialCache, SCANDALS_FALLBACK as Scandal[]).find((item) => item.id === slug);
+    const fallback = mergeScandalSources([], officialCache, (process.env.ENABLE_DEMO_DATA === "true" ? SCANDALS_FALLBACK as Scandal[] : [])).find((item) => item.id === slug);
     if (fallback) {
       res.json(ensureScandalCompleteness(fallback));
       return;
@@ -595,7 +538,7 @@ export const getScandalDetails: RequestHandler = async (req, res) => {
   } catch (error) {
     console.error("Erro ao carregar detalhes do escandalo, usando fallback:", error);
     const slug = Array.isArray(req.params.slug) ? req.params.slug[0] : req.params.slug;
-    const fallback = mergeScandalSources([], officialCache, SCANDALS_FALLBACK as Scandal[]).find((item) => item.id === slug);
+    const fallback = mergeScandalSources([], officialCache, (process.env.ENABLE_DEMO_DATA === "true" ? SCANDALS_FALLBACK as Scandal[] : [])).find((item) => item.id === slug);
     if (fallback) {
       res.json(ensureScandalCompleteness(fallback));
       return;
@@ -616,7 +559,7 @@ export const getScandalSections: RequestHandler = async (req, res) => {
       return;
     }
     const scandal = await getScandalBySlug(slug);
-    const fallback = scandal ?? mergeScandalSources([], officialCache, SCANDALS_FALLBACK as Scandal[]).find((item) => item.id === slug) ?? null;
+    const fallback = scandal ?? mergeScandalSources([], officialCache, (process.env.ENABLE_DEMO_DATA === "true" ? SCANDALS_FALLBACK as Scandal[] : [])).find((item) => item.id === slug) ?? null;
 
     if (!fallback) {
       res.status(404).json({ error: "Escandalo nao encontrado." });
@@ -627,7 +570,7 @@ export const getScandalSections: RequestHandler = async (req, res) => {
   } catch (error) {
     console.error("Erro ao carregar seções do escandalo:", error);
     const slug = Array.isArray(req.params.slug) ? req.params.slug[0] : req.params.slug;
-    const fallback = mergeScandalSources([], officialCache, SCANDALS_FALLBACK as Scandal[]).find((item) => item.id === slug);
+    const fallback = mergeScandalSources([], officialCache, (process.env.ENABLE_DEMO_DATA === "true" ? SCANDALS_FALLBACK as Scandal[] : [])).find((item) => item.id === slug);
     if (fallback) {
       res.json(buildScandalSections(fallback as ScandalCaseDetail));
       return;
@@ -648,7 +591,7 @@ export const getScandalGeography: RequestHandler = async (req, res) => {
       return;
     }
     const scandal = await getScandalBySlug(slug);
-    const fallback = scandal ?? mergeScandalSources([], officialCache, SCANDALS_FALLBACK as Scandal[]).find((item) => item.id === slug) ?? null;
+    const fallback = scandal ?? mergeScandalSources([], officialCache, (process.env.ENABLE_DEMO_DATA === "true" ? SCANDALS_FALLBACK as Scandal[] : [])).find((item) => item.id === slug) ?? null;
 
     if (!fallback) {
       res.status(404).json({ error: "Escandalo nao encontrado." });
@@ -692,12 +635,9 @@ export const postRefreshScandalGeography: RequestHandler = async (req, res) => {
       return;
     }
 
-    if (!enforceAdminGuard(req, res)) {
-      return;
-    }
 
     const scandal = await getScandalBySlug(slug);
-    const fallback = scandal ?? mergeScandalSources([], officialCache, SCANDALS_FALLBACK as Scandal[]).find((item) => item.id === slug) ?? null;
+    const fallback = scandal ?? mergeScandalSources([], officialCache, (process.env.ENABLE_DEMO_DATA === "true" ? SCANDALS_FALLBACK as Scandal[] : [])).find((item) => item.id === slug) ?? null;
 
     if (!fallback) {
       res.status(404).json({ error: "Escandalo nao encontrado." });
@@ -731,6 +671,7 @@ export const getScandalLearningProgress: RequestHandler = async (req, res) => {
       res.status(400).json({ error: "userId invalido." });
       return;
     }
+    if (!enforceUserHeaderConsistency(req, res, parsedUserId.data)) return;
     const userId = parsedUserId.data;
     const pool = getPgPool();
 

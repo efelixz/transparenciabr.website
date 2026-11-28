@@ -1,0 +1,13 @@
+{
+  "status": "ok",
+  "start": "2026-11-19",
+  "end": "2026-11-19",
+  "collectedAt": "2026-11-19T17:30:20.156Z",
+  "pages": 5,
+  "sourceRows": 2012,
+  "saved": 2012,
+  "rejected": 0,
+  "rejectionSamples": [],
+  "sourceUrl": "https://pncp.gov.br/api/consulta/v1/contratos",
+  "associationPolicy": "Nenhum contrato é associado a um político sem vínculo empresarial verificado. Contrato não constitui alerta judicial."
+}

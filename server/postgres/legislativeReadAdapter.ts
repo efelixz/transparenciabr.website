@@ -81,9 +81,19 @@ export async function listLegislativeMatters(filters: {
 
   params.push(pageSize, offset);
 
-  const [countResult, dataResult] = await Promise.all([
-    pool.query(countQuery, params.slice(0, paramIdx - 1)),
+  const filterParams = params.slice(0, paramIdx - 1);
+  const [countResult, dataResult, totalsResult, groupsResult, sourcesResult] = await Promise.all([
+    pool.query(countQuery, filterParams),
     pool.query(dataQuery, params),
+    pool.query(`SELECT
+      count(*) FILTER (WHERE current_status ILIKE '%tramit%')::int AS tramitation,
+      count(*) FILTER (WHERE updated_at >= now() - interval '72 hours')::int AS recent
+      FROM legislative_matters ${whereStr}`, filterParams),
+    pool.query(`WITH filtered AS (SELECT * FROM legislative_matters ${whereStr})
+      SELECT 'house' AS category, house AS label, count(*)::int AS total FROM filtered GROUP BY house
+      UNION ALL SELECT 'type', matter_type, count(*)::int FROM filtered GROUP BY matter_type
+      UNION ALL SELECT 'status', current_status, count(*)::int FROM filtered GROUP BY current_status`, filterParams),
+    pool.query(`SELECT house, max(updated_at) AS collected_at FROM legislative_matters GROUP BY house`),
   ]);
 
   const total = parseInt(countResult.rows[0].total, 10);
@@ -121,43 +131,29 @@ export async function listLegislativeMatters(filters: {
         tipo: "api_oficial",
         coletadoEm: new Date(row.updated_at).toISOString(),
         atualizadoEm: new Date(row.updated_at).toISOString(),
-        origem: "source",
-        idadeCacheSegundos: 0,
+        origem: "cache",
+        idadeCacheSegundos: Math.max(0, Math.floor((Date.now() - new Date(row.updated_at).getTime()) / 1000)),
       }
     };
   });
 
-  // Calculate aggregates over the returned slice (for simplicity) 
-  // In a real prod environment we could calculate true global aggregates 
-  // with separate queries, but for now we mimic the previous behavior
-  const countMap = (values: Array<string | null | undefined>) =>
-    Array.from(
-      values.reduce((map, value) => {
-        const key = value || "Indisponível";
-        map.set(key, (map.get(key) ?? 0) + 1);
-        return map;
-      }, new Map<string, number>()),
-    ).map(([label, total]) => ({ label, total }));
-
+  const distribution = (category: string) => groupsResult.rows
+    .filter((row) => row.category === category)
+    .map((row) => ({ label: category === "house" ? (row.label === "camara" ? "Câmara" : "Senado") : (row.label || "Não informado"), total: row.total }));
+  const sourceTime = (house: string) => {
+    const value = sourcesResult.rows.find((row) => row.house === house)?.collected_at;
+    return value ? new Date(value).toISOString() : null;
+  };
+  const times = sourcesResult.rows.map((row) => new Date(row.collected_at).toISOString()).sort();
   const syncStatus: LegislativeSyncStatus = {
-    fontesAtivas: [
-      {
-        casa: "camara",
-        nome: "Câmara dos Deputados",
-        ativo: true,
-        detalhe: "Dados alimentados via PostgreSQL",
-        ultimaColeta: new Date().toISOString()
-      },
-      {
-        casa: "senado",
-        nome: "Senado Federal",
-        ativo: true,
-        detalhe: "Dados alimentados via PostgreSQL",
-        ultimaColeta: new Date().toISOString()
-      }
-    ],
-    ultimaAtualizacao: new Date().toISOString(),
-    status: "ok"
+    fontesAtivas: (["camara", "senado"] as const).map((casa) => ({
+      casa, nome: casa === "camara" ? "Câmara dos Deputados" : "Senado Federal",
+      ativo: Boolean(sourceTime(casa)),
+      detalhe: sourceTime(casa) ? "Registros importados da API oficial. A data indica a coleta, não uma verificação de disponibilidade ao vivo." : "Sem registros importados.",
+      ultimaColeta: sourceTime(casa),
+    })),
+    ultimaAtualizacao: times.at(-1) ?? null,
+    status: times.length === 2 ? "ok" : times.length ? "parcial" : "erro",
   };
 
   return {
@@ -168,13 +164,13 @@ export async function listLegislativeMatters(filters: {
     totalPages: Math.max(1, Math.ceil(total / pageSize)),
     aggregates: {
       totalRegistros: total,
-      emTramitacao: items.filter(i => /tramit/i.test(i.situacaoAtual || "")).length,
+      emTramitacao: totalsResult.rows[0].tramitation,
       pautadas: 0,
       comVotacao: 0,
-      atualizadasRecentemente: items.length,
-      distribuicaoPorCasa: countMap(items.map(i => i.casa === "camara" ? "Câmara" : "Senado")),
-      distribuicaoPorTipo: countMap(items.map(i => i.tipoMateria)),
-      distribuicaoPorStatus: countMap(items.map(i => i.situacaoAtual)),
+      atualizadasRecentemente: totalsResult.rows[0].recent,
+      distribuicaoPorCasa: distribution("house"),
+      distribuicaoPorTipo: distribution("type"),
+      distribuicaoPorStatus: distribution("status"),
       ultimasAtualizacoes: items.slice(0, 5)
     },
     syncStatus

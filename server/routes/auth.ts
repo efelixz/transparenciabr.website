@@ -1,71 +1,124 @@
-import { Request, Response, Router } from "express";
+import { Router } from "express";
+import type { Request } from "express";
+import { z } from "zod";
 import { getPgPool } from "../postgres/client";
+import { createSession, hashCpf, hashPassword, verifyPassword, revokeSession } from "../security/auth";
+import { getRedisClient } from "../cache/redis";
+import { createHash } from "node:crypto";
 
 const router = Router();
+const sessionCookie = (token: string) => `transparencia_session=${token}; HttpOnly; Path=/api; Max-Age=43200; SameSite=Lax${process.env.NODE_ENV === "production" ? "; Secure" : ""}`;
+const loginFailures = new Map<string, { count: number; blockedUntil: number }>();
+const LOGIN_FAILURE_LIMIT = 8;
+const LOGIN_BLOCK_MS = 15 * 60 * 1000;
+const MAX_LOCAL_LOGIN_KEYS = 10_000;
 
-// Mock: Registro de Usuário Simples
-router.post("/register", async (req: Request, res: Response) => {
-  const { email, password, full_name, cpf, birth_date, city, state } = req.body;
-  if (!email || !password || !full_name) {
-    return res.status(400).json({ error: "Email, password and full_name are required" });
+function loginKey(req: Request, email: string) {
+  return `${req.ip || "unknown"}:${email}`;
+}
+function pruneLocalLoginFailures() {
+  const now = Date.now();
+  for (const [key, value] of loginFailures) {
+    if (value.blockedUntil > 0 && value.blockedUntil <= now) loginFailures.delete(key);
   }
-
-  const pool = getPgPool();
+  if (loginFailures.size > MAX_LOCAL_LOGIN_KEYS) {
+    const oldest = [...loginFailures.entries()]
+      .sort(([, a], [, b]) => a.blockedUntil - b.blockedUntil)
+      .slice(0, loginFailures.size - MAX_LOCAL_LOGIN_KEYS);
+    for (const [key] of oldest) loginFailures.delete(key);
+  }
+}
+async function readLoginFailure(key: string) {
+  const local = loginFailures.get(key);
   try {
-    const query = `
-      INSERT INTO users (email, password_hash, full_name, cpf, birth_date, city, state)
-      VALUES ($1, $2, $3, $4, $5, $6, $7)
-      RETURNING id, email, full_name
-    `;
-    // Em produção: hash bcrypt na senha
-    const { rows } = await pool.query(query, [email, password, full_name, cpf, birth_date, city, state]);
+    const redis = await getRedisClient();
+    if (!redis) return local;
+    const redisKey = `security:login:${createHash("sha256").update(key).digest("hex")}`;
+    const stored = await redis.get(redisKey);
+    if (!stored) return local;
+    const ttl = Number(await redis.ttl(redisKey));
+    const count = Number(stored);
+    return { count, blockedUntil: count >= LOGIN_FAILURE_LIMIT && ttl > 0 ? Date.now() + ttl * 1000 : 0 };
+  } catch { return local; }
+}
+async function recordLoginFailure(key: string, count: number) {
+  pruneLocalLoginFailures();
+  const blockedUntil = count >= LOGIN_FAILURE_LIMIT ? Date.now() + LOGIN_BLOCK_MS : 0;
+  loginFailures.set(key, { count, blockedUntil });
+  try {
+    const redis = await getRedisClient();
+    if (redis) await redis.set(`security:login:${createHash("sha256").update(key).digest("hex")}`, String(count), { EX: Math.ceil(LOGIN_BLOCK_MS / 1000) });
+  } catch { /* fallback local */ }
+  return { count, blockedUntil };
+}
+async function clearLoginFailures(key: string) {
+  loginFailures.delete(key);
+  try {
+    const redis = await getRedisClient();
+    if (redis) await redis.del(`security:login:${createHash("sha256").update(key).digest("hex")}`);
+  } catch { /* fallback local */ }
+}
+const credentials = z.object({
+  email: z.string().trim().email().max(254).transform((value) => value.toLowerCase()),
+  password: z.string().min(12).max(128),
+});
+const registration = credentials.extend({
+  full_name: z.string().trim().min(2).max(150),
+  cpf: z.string().trim().regex(/^\d{11}$/).optional().or(z.literal("")),
+  birth_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().or(z.literal("")),
+  city: z.string().trim().max(150).optional(),
+  state: z.string().regex(/^[A-Z]{2}$/).optional().or(z.literal("")),
+});
+router.post("/register", async (req, res, next) => {
+  const parsed = registration.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Dados invalidos. Use uma senha de 12 a 128 caracteres." });
+  const { email, password, full_name, cpf, birth_date, city, state } = parsed.data;
+  try {
+    const { rows } = await getPgPool().query(
+      `INSERT INTO users (email, password_hash, full_name, cpf_hash, birth_date, city, state)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, email, full_name, role`,
+      [email, await hashPassword(password), full_name, cpf ? hashCpf(cpf) : null, birth_date || null, city || null, state || null]);
+    res.setHeader("Cache-Control", "no-store");
+    const token = await createSession(rows[0].id);
+    res.setHeader("Set-Cookie", sessionCookie(token));
+    return res.status(201).json({ user: rows[0] });
+  } catch (error: any) {
+    if (error.code === "23505") return res.status(409).json({ error: "Cadastro ja existente." });
+    next(error);
+  }
+});
+router.post("/login", async (req, res, next) => {
+  const parsed = credentials.safeParse(req.body);
+  if (!parsed.success) return res.status(401).json({ error: "Credenciais invalidas." });
+  const key = loginKey(req, parsed.data.email);
+  const attempt = await readLoginFailure(key);
+  if (attempt && attempt.blockedUntil > Date.now()) {
+    res.setHeader("Retry-After", String(Math.ceil((attempt.blockedUntil - Date.now()) / 1000)));
+    return res.status(429).json({ error: "Muitas tentativas. Tente novamente mais tarde." });
+  }
+  try {
+    const { rows } = await getPgPool().query(
+      "SELECT id, email, full_name, avatar_url, role, password_hash FROM users WHERE lower(email) = $1", [parsed.data.email]);
     const user = rows[0];
-    
-    return res.status(201).json({ 
-      user,
-      token: "mock-jwt-token-for-" + user.id
-    });
-  } catch (err: any) {
-    if (err.code === "23505") { // unique constraint violation
-      return res.status(409).json({ error: "Email or CPF already registered" });
+    const encoded = user?.password_hash?.startsWith("scrypt$") ? user.password_hash : `scrypt$${"0".repeat(32)}$${"0".repeat(128)}`;
+    if (!(await verifyPassword(parsed.data.password, encoded)) || !user) {
+      const nextAttempt = attempt && attempt.blockedUntil <= Date.now() ? attempt.count + 1 : 1;
+      await recordLoginFailure(key, nextAttempt);
+      return res.status(401).json({ error: "Credenciais invalidas." });
     }
-    console.error("[auth] registration error", err);
-    return res.status(500).json({ error: "Internal server error" });
-  }
+    await clearLoginFailures(key);
+    const { password_hash: _, ...publicUser } = user;
+    res.setHeader("Cache-Control", "no-store");
+    const token = await createSession(user.id);
+    res.setHeader("Set-Cookie", sessionCookie(token));
+    return res.json({ user: publicUser });
+  } catch (error) { next(error); }
 });
-
-// Mock: Login de Usuário Simples
-router.post("/login", async (req: Request, res: Response) => {
-  const { email, password } = req.body;
-  
-  const pool = getPgPool();
+router.post("/logout", async (req, res, next) => {
   try {
-    const query = `
-      SELECT id, email, full_name, avatar_url, role FROM users 
-      WHERE email = $1 AND password_hash = $2
-    `;
-    const { rows } = await pool.query(query, [email, password]);
-    
-    // Fallback de Admin para testes em desenvolvimento
-    if (rows.length === 0 && email === "admin@transbrasil.org" && password === "admin123") {
-       return res.json({
-         user: { id: "admin-id", email: "admin@transbrasil.org", full_name: "Admin Master", role: "admin" },
-         token: "mock-admin-token"
-       });
-    }
-
-    if (rows.length === 0) {
-      return res.status(401).json({ error: "Invalid credentials" });
-    }
-    
-    return res.json({
-      user: rows[0],
-      token: "mock-jwt-token-for-" + rows[0].id
-    });
-  } catch (err: any) {
-    console.error("[auth] login error", err);
-    return res.status(500).json({ error: "Internal server error" });
-  }
+    await revokeSession(req);
+    res.setHeader("Set-Cookie", "transparencia_session=; HttpOnly; Path=/api; Max-Age=0; SameSite=Lax");
+    res.status(204).end();
+  } catch (error) { next(error); }
 });
-
 export const authRoutes = router;

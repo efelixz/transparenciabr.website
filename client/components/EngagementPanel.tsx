@@ -30,7 +30,7 @@ export function EngagementPanel({ targetType, targetId }: EngagementPanelProps) 
   const [loadingObj, setLoadingObj] = useState(true);
 
   // Authentication check
-  const authToken = localStorage.getItem("authToken");
+  const authToken = Boolean(localStorage.getItem("authUser"));
   let authUser: any = null;
   try {
     const raw = localStorage.getItem("authUser");
@@ -39,10 +39,7 @@ export function EngagementPanel({ targetType, targetId }: EngagementPanelProps) 
 
   const fetchEngagement = async () => {
     try {
-      const headers: Record<string, string> = {};
-      if (authToken) headers["Authorization"] = `Bearer ${authToken}`;
-
-      const res = await fetch(`/api/engagement/reactions/${targetType}/${targetId}`, { headers });
+      const res = await fetch(`/api/engagement/reactions/${targetType}/${targetId}`);
       const data = await res.json();
       if (res.ok) {
         setLikes(data.likes || 0);
@@ -87,10 +84,7 @@ export function EngagementPanel({ targetType, targetId }: EngagementPanelProps) 
     try {
       const res = await fetch(`/api/engagement/reaction`, {
         method: removingVote ? "DELETE" : "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${authToken}`
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(bodyArgs)
       });
       
@@ -125,10 +119,7 @@ export function EngagementPanel({ targetType, targetId }: EngagementPanelProps) 
     try {
       const res = await fetch(`/api/engagement/comment`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${authToken}`
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ targetType, targetId, content: newComment })
       });
       if (res.ok) {

@@ -3,6 +3,8 @@ import ForceGraph2D from 'react-force-graph-2d';
 import type { ScandalGraphLink, ScandalGraphNode } from '@shared/api';
 
 interface Node {
+  x?: number;
+  y?: number;
   id: string;
   name: string;
   val: number;
@@ -35,8 +37,8 @@ export function ConnectionGraph({ envolvidos, tituloCaso, graphData, highlightFi
   const containerRef = useRef<HTMLDivElement>(null);
   const graphRef = useRef<any>(null);
 
-  const nodes: Node[] = useMemo(() => (graphData?.nodes
-    ? graphData.nodes.map((node) => ({
+  const nodes: Node[] = useMemo<Node[]>(() => (graphData?.nodes
+    ? graphData.nodes.map<Node>((node) => ({
         id: node.id,
         name: node.label,
         val: node.size,
@@ -59,7 +61,7 @@ export function ConnectionGraph({ envolvidos, tituloCaso, graphData, highlightFi
       }))
     : [
         { id: 'case-root', name: tituloCaso, val: 20, type: 'case' },
-        ...envolvidos.map(e => ({
+        ...envolvidos.map<Node>(e => ({
           id: e.nome,
           name: e.nome,
           val: 10,
