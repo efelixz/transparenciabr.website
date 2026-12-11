@@ -2,6 +2,12 @@ node_modules
 dist
 .cache
 .git
+.github
 .env
-reports/*.log
+.env.*
+!.env.example
 *.local
+*.sqlite
+reports
+docs
+*.md

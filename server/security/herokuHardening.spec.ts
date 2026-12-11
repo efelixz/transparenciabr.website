@@ -34,18 +34,30 @@ describe("Heroku and security hardening", () => {
     expect(sanitizeRasterImageContentType(undefined)).toBeNull();
   });
 
-  it("resolves Heroku DATABASE_URL with SSL in production and respects overrides", () => {
-    const herokuProd = resolvePgConnectionConfig({
+  it("resolves Postgres SSL for managed cloud vs internal Docker/Coolify networks", () => {
+    const cloudProd = resolvePgConnectionConfig({
       NODE_ENV: "production",
       DATABASE_URL: "postgres://user:pass@ec2-host.compute-1.amazonaws.com:5432/dbname",
     });
-    expect(herokuProd.connectionString).toContain("ec2-host.compute-1.amazonaws.com");
-    expect(herokuProd.ssl).toEqual({ rejectUnauthorized: false });
-    expect(herokuProd.max).toBe(10);
+    expect(cloudProd.connectionString).toContain("ec2-host.compute-1.amazonaws.com");
+    expect(cloudProd.ssl).toEqual({ rejectUnauthorized: false });
+    expect(cloudProd.max).toBe(10);
+
+    const coolifyInternal = resolvePgConnectionConfig({
+      NODE_ENV: "production",
+      DATABASE_URL: "postgresql://transbrasil:secret@postgres:5432/transbrasil",
+    });
+    expect(coolifyInternal.ssl).toBe(false);
+
+    const explicitSslMode = resolvePgConnectionConfig({
+      NODE_ENV: "production",
+      DATABASE_URL: "postgresql://transbrasil:secret@db.interno:5432/transbrasil?sslmode=require",
+    });
+    expect(explicitSslMode.ssl).toEqual({ rejectUnauthorized: false });
 
     const strictSsl = resolvePgConnectionConfig({
       NODE_ENV: "production",
-      DATABASE_URL: "postgres://user:pass@host:5432/db",
+      DATABASE_URL: "postgres://user:pass@ec2-host.compute-1.amazonaws.com:5432/db",
       POSTGRES_SSL_REJECT_UNAUTHORIZED: "true",
     });
     expect(strictSsl.ssl).toEqual({ rejectUnauthorized: true });

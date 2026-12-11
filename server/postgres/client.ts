@@ -20,6 +20,24 @@ function buildConnectionString(env: NodeJS.ProcessEnv = process.env) {
   return `postgresql://${user}:${password}@${host}:${port}/${database}`;
 }
 
+function isManagedCloudPostgresUrl(connectionString: string): boolean {
+  if (/sslmode=(require|verify-ca|verify-full|no-verify)/i.test(connectionString)) {
+    return true;
+  }
+  try {
+    const host = new URL(connectionString).hostname.toLowerCase();
+    return (
+      host.endsWith(".amazonaws.com") ||
+      host.endsWith(".heroku.com") ||
+      host.endsWith(".neon.tech") ||
+      host.endsWith(".supabase.co") ||
+      host.endsWith(".render.com")
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function resolvePgConnectionConfig(env: NodeJS.ProcessEnv = process.env): PoolConfig {
   const connectionString = buildConnectionString(env);
   let ssl: PoolConfig["ssl"] = false;
@@ -30,8 +48,9 @@ export function resolvePgConnectionConfig(env: NodeJS.ProcessEnv = process.env):
     ssl = {
       rejectUnauthorized: env.POSTGRES_SSL_REJECT_UNAUTHORIZED !== "false",
     };
-  } else if (env.DATABASE_URL && (env.NODE_ENV === "production" || env.DATABASE_URL.includes("sslmode=require"))) {
-    // Heroku Postgres usa certificados gerenciados; exige SSL e normalmente rejectUnauthorized=false.
+  } else if (env.DATABASE_URL && isManagedCloudPostgresUrl(env.DATABASE_URL)) {
+    // Bancos gerenciados (Heroku/RDS/Neon/Supabase) ou URLs com sslmode=require usam SSL.
+    // Em VPS/Coolify (rede interna Docker sem sslmode=require), mantém SSL desativado por padrão.
     ssl = {
       rejectUnauthorized: env.POSTGRES_SSL_REJECT_UNAUTHORIZED === "true",
     };
