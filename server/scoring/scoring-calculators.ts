@@ -253,7 +253,7 @@ export function calculateIntegrityRiskScore(
 
     // Determine subscore based on field status
     let subscore =
-      INTEGRITY_SUBSCORES[(field.status as any) || "informacao_insuficiente"] ||
+      INTEGRITY_SUBSCORES[(field.status as keyof typeof INTEGRITY_SUBSCORES) || "informacao_insuficiente"] ||
       INTEGRITY_SUBSCORES.informacao_insuficiente;
 
     // Se field tem dados e status é "pending" ou "error", treat as insuficiente

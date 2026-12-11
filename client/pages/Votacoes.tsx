@@ -153,6 +153,12 @@ export default function Votacoes() {
 
   const listData = listQuery.data;
   const agendaData = agendaQuery.data;
+  const AGENDA_PAGE_SIZE = 4;
+  const [agendaPage, setAgendaPage] = useState(1);
+  const agendaItems = agendaData?.items ?? [];
+  const agendaPages = Math.max(1, Math.ceil(agendaItems.length / AGENDA_PAGE_SIZE));
+  const currentAgendaPage = Math.min(agendaPage, agendaPages);
+  const agendaPageItems = agendaItems.slice((currentAgendaPage - 1) * AGENDA_PAGE_SIZE, currentAgendaPage * AGENDA_PAGE_SIZE);
   return (
     <div className="min-h-screen bg-background text-foreground">
       <Header />
@@ -257,7 +263,7 @@ export default function Votacoes() {
         </section>
 
         <section className="mx-auto max-w-7xl px-4 py-8 md:px-6 md:py-12">
-          <div className="grid gap-6 xl:grid-cols-[1.08fr_0.92fr]">
+          <div className="grid gap-6 lg:grid-cols-[1fr_1fr] 2xl:grid-cols-[1.08fr_0.92fr]">
             <div className="space-y-6">
               <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
                 {(listData?.aggregates.distribuicaoPorCasa || []).map((item) => (
@@ -347,9 +353,9 @@ export default function Votacoes() {
                   <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-100">
                     {(agendaQuery.error as Error).message}
                   </div>
-                ) : agendaData?.items.length ? (
+                ) : agendaItems.length ? (
                   <div className="space-y-3">
-                    {agendaData.items.map((event) => (
+                    {agendaPageItems.map((event) => (
                       <Card key={event.id} className="border-border/60 bg-background/60 p-4">
                         <div className="flex items-center justify-between gap-3">
                           <Badge variant="outline">{event.casa === "camara" ? "Câmara" : "Senado"}</Badge>
@@ -360,7 +366,7 @@ export default function Votacoes() {
                           </span>
                         </div>
                         <div className="mt-3 font-medium">{event.tipo}</div>
-                        <div className="mt-1 text-sm leading-6 text-muted-foreground">{event.descricao}</div>
+                        <div className="mt-1 line-clamp-5 whitespace-pre-line break-words text-sm leading-6 text-muted-foreground">{event.descricao}</div>
                         <div className="mt-3 text-xs text-muted-foreground">
                           Órgão: {event.orgao || "indisponível"} • Situação: {event.situacao || "indisponível"}
                         </div>
@@ -376,6 +382,32 @@ export default function Votacoes() {
                         ) : null}
                       </Card>
                     ))}
+                    {agendaPages > 1 ? (
+                      <nav aria-label="Páginas da agenda" className="flex flex-wrap items-center justify-between gap-2 pt-2">
+                        <Button variant="outline" size="sm" disabled={currentAgendaPage <= 1} onClick={() => setAgendaPage(currentAgendaPage - 1)}>
+                          Anterior
+                        </Button>
+                        <div className="flex items-center gap-1">
+                          {Array.from({ length: agendaPages }).map((_, index) => {
+                            const page = index + 1;
+                            return (
+                              <Button
+                                key={page}
+                                variant={page === currentAgendaPage ? "default" : "ghost"}
+                                size="sm"
+                                aria-current={page === currentAgendaPage ? "page" : undefined}
+                                onClick={() => setAgendaPage(page)}
+                              >
+                                {page}
+                              </Button>
+                            );
+                          })}
+                        </div>
+                        <Button variant="outline" size="sm" disabled={currentAgendaPage >= agendaPages} onClick={() => setAgendaPage(currentAgendaPage + 1)}>
+                          Próxima
+                        </Button>
+                      </nav>
+                    ) : null}
                   </div>
                 ) : (
                   <div className="rounded-2xl border border-border/60 bg-background/60 p-4 text-sm text-muted-foreground">

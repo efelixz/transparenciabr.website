@@ -35,7 +35,7 @@ async function archiveServer(mode: "ranges" | "no-ranges" | "changed") {
 it("reads only selected ZIP entries through validated ranges", async () => {
   const { url, requests } = await archiveServer("ranges");
   const zip = await openRemoteZip(url);
-  const chunks = [];
+  const chunks: Buffer[] = [];
   for await (const chunk of zip.files.find((file) => file.path === "receitas.csv")!.stream()) chunks.push(chunk);
   expect(Buffer.concat(chunks).toString()).toBe("receipt data");
   expect(requests.every((range) => range.startsWith("bytes="))).toBe(true);

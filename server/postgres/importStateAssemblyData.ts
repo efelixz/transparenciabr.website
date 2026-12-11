@@ -23,7 +23,7 @@ async function getOfficialJson(url: string) {
 export async function importAlmg() {
   const sourceUrl = `${ALMG_BASE}/deputados/em_exercicio?formato=json`;
   const members = parseAlmgList(await getOfficialJson(sourceUrl));
-  const normalized = [];
+  const normalized: Array<ReturnType<typeof normalizeAlmgDeputy>> = [];
   for (const member of members) {
     normalized.push(normalizeAlmgDeputy(await getOfficialJson(`${ALMG_BASE}/deputados/${member.id}?formato=json`), member.id));
     if (normalized.length % 10 === 0) console.log(`[ALMG] ${normalized.length}/${members.length} detalhes validados`);

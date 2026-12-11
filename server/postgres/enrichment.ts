@@ -160,7 +160,7 @@ function resolveFieldValue(snapshot: PoliticianSnapshot, fieldKey: string) {
     case "patrimonio_declared":
       return detail["patrimonioDeclarado"] || [];
     case "fontes_principais":
-      return detail["dossieMeta"]?.["fontesObrigatorias"] || [];
+      return (detail["dossieMeta"] as Record<string, any> | undefined)?.["fontesObrigatorias"] || [];
     default:
       return detail[fieldKey] ?? null;
   }

@@ -5,11 +5,12 @@
 import { RequestHandler } from "express";
 import { PoliticianDossierEnricher } from "../dossier/dossier-enricher";
 import { getPgPool } from "../postgres/client";
+import { safeErrorMessage } from "../security/errors";
 
 const enricher = new PoliticianDossierEnricher();
 
 function usePostgresProvider() {
-  return (process.env.DB_PROVIDER || "sqlite") === "postgres";
+  return (process.env.DB_PROVIDER || "postgres") === "postgres";
 }
 
 function usePostgresOnlyMode() {
@@ -35,10 +36,7 @@ export const enrichSinglePolitician: RequestHandler = async (req, res) => {
     console.error("Erro ao enriquecer político:", error);
     res.status(500).json({
       success: false,
-      error:
-        error instanceof Error
-          ? error.message
-          : "Erro desconhecido ao enriquecer político",
+      error: safeErrorMessage(error, "Erro ao enriquecer político."),
     });
   }
 };
@@ -99,10 +97,7 @@ export const enrichBatchPoliticians: RequestHandler = async (req, res) => {
     console.error("Erro ao enriquecer lote:", error);
     res.status(500).json({
       success: false,
-      error:
-        error instanceof Error
-          ? error.message
-          : "Erro desconhecido ao enriquecer lote",
+      error: safeErrorMessage(error, "Erro ao enriquecer lote."),
     });
   }
 };
@@ -128,10 +123,7 @@ export const enrichAllPoliticians: RequestHandler = async (req, res) => {
     console.error("Erro ao iniciar enriquecimento geral:", error);
     res.status(500).json({
       success: false,
-      error:
-        error instanceof Error
-          ? error.message
-          : "Erro desconhecido",
+      error: safeErrorMessage(error, "Erro ao iniciar enriquecimento geral."),
     });
   }
 };
@@ -169,7 +161,7 @@ export const getFieldFillingStatus: RequestHandler = async (req, res) => {
       "tiktok_url",
     ];
 
-    const status = [];
+    const status: Array<{ field: string; total: number; filled: number; percentage: number; error?: string }> = [];
 
     const pool = getPgPool();
 
@@ -226,10 +218,7 @@ export const getFieldFillingStatus: RequestHandler = async (req, res) => {
     console.error("Erro ao obter status de campos:", error);
     res.status(500).json({
       success: false,
-      error:
-        error instanceof Error
-          ? error.message
-          : "Erro desconhecido",
+      error: safeErrorMessage(error, "Erro ao obter status de campos."),
     });
   }
 };
@@ -291,10 +280,7 @@ export const getEnrichmentAttempts: RequestHandler = async (req, res) => {
     console.error("Erro ao obter tentativas:", error);
     res.status(500).json({
       success: false,
-      error:
-        error instanceof Error
-          ? error.message
-          : "Erro desconhecido",
+      error: safeErrorMessage(error, "Erro ao obter tentativas."),
     });
   }
 };

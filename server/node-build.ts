@@ -1,9 +1,11 @@
 import path from "node:path";
 import { createServer } from "./index";
 import * as express from "express";
+import { closePgPool } from "./postgres/client";
+import { closeRedisClient } from "./cache/redis";
 
 const app = createServer();
-const port = process.env.PORT || 3000;
+const port = Number(process.env.PORT || 3000);
 
 // In production, serve the built SPA files
 const __dirname = import.meta.dirname;
@@ -23,21 +25,35 @@ app.get("/{*path}", (req, res) => {
 });
 
 const server = app.listen(port, () => {
-  console.log(`🚀 Fusion Starter server running on port ${port}`);
-  console.log(`📱 Frontend: http://localhost:${port}`);
-  console.log(`🔧 API: http://localhost:${port}/api`);
+  console.log(`[transparencia-br] servidor em produção escutando na porta ${port}`);
 });
 server.requestTimeout = 120_000;
-server.headersTimeout = 15_000;
-server.keepAliveTimeout = 5_000;
+server.keepAliveTimeout = 65_000;
+server.headersTimeout = 66_000;
 
-// Graceful shutdown
-process.on("SIGTERM", () => {
-  console.log("🛑 Received SIGTERM, shutting down gracefully");
+let shuttingDown = false;
+async function shutdown(signal: string) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`[transparencia-br] recebendo ${signal}, encerrando com segurança...`);
+  const forceTimer = setTimeout(() => {
+    console.error("[transparencia-br] timeout no encerramento, finalizando processo.");
+    process.exit(1);
+  }, 10_000);
+  forceTimer.unref();
+
+  await new Promise<void>((resolve) => {
+    server.close(() => resolve());
+  });
+  await Promise.allSettled([closePgPool(), closeRedisClient()]);
+  clearTimeout(forceTimer);
   process.exit(0);
+}
+
+process.on("SIGTERM", () => {
+  void shutdown("SIGTERM");
 });
 
 process.on("SIGINT", () => {
-  console.log("🛑 Received SIGINT, shutting down gracefully");
-  process.exit(0);
+  void shutdown("SIGINT");
 });

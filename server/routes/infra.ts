@@ -18,6 +18,7 @@ import { assertDataJudReady, DataJudNotReadyError, importDataJudEvents } from ".
 import { importPncpContracts } from "../postgres/importPncpData";
 import { enqueuePhotoSearchJobs, processQueuedPhotoSearchJobs } from "../postgres/photoSearchPipeline";
 import { getPgPool } from "../postgres/client";
+import { safeErrorMessage } from "../security/errors";
 
 function getDatabaseProvider() {
   return process.env.DB_PROVIDER || "postgres";
@@ -42,7 +43,7 @@ export const getInfraStatus: RequestHandler = async (_req, res) => {
       postgres = {
         ok: false,
         now: null,
-        error: error instanceof Error ? error.message : "Erro desconhecido ao conectar no PostgreSQL",
+        error: safeErrorMessage(error, "Falha ao conectar no PostgreSQL."),
       };
     }
   }
@@ -61,7 +62,7 @@ export const getInfraStatus: RequestHandler = async (_req, res) => {
       enabled: redisEnabled,
       ok: false,
       pong: null,
-      error: error instanceof Error ? error.message : "Erro desconhecido ao conectar no Redis",
+      error: safeErrorMessage(error, "Falha ao conectar no Redis."),
     };
   }
 
@@ -103,7 +104,7 @@ export const getMissingRequiredFields: RequestHandler = async (req, res) => {
     });
   } catch (error) {
     res.status(500).json({
-      error: error instanceof Error ? error.message : "Falha ao listar campos obrigatorios faltantes",
+      error: safeErrorMessage(error, "Falha ao listar campos obrigatórios faltantes."),
     });
   }
 };
@@ -123,7 +124,7 @@ export const postEnqueueMissingRequiredFields: RequestHandler = async (req, res)
     });
   } catch (error) {
     res.status(500).json({
-      error: error instanceof Error ? error.message : "Falha ao enfileirar campos obrigatorios faltantes",
+      error: safeErrorMessage(error, "Falha ao enfileirar campos obrigatórios faltantes."),
     });
   }
 };
@@ -141,7 +142,7 @@ export const postRefreshProfileCache: RequestHandler = async (_req, res) => {
     });
   } catch (error) {
     res.status(500).json({
-      error: error instanceof Error ? error.message : "Falha ao atualizar cache de perfil",
+      error: safeErrorMessage(error, "Falha ao atualizar cache de perfil."),
     });
   }
 };
@@ -186,7 +187,7 @@ export const postRunEnrichmentWorker: RequestHandler = async (req, res) => {
     });
   } catch (error) {
     res.status(500).json({
-      error: error instanceof Error ? error.message : "Falha ao executar enrichment worker",
+      error: safeErrorMessage(error, "Falha ao executar enrichment worker."),
     });
   }
 };
@@ -203,7 +204,7 @@ export const postEnqueuePhotoSearchJobs: RequestHandler = async (req, res) => {
     res.json({ queued, limit });
   } catch (error) {
     res.status(500).json({
-      error: error instanceof Error ? error.message : "Falha ao enfileirar jobs de foto",
+      error: safeErrorMessage(error, "Falha ao enfileirar jobs de foto."),
     });
   }
 };
@@ -220,7 +221,7 @@ export const postRunPhotoSearchWorker: RequestHandler = async (req, res) => {
     res.json({ batchSize, summary });
   } catch (error) {
     res.status(500).json({
-      error: error instanceof Error ? error.message : "Falha ao executar worker de foto",
+      error: safeErrorMessage(error, "Falha ao executar worker de foto."),
     });
   }
 };
@@ -379,7 +380,7 @@ export const getAiSummaryMetrics: RequestHandler = async (req, res) => {
     });
   } catch (error) {
     res.status(500).json({
-      error: error instanceof Error ? error.message : "Falha ao carregar métricas de IA",
+      error: safeErrorMessage(error, "Falha ao carregar métricas de IA."),
     });
   }
 };
@@ -403,12 +404,12 @@ export const getCacheNamespaceVersionRoute: RequestHandler = async (req, res) =>
 export const postBumpCacheNamespaceVersionRoute: RequestHandler = async (req, res) => {
   const rawNamespaces = req.body?.namespaces ?? req.query.namespaces;
   const namespacesFromList = Array.isArray(rawNamespaces)
-    ? rawNamespaces.map((item) => parseNamespace(item)).filter(Boolean)
+    ? rawNamespaces.map((item) => parseNamespace(item)).filter((value): value is string => Boolean(value))
     : typeof rawNamespaces === "string"
       ? rawNamespaces
           .split(",")
           .map((item) => parseNamespace(item))
-          .filter(Boolean)
+          .filter((value): value is string => Boolean(value))
       : [];
 
   const namespaceSingle = parseNamespace(req.body?.namespace ?? req.query.namespace);
@@ -457,7 +458,7 @@ export const getAutomationJobs: RequestHandler = async (_req, res) => {
     res.json(result.rows);
   } catch (error) {
     res.status(500).json({
-      error: error instanceof Error ? error.message : "Falha ao carregar automações",
+      error: safeErrorMessage(error, "Falha ao carregar automações."),
     });
   }
 };
@@ -502,7 +503,7 @@ export const getHealthMetrics: RequestHandler = async (_req, res) => {
     });
   } catch (error) {
     res.status(500).json({
-      error: error instanceof Error ? error.message : "Falha ao carregar métricas de saúde",
+      error: safeErrorMessage(error, "Falha ao carregar métricas de saúde."),
     });
   }
 };
@@ -526,7 +527,7 @@ export const getSystemLogs: RequestHandler = async (req, res) => {
     res.json(result.rows);
   } catch (error) {
     res.status(500).json({
-      error: error instanceof Error ? error.message : "Falha ao carregar logs do sistema",
+      error: safeErrorMessage(error, "Falha ao carregar logs do sistema."),
     });
   }
 };

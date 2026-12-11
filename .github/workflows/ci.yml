@@ -21,4 +21,6 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      - run: pnpm verify:bundle
+      - run: pnpm test:smoke:prod
       - run: pnpm audit --prod --audit-level high

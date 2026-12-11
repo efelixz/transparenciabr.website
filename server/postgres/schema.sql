@@ -935,3 +935,97 @@ CREATE TABLE IF NOT EXISTS economic_policy_reports (
  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
  UNIQUE(report_date,method_version)
 );
+
+CREATE TABLE IF NOT EXISTS remuneration_records (
+ id BIGSERIAL PRIMARY KEY,
+ period CHAR(7) NOT NULL CHECK (period ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'),
+ sphere TEXT NOT NULL CHECK (sphere IN ('executivo','legislativo','judiciario','ministerio_publico')),
+ organization TEXT NOT NULL,
+ person_name TEXT NOT NULL,
+ role_title TEXT NOT NULL DEFAULT '',
+ gross_cents BIGINT NOT NULL CHECK (gross_cents >= 0),
+ indemnity_cents BIGINT NOT NULL DEFAULT 0 CHECK (indemnity_cents >= 0),
+ source_url TEXT NOT NULL,
+ source_sha256 TEXT NOT NULL,
+ collected_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+ UNIQUE(period, organization, person_name, role_title)
+);
+CREATE INDEX IF NOT EXISTS remuneration_records_period_idx ON remuneration_records(period);
+
+CREATE TABLE IF NOT EXISTS dossier_exports (
+ id BIGSERIAL PRIMARY KEY,
+ title TEXT NOT NULL,
+ payload_json JSONB NOT NULL,
+ payload_sha256 TEXT NOT NULL,
+ pdf_sha256 TEXT NOT NULL,
+ pdf_bytes BYTEA NOT NULL,
+ created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS dossier_dispatches (
+ id BIGSERIAL PRIMARY KEY,
+ dossier_id BIGINT NOT NULL REFERENCES dossier_exports(id) ON DELETE CASCADE,
+ channel TEXT NOT NULL CHECK (channel IN ('email','whatsapp')),
+ recipient_masked TEXT NOT NULL,
+ status TEXT NOT NULL CHECK (status IN ('enviado','nao_configurado','falhou')),
+ detail TEXT NOT NULL DEFAULT '',
+ created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS companies (
+ cnpj_basico CHAR(8) PRIMARY KEY,
+ legal_name TEXT NOT NULL,
+ source_url TEXT NOT NULL,
+ source_sha256 TEXT NOT NULL,
+ collected_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS company_partners (
+ id BIGSERIAL PRIMARY KEY,
+ cnpj_basico CHAR(8) NOT NULL REFERENCES companies(cnpj_basico) ON DELETE CASCADE,
+ partner_name TEXT NOT NULL,
+ masked_cpf TEXT NOT NULL DEFAULT '',
+ qualification TEXT NOT NULL DEFAULT '',
+ entry_date DATE,
+ UNIQUE(cnpj_basico, partner_name, masked_cpf, qualification)
+);
+CREATE INDEX IF NOT EXISTS company_partners_name_idx ON company_partners(partner_name);
+
+-- Apenas correspondências pela regra conservadora (nome + seis dígitos centrais + candidato único).
+-- Guarda o hash do CPF do candidato, não o CPF.
+CREATE TABLE IF NOT EXISTS politician_company_links (
+ id BIGSERIAL PRIMARY KEY,
+ candidate_cpf_hash TEXT NOT NULL,
+ candidate_name TEXT NOT NULL,
+ election_year INTEGER NOT NULL,
+ partner_id BIGINT NOT NULL REFERENCES company_partners(id) ON DELETE CASCADE,
+ match_status TEXT NOT NULL CHECK (match_status = 'vinculo_provavel'),
+ rule TEXT NOT NULL,
+ created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+ UNIQUE(candidate_cpf_hash, partner_id)
+);
+CREATE TABLE IF NOT EXISTS siconfi_rreo_lines (
+ ibge_code INTEGER NOT NULL,
+ uf CHAR(2) NOT NULL,
+ exercicio INTEGER NOT NULL,
+ periodo INTEGER NOT NULL CHECK (periodo BETWEEN 1 AND 6),
+ anexo TEXT NOT NULL,
+ rotulo TEXT NOT NULL DEFAULT '',
+ coluna TEXT NOT NULL,
+ cod_conta TEXT NOT NULL,
+ conta TEXT NOT NULL,
+ valor NUMERIC(20,2),
+ collected_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS siconfi_rreo_lines_key_idx ON siconfi_rreo_lines(ibge_code, exercicio, periodo, anexo);
+
+CREATE TABLE IF NOT EXISTS siconfi_rreo_batches (
+ ibge_code INTEGER NOT NULL,
+ exercicio INTEGER NOT NULL,
+ periodo INTEGER NOT NULL,
+ anexo TEXT NOT NULL,
+ status TEXT NOT NULL CHECK (status IN ('ok','vazio','erro')),
+ line_count INTEGER NOT NULL DEFAULT 0,
+ detail TEXT NOT NULL DEFAULT '',
+ collected_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+ PRIMARY KEY (ibge_code, exercicio, periodo, anexo)
+);

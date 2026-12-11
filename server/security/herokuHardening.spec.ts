@@ -1,0 +1,140 @@
+// @vitest-environment node
+import { describe, expect, it } from "vitest";
+import { isPrivateOrReservedIp, isSafeRemoteImageUrl, sanitizeRasterImageContentType } from "./remoteImage";
+import { safeErrorMessage } from "./errors";
+import { resolvePgConnectionConfig } from "../postgres/client";
+import { resolveRedisClientOptions } from "../cache/redis";
+import { isAllowedPoliticianColumn } from "../dossier/dossier-field-resolver";
+
+describe("Heroku and security hardening", () => {
+  it("blocks private, loopback, metadata IPs and unsafe URL schemes", () => {
+    expect(isPrivateOrReservedIp("127.0.0.1")).toBe(true);
+    expect(isPrivateOrReservedIp("169.254.169.254")).toBe(true);
+    expect(isPrivateOrReservedIp("10.0.0.5")).toBe(true);
+    expect(isPrivateOrReservedIp("172.16.0.1")).toBe(true);
+    expect(isPrivateOrReservedIp("192.168.1.10")).toBe(true);
+    expect(isPrivateOrReservedIp("::1")).toBe(true);
+    expect(isPrivateOrReservedIp("::ffff:127.0.0.1")).toBe(true);
+    expect(isPrivateOrReservedIp("8.8.8.8")).toBe(false);
+
+    expect(isSafeRemoteImageUrl("http://169.254.169.254/latest/meta-data/")).toBe(false);
+    expect(isSafeRemoteImageUrl("http://localhost:5432/")).toBe(false);
+    expect(isSafeRemoteImageUrl("file:///etc/passwd")).toBe(false);
+    expect(isSafeRemoteImageUrl("https://user:pass@example.com/photo.jpg")).toBe(false);
+    expect(isSafeRemoteImageUrl("https://www.camara.leg.br/internet/deputado/bandep/12345.jpg")).toBe(true);
+  });
+
+  it("allows only safe raster image MIME types and rejects SVG/HTML", () => {
+    expect(sanitizeRasterImageContentType("image/jpeg; charset=binary")).toBe("image/jpeg");
+    expect(sanitizeRasterImageContentType("image/jpg")).toBe("image/jpeg");
+    expect(sanitizeRasterImageContentType("image/png")).toBe("image/png");
+    expect(sanitizeRasterImageContentType("image/webp")).toBe("image/webp");
+    expect(sanitizeRasterImageContentType("image/svg+xml")).toBeNull();
+    expect(sanitizeRasterImageContentType("text/html; charset=utf-8")).toBeNull();
+    expect(sanitizeRasterImageContentType(undefined)).toBeNull();
+  });
+
+  it("resolves Heroku DATABASE_URL with SSL in production and respects overrides", () => {
+    const herokuProd = resolvePgConnectionConfig({
+      NODE_ENV: "production",
+      DATABASE_URL: "postgres://user:pass@ec2-host.compute-1.amazonaws.com:5432/dbname",
+    });
+    expect(herokuProd.connectionString).toContain("ec2-host.compute-1.amazonaws.com");
+    expect(herokuProd.ssl).toEqual({ rejectUnauthorized: false });
+    expect(herokuProd.max).toBe(10);
+
+    const strictSsl = resolvePgConnectionConfig({
+      NODE_ENV: "production",
+      DATABASE_URL: "postgres://user:pass@host:5432/db",
+      POSTGRES_SSL_REJECT_UNAUTHORIZED: "true",
+    });
+    expect(strictSsl.ssl).toEqual({ rejectUnauthorized: true });
+
+    const localDev = resolvePgConnectionConfig({
+      NODE_ENV: "development",
+      POSTGRES_URL: "postgresql://transbrasil:secret@127.0.0.1:5432/transbrasil",
+    });
+    expect(localDev.connectionString).toContain("127.0.0.1");
+    expect(localDev.ssl).toBe(false);
+  });
+
+  it("resolves Heroku REDIS_TLS_URL with TLS socket options", () => {
+    const tlsOptions = resolveRedisClientOptions({
+      REDIS_TLS_URL: "rediss://:pass@ec2-redis.compute-1.amazonaws.com:12345",
+      REDIS_URL: "redis://:pass@ec2-redis.compute-1.amazonaws.com:12344",
+    });
+    expect(tlsOptions).toEqual({
+      url: "rediss://:pass@ec2-redis.compute-1.amazonaws.com:12345",
+      socket: { tls: true, rejectUnauthorized: false },
+    });
+
+    const plainOptions = resolveRedisClientOptions({
+      REDIS_URL: "redis://127.0.0.1:6379",
+    });
+    expect(plainOptions).toEqual({ url: "redis://127.0.0.1:6379" });
+  });
+
+  it("hides internal error messages in production", () => {
+    const prev = process.env.NODE_ENV;
+    try {
+      process.env.NODE_ENV = "production";
+      expect(safeErrorMessage(new Error("password authentication failed for user"), "Erro interno.")).toBe("Erro interno.");
+      process.env.NODE_ENV = "development";
+      expect(safeErrorMessage(new Error("detalhe local"), "Erro interno.")).toBe("detalhe local");
+    } finally {
+      process.env.NODE_ENV = prev;
+    }
+  });
+
+  it("validates politician SQL column allowlist", () => {
+    expect(isAllowedPoliticianColumn("email")).toBe(true);
+    expect(isAllowedPoliticianColumn("id_camara")).toBe(true);
+    expect(isAllowedPoliticianColumn("email; DROP TABLE politicians--")).toBe(false);
+    expect(isAllowedPoliticianColumn("password_hash")).toBe(false);
+  });
+
+  it("exposes GET /api/auth/me returning 401 when unauthenticated", async () => {
+    const express = (await import("express")).default;
+    const { authRoutes } = await import("../routes/auth");
+    const app = express();
+    app.use("/api/auth", authRoutes);
+    const server = await new Promise<import("node:http").Server>((resolve) => {
+      const s = app.listen(0, "127.0.0.1", () => resolve(s));
+    });
+    try {
+      const address = server.address();
+      if (!address || typeof address === "string") throw new Error("unexpected address");
+      const res = await fetch(`http://127.0.0.1:${address.port}/api/auth/me`);
+      expect(res.status).toBe(401);
+      expect(res.headers.get("cache-control")).toBe("no-store");
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
+  it("rejects non-HTTP(S) links and invalid IDs in scandal review route", async () => {
+    const { updateScandalReview } = await import("../routes/scandalReview");
+    const makeRes = () => {
+      const res: any = { statusCode: 200, body: null };
+      res.status = (code: number) => { res.statusCode = code; return res; };
+      res.json = (payload: any) => { res.body = payload; return res; };
+      return res;
+    };
+
+    const resJs = makeRes();
+    await updateScandalReview(
+      { params: { id: "1" }, body: { status: "approved", investigationLinks: ["javascript:alert(1)"] } } as any,
+      resJs,
+      () => {},
+    );
+    expect(resJs.statusCode).toBe(400);
+
+    const resBadId = makeRes();
+    await updateScandalReview(
+      { params: { id: "not-a-number" }, body: { status: "approved" } } as any,
+      resBadId,
+      () => {},
+    );
+    expect(resBadId.statusCode).toBe(400);
+  });
+});

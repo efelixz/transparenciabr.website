@@ -51,7 +51,7 @@ let monitoringCache: { items: any[]; expiresAt: number } | null = null;
 let monitoringCollectedAt: string | null = null;
 async function resolvePoliticians(text: string) {
   politicianRowsPromise ??= getPgPool().query("SELECT id, slug, full_name, display_name, office_title FROM politicians WHERE full_name IS NOT NULL OR display_name IS NOT NULL LIMIT 5000").then((result) => result.rows);
-  const rows = await politicianRowsPromise;
+  const rows = (await politicianRowsPromise) ?? [];
   const normalizedText = normalize(text);
   return rows
     .map((row) => ({ ...row, matchName: row.full_name || row.display_name }))

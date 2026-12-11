@@ -42,8 +42,37 @@ function levenshteinDistance(a: string, b: string): number {
   return matrix[aLen][bLen];
 }
 
+const ALLOWED_POLITICIAN_COLUMNS = new Set([
+  "full_name",
+  "display_name",
+  "email",
+  "website",
+  "data_nascimento",
+  "naturalidade_municipio",
+  "naturalidade_estado",
+  "sexo_genero",
+  "estado_civil",
+  "id_wikidata",
+  "id_camara",
+  "id_senado",
+  "instagram_url",
+  "facebook_url",
+  "x_twitter_url",
+  "youtube_url",
+  "tiktok_url",
+  "biography",
+  "party",
+  "state",
+  "office",
+  "photo_url",
+]);
+
+export function isAllowedPoliticianColumn(field: string): boolean {
+  return ALLOWED_POLITICIAN_COLUMNS.has(field);
+}
+
 function usePostgresProvider() {
-  return (process.env.DB_PROVIDER || "sqlite") === "postgres";
+  return (process.env.DB_PROVIDER || "postgres") === "postgres";
 }
 
 function usePostgresOnlyMode() {
@@ -140,6 +169,10 @@ export const AliasStrategy: FieldResolutionStrategy = {
         ]) {
           attempt.attempts++;
 
+          if (!isAllowedPoliticianColumn(field)) {
+            return attempt;
+          }
+
           try {
             const result = await pool.query<Record<string, unknown>>(
               `
@@ -196,7 +229,7 @@ export const FuzzyMatchStrategy: FieldResolutionStrategy = {
       timestamp: new Date().toISOString(),
     };
 
-    if (current) return attempt;
+    if (current || !isAllowedPoliticianColumn(field)) return attempt;
 
     const displayName = politicianData.display_name || "";
 
@@ -217,13 +250,13 @@ export const FuzzyMatchStrategy: FieldResolutionStrategy = {
         fieldValue: row.field_value,
       }));
 
-      let bestMatch = null;
+      let bestMatch: { slug: any; display_name: any; fieldValue: any; [key: string]: any } | null = null;
       let bestDistance = 3; // Máximo de edições
 
       for (const candidate of candidates) {
         attempt.attempts++;
 
-        const candidateFieldValue = candidate.fieldValue ?? candidate[field];
+        const candidateFieldValue = candidate.fieldValue;
         const distance = levenshteinDistance(displayName, candidate.display_name);
 
         if (distance < bestDistance && candidateFieldValue) {

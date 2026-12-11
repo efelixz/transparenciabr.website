@@ -134,7 +134,7 @@ export async function listLegislativeMatters(filters: {
         origem: "cache",
         idadeCacheSegundos: Math.max(0, Math.floor((Date.now() - new Date(row.updated_at).getTime()) / 1000)),
       }
-    };
+    } as unknown as LegislativeMatterListItem;
   });
 
   const distribution = (category: string) => groupsResult.rows
@@ -152,7 +152,7 @@ export async function listLegislativeMatters(filters: {
       detalhe: sourceTime(casa) ? "Registros importados da API oficial. A data indica a coleta, não uma verificação de disponibilidade ao vivo." : "Sem registros importados.",
       ultimaColeta: sourceTime(casa),
     })),
-    ultimaAtualizacao: times.at(-1) ?? null,
+    ultimaAtualizacao: times[times.length - 1] ?? null,
     status: times.length === 2 ? "ok" : times.length ? "parcial" : "erro",
   };
 

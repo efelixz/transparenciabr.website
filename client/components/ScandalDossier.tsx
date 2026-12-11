@@ -1768,7 +1768,7 @@ export default function ScandalDossier({ caseItem }: ScandalDossierProps) {
                         <Badge variant="secondary">{flow.data}</Badge>
                       </div>
                       <div className="mt-3 rounded-xl border border-border/50 bg-secondary/20 p-3 text-sm">
-                        {flow.path.map((marker: any, index: number) => (
+                        {(flow.path ?? []).map((marker: any, index: number) => (
                           <div key={`${flow.id}-${marker.role}-${index}`}>
                             <div className="flex items-center justify-between">
                               <span className="font-medium">{marker.label}</span>
@@ -1777,7 +1777,7 @@ export default function ScandalDossier({ caseItem }: ScandalDossierProps) {
                             <div className="mt-1 text-xs text-muted-foreground">
                               {geoLayer === "municipios" ? marker.place : marker.region} · confiabilidade {marker.confidence} · {marker.source}
                             </div>
-                            {index < flow.path.length - 1 ? <div className="my-2 text-xs text-muted-foreground">↓ rota {geoLayer}</div> : null}
+                            {index < (flow.path?.length ?? 0) - 1 ? <div className="my-2 text-xs text-muted-foreground">↓ rota {geoLayer}</div> : null}
                           </div>
                         ))}
                       </div>

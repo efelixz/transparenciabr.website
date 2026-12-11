@@ -10,7 +10,7 @@ let client: Client | null = null;
 let ensuredIndex = false;
 
 function isOpenSearchEnabled() {
-  return (process.env.OPENSEARCH_ENABLED || "true") !== "false";
+  return (process.env.OPENSEARCH_ENABLED || "false") === "true";
 }
 
 function getClient() {

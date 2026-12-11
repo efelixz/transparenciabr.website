@@ -13,6 +13,15 @@ const S3_ACCESS_KEY_ID = process.env.AWS_ACCESS_KEY_ID || process.env.S3_ACCESS_
 const S3_SECRET_ACCESS_KEY = process.env.AWS_SECRET_ACCESS_KEY || process.env.S3_SECRET_ACCESS_KEY || "";
 
 let s3Client: S3Client | null = null;
+let warnedEphemeralStorage = false;
+
+function warnIfEphemeralInProduction() {
+  if (warnedEphemeralStorage || process.env.NODE_ENV !== "production") return;
+  warnedEphemeralStorage = true;
+  console.warn(
+    "[object-store] OBJECT_STORAGE_MODE=local em produção utiliza disco efêmero. Configure OBJECT_STORAGE_MODE=s3 e S3_BUCKET para persistência durável.",
+  );
+}
 
 function isS3Enabled() {
   return OBJECT_STORAGE_MODE === "s3" && Boolean(S3_BUCKET);
@@ -69,6 +78,7 @@ export async function putObjectArtifact(key: string, body: string | Buffer | Uin
     return { key: safeKey, mode: "s3" as const };
   }
 
+  warnIfEphemeralInProduction();
   const filePath = await ensureLocalDir(safeKey);
   await writeFile(filePath, body);
   return { key: safeKey, mode: "local" as const, filePath };

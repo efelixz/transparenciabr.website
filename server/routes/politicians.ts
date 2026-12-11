@@ -1,5 +1,6 @@
 import { RequestHandler } from "express";
-import axios from "axios";
+import { fetchSafeRemoteImage } from "../security/remoteImage";
+import { safeErrorMessage } from "../security/errors";
 import {
   getPoliticianBySlug,
   getPoliticianInitialBySlug,
@@ -53,7 +54,9 @@ function shouldRedirectPhotoUrl(url: string | null) {
   if (!url) return false;
 
   try {
-    const host = new URL(url).hostname.toLowerCase();
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:") return false;
+    const host = parsed.hostname.toLowerCase();
     return host === "upload.wikimedia.org" || host.endsWith(".wikimedia.org");
   } catch {
     return false;
@@ -83,8 +86,8 @@ export const getPoliticians: RequestHandler = async (req, res) => {
     res.setHeader("Cache-Control", "public, max-age=30, stale-while-revalidate=120");
     res.json({ items: data.items, meta: data.meta, facets });
   } catch (error) {
-    console.error("Erro ao listar polÃ­ticos:", error);
-    res.status(500).json({ error: "Erro ao listar polÃ­ticos." });
+    console.error("Erro ao listar políticos:", error);
+    res.status(500).json({ error: "Erro ao listar políticos." });
   }
 };
 
@@ -98,15 +101,15 @@ export const getPoliticianDetail: RequestHandler = async (req, res) => {
     const data = await getPoliticianBySlug(slug, { enrich });
 
     if (!data) {
-      res.status(404).json({ error: "PolÃ­tico nÃ£o encontrado." });
+      res.status(404).json({ error: "Político não encontrado." });
       return;
     }
 
     res.setHeader("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
     res.json(data);
   } catch (error) {
-    console.error("Erro ao carregar dossiÃª do polÃ­tico:", error);
-    res.status(500).json({ error: "Erro ao carregar dossiÃª do polÃ­tico." });
+    console.error("Erro ao carregar dossiê do político:", error);
+    res.status(500).json({ error: "Erro ao carregar dossiê do político." });
   }
 };
 
@@ -258,23 +261,12 @@ export const getPoliticianPhoto: RequestHandler = async (req, res) => {
     }
 
     try {
-      const upstream = await axios.get<ArrayBuffer>(photoUrl, {
-        responseType: "arraybuffer",
-        timeout: 15000,
-        headers: {
-          "User-Agent": "TransBrasil/1.0",
-          Accept: "image/*,*/*;q=0.8",
-        },
-        validateStatus: (status) => status >= 200 && status < 400,
-      });
+      const image = await fetchSafeRemoteImage(photoUrl);
 
-      const contentType =
-        (typeof upstream.headers["content-type"] === "string" && upstream.headers["content-type"]) ||
-        "image/jpeg";
-
-      res.setHeader("Content-Type", contentType);
+      res.setHeader("Content-Type", image.contentType);
+      res.setHeader("X-Content-Type-Options", "nosniff");
       res.setHeader("Cache-Control", "public, max-age=21600, stale-while-revalidate=86400");
-      res.status(200).send(Buffer.from(upstream.data));
+      res.status(200).send(image.buffer);
       return;
     } catch {
       const context = await getPoliticianPhotoContextBySlug(slug);
@@ -289,23 +281,12 @@ export const getPoliticianPhoto: RequestHandler = async (req, res) => {
 
         if (searchedPhoto.image_url) {
           try {
-            const upstream = await axios.get<ArrayBuffer>(searchedPhoto.image_url, {
-              responseType: "arraybuffer",
-              timeout: 15000,
-              headers: {
-                "User-Agent": "TransBrasil/1.0",
-                Accept: "image/*,*/*;q=0.8",
-              },
-              validateStatus: (status) => status >= 200 && status < 400,
-            });
+            const image = await fetchSafeRemoteImage(searchedPhoto.image_url);
 
-            const contentType =
-              (typeof upstream.headers["content-type"] === "string" && upstream.headers["content-type"]) ||
-              "image/jpeg";
-
-            res.setHeader("Content-Type", contentType);
+            res.setHeader("Content-Type", image.contentType);
+            res.setHeader("X-Content-Type-Options", "nosniff");
             res.setHeader("Cache-Control", "public, max-age=21600, stale-while-revalidate=86400");
-            res.status(200).send(Buffer.from(upstream.data));
+            res.status(200).send(image.buffer);
             return;
           } catch {
             // Tenta fallback de Wikipedia se a imagem escolhida falhar no download final.
@@ -333,15 +314,7 @@ export const getPoliticianPhoto: RequestHandler = async (req, res) => {
           }
 
           try {
-            const upstream = await axios.get<ArrayBuffer>(namedPhoto, {
-              responseType: "arraybuffer",
-              timeout: 15000,
-              headers: {
-                "User-Agent": "TransBrasil/1.0",
-                Accept: "image/*,*/*;q=0.8",
-              },
-              validateStatus: (status) => status >= 200 && status < 400,
-            });
+            const image = await fetchSafeRemoteImage(namedPhoto);
 
             try {
               await updatePoliticianPhotoUrlBySlug(slug, namedPhoto, {
@@ -353,13 +326,10 @@ export const getPoliticianPhoto: RequestHandler = async (req, res) => {
               // Non-blocking cache persist: photo still served in this request.
             }
 
-            const contentType =
-              (typeof upstream.headers["content-type"] === "string" && upstream.headers["content-type"]) ||
-              "image/jpeg";
-
-            res.setHeader("Content-Type", contentType);
+            res.setHeader("Content-Type", image.contentType);
+            res.setHeader("X-Content-Type-Options", "nosniff");
             res.setHeader("Cache-Control", "public, max-age=21600, stale-while-revalidate=86400");
-            res.status(200).send(Buffer.from(upstream.data));
+            res.status(200).send(image.buffer);
             return;
           } catch {
             // Fall through to SVG fallback.
@@ -373,7 +343,7 @@ export const getPoliticianPhoto: RequestHandler = async (req, res) => {
       return;
     }
   } catch (error) {
-    console.error("Erro ao resolver foto do polÃ­tico:", error);
+    console.error("Erro ao resolver foto do político:", error);
     res.setHeader("Content-Type", "image/svg+xml; charset=utf-8");
     res.status(200).send(FALLBACK_POLITICIAN_SVG);
   }
@@ -403,8 +373,9 @@ export const postPoliticianPhotoSearch: RequestHandler = async (req, res) => {
 
     res.json(payload);
   } catch (error) {
+    console.error("Erro ao buscar foto do político:", error);
     res.status(500).json({
-      error: error instanceof Error ? error.message : "Falha ao buscar foto do politico",
+      error: safeErrorMessage(error, "Falha ao buscar foto do político."),
     });
   }
 };

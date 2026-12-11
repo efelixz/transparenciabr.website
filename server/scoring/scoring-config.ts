@@ -361,7 +361,7 @@ export function getStatusEvidenceMultiplier(status: FieldStatus): number {
 }
 
 export function getSourceTypeWeight(sourceType: string): number {
-  return SOURCE_TYPE_WEIGHTS[sourceType as any] ?? 0.1;
+  return SOURCE_TYPE_WEIGHTS[sourceType as keyof typeof SOURCE_TYPE_WEIGHTS] ?? 0.1;
 }
 
 // ============================================================================

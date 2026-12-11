@@ -18,7 +18,7 @@ export async function assertDataJudReady() {
 }
 export async function importDataJudEvents() {
   const targets = await assertDataJudReady();
-  const results = [];
+  const results: Array<ReturnType<typeof normalizeDataJudCase> & { politicianId: any; evidenceUrl: any; partyRole: any }> = [];
   const fetched = new Map<string, ReturnType<typeof normalizeDataJudCase>>();
   for (const target of targets) {
     const { reference } = target;

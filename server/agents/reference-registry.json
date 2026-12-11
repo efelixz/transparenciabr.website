@@ -1,0 +1,18 @@
+[
+  {
+    "country": "Estônia",
+    "instrument": "Public Information Act (consolidated text of 16 January 2016), WIPO Lex",
+    "sourceUrl": "https://www.wipo.int/wipolex/en/legislation/details/16467",
+    "verifiedBy": "Leitura da página do WIPO Lex, texto em inglês",
+    "verifiedAt": "2026-12-08",
+    "summary": "§ 4(1): detentores de informação devem garantir o acesso às informações que possuem, nas condições e no procedimento previstos em lei; § 4(2): o acesso deve ser garantido da forma mais rápida e fácil possível. Tradução de referência; o texto oficial é o em estoniano, no Riigi Teataja, que não pôde ser lido nesta verificação."
+  },
+  {
+    "country": "Estados Unidos",
+    "instrument": "Freedom of Information Act, 5 U.S.C. § 552 (versão com alterações de 2016), Department of Justice",
+    "sourceUrl": "https://www.justice.gov/oip/freedom-information-act-5-usc-552",
+    "verifiedBy": "Leitura da página do Departamento de Justiça, texto verbatim",
+    "verifiedAt": "2026-12-08",
+    "summary": "§ 552(a)(3)(A): cada agência, ao receber pedido de registros que descreva razoavelmente os documentos e seja feito conforme as regras publicadas, deve disponibilizá-los prontamente a qualquer pessoa."
+  }
+]

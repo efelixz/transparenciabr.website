@@ -38,6 +38,7 @@ export default function Header() {
   const location = useLocation();
 
   useEffect(() => {
+    let active = true;
     const syncAuthUser = () => {
       try {
         const raw = localStorage.getItem("authUser");
@@ -50,7 +51,32 @@ export default function Header() {
     window.addEventListener("storage", syncAuthUser);
     syncAuthUser();
 
-    return () => window.removeEventListener("storage", syncAuthUser);
+    if (localStorage.getItem("authUser")) {
+      fetch("/api/auth/me", { credentials: "same-origin" })
+        .then(async (response) => {
+          if (!active) return;
+          if (response.status === 401) {
+            localStorage.removeItem("authUser");
+            setAuthUser(null);
+            return;
+          }
+          if (response.ok) {
+            const data = await response.json();
+            if (active && data?.user) {
+              localStorage.setItem("authUser", JSON.stringify(data.user));
+              setAuthUser(data.user);
+            }
+          }
+        })
+        .catch(() => {
+          // Mantém estado local em caso de falha transitória de rede.
+        });
+    }
+
+    return () => {
+      active = false;
+      window.removeEventListener("storage", syncAuthUser);
+    };
   }, []);
 
   const userDisplayName = authUser?.nome || authUser?.name || authUser?.full_name || "Minha conta";

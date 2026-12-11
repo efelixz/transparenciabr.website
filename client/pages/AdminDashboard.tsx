@@ -69,22 +69,44 @@ export default function AdminDashboard() {
   const filteredScandalReview = scandalReview.filter((item) => reviewFilter === "all" || (item.payload_json?.status || "pending") === reviewFilter);
 
   useEffect(() => {
-    // Verificação de Segurança de Admin
+    let cancelled = false;
+    // Verificação real de sessão administrativa no servidor (cookie HttpOnly)
+    fetch("/api/auth/me", { credentials: "same-origin" })
+      .then(async (res) => {
+        if (cancelled) return;
+        if (res.status === 401) {
+          localStorage.removeItem("authUser");
+          window.location.href = "/login";
+          return;
+        }
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data?.user) {
+          localStorage.setItem("authUser", JSON.stringify(data.user));
+          if (data.user.role !== "admin") {
+            window.location.href = "/dashboard";
+          }
+        }
+      })
+      .catch(() => {
+        // Fallback imediato para checagem local se rede falhar antes do redirect
+      });
+
     const authUser = localStorage.getItem("authUser");
     if (!authUser) {
       window.location.href = "/login";
-      return;
+      return () => { cancelled = true; };
     }
 
     try {
       const user = JSON.parse(authUser);
       if (user.role !== "admin") {
         window.location.href = "/dashboard";
-        return;
+        return () => { cancelled = true; };
       }
     } catch {
       window.location.href = "/login";
-      return;
+      return () => { cancelled = true; };
     }
 
     // Carregar status real da infra
@@ -168,7 +190,10 @@ export default function AdminDashboard() {
       loadNotifications();
     }, 10000); // Atualiza a cada 10s
 
-    return () => clearInterval(interval);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
   }, []);
 
   const handleRunTask = async (jobId: string) => {

@@ -24,10 +24,13 @@ runEconomicWorker(true, process.argv.includes("--force-ai"))
           }
         : null,
     };
-    await fs.writeFile(
-      "reports/economia-coleta.json",
-      JSON.stringify(result, null, 2),
-    );
+    if (process.env.NODE_ENV !== "production") {
+      await fs.mkdir("reports", { recursive: true });
+      await fs.writeFile(
+        "reports/economia-coleta.json",
+        JSON.stringify(result, null, 2),
+      );
+    }
     console.log(JSON.stringify(result));
   })
   .catch((error) => {

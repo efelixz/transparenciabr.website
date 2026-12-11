@@ -2,9 +2,17 @@ import type { RequestHandler } from "express";
 import { z } from "zod";
 import { getPgPool } from "../postgres/client";
 
+const httpUrlSchema = z
+  .string()
+  .trim()
+  .url()
+  .refine((value) => /^https?:\/\//i.test(value), "Apenas URLs HTTP(S) são permitidas.");
+
+const idParamSchema = z.coerce.number().int().positive();
+
 const updateSchema = z.object({
   status: z.enum(["pending", "approved", "rejected", "needs_evidence"]),
-  investigationLinks: z.array(z.string().url()).max(20).optional(),
+  investigationLinks: z.array(httpUrlSchema).max(20).optional(),
   politicianLinks: z.array(z.object({ id: z.number().int().positive(), slug: z.string().min(1), name: z.string().min(1), office: z.string().nullable().optional() })).max(20).optional(),
 }).strict();
 
@@ -17,10 +25,12 @@ export const listScandalReviewQueue: RequestHandler = async (req, res, next) => 
 };
 
 export const updateScandalReview: RequestHandler = async (req, res, next) => {
+  const idParsed = idParamSchema.safeParse(req.params.id);
   const parsed = updateSchema.safeParse(req.body);
-  if (!parsed.success) { res.status(400).json({ error: "Revisão inválida." }); return; }
+  if (!idParsed.success || !parsed.success) { res.status(400).json({ error: "Revisão inválida." }); return; }
+  const itemId = idParsed.data;
   try {
-    const result = await getPgPool().query("SELECT payload_json FROM scandal_editorial_queue WHERE id=$1 AND item_type='news_candidate'", [req.params.id]);
+    const result = await getPgPool().query("SELECT payload_json FROM scandal_editorial_queue WHERE id=$1 AND item_type='news_candidate'", [itemId]);
     if (!result.rows[0]) { res.status(404).json({ error: "Candidato não encontrado." }); return; }
     const previousPayload = result.rows[0].payload_json || {};
     const reviewedAt = new Date().toISOString();
@@ -34,7 +44,7 @@ export const updateScandalReview: RequestHandler = async (req, res, next) => {
       ].slice(-50),
     };
     const pool = getPgPool();
-    await pool.query("UPDATE scandal_editorial_queue SET payload_json=$1::jsonb, updated_at=now() WHERE id=$2", [JSON.stringify(payload), req.params.id]);
+    await pool.query("UPDATE scandal_editorial_queue SET payload_json=$1::jsonb, updated_at=now() WHERE id=$2", [JSON.stringify(payload), itemId]);
     if (parsed.data.status === "approved") {
       await pool.query(
         `INSERT INTO scandals (slug, title, subtitle, status, summary_30s, explanation_simple, explanation_detailed, explanation_technical, involved_entities_json, documents_json, confirmed_facts, under_investigation)

@@ -1,0 +1,13 @@
+.git
+.github
+docs
+reports
+Dockerfile
+docker-compose.yml
+.dockerignore
+.env
+.env.*
+*.md
+**/*.spec.ts
+**/*.spec.tsx
+client/test

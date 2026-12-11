@@ -9,6 +9,7 @@
 import { RequestHandler } from "express";
 import { getPgPool } from "../postgres/client";
 import { bumpCacheNamespaceVersion } from "../cache/redis";
+import { safeErrorMessage } from "../security/errors";
 
 // ============================================================================
 // ESTADO GLOBAL DO BACKFILL
@@ -43,7 +44,7 @@ const backfillState: BackfillState = {
 // ============================================================================
 
 function usePostgresProvider() {
-  return (process.env.DB_PROVIDER || "sqlite") === "postgres";
+  return (process.env.DB_PROVIDER || "postgres") === "postgres";
 }
 
 function sleep(ms: number) {
@@ -385,7 +386,7 @@ async function runBackfillAll(options: { batchSize: number; limit: number; start
       failed: backfillState.failed,
     });
   } catch (err) {
-    backfillState.error = err instanceof Error ? err.message : "Erro desconhecido";
+    backfillState.error = safeErrorMessage(err, "Erro durante a execução do backfill.");
     console.error("[backfill-route] erro fatal:", err);
   } finally {
     backfillState.running = false;
@@ -503,7 +504,7 @@ export const postRunBackfillSingle: RequestHandler = async (req, res) => {
     console.error(`[backfill-route] erro em ${slug}:`, err);
     res.status(500).json({
       success: false,
-      error: err instanceof Error ? err.message : "Erro ao processar político",
+      error: safeErrorMessage(err, "Erro ao processar político."),
     });
   }
 };
@@ -584,7 +585,7 @@ export const getBackfillFieldCoverage: RequestHandler = async (_req, res) => {
     }
 
     // Campos diretos na tabela
-    const directFields = ["email", "photo_url", "resumo", "full_name", "partido_acronym"];
+    const directFields = ["email", "photo_url", "resumo", "full_name", "party_acronym"];
     for (const field of directFields) {
       try {
         const r = await pool.query<{ filled: string }>(
@@ -622,7 +623,7 @@ export const getBackfillFieldCoverage: RequestHandler = async (_req, res) => {
   } catch (err) {
     res.status(500).json({
       success: false,
-      error: err instanceof Error ? err.message : "Erro ao calcular cobertura",
+      error: safeErrorMessage(err, "Erro ao calcular cobertura."),
     });
   }
 };

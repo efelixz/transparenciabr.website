@@ -18,5 +18,5 @@ it("recalculates stored age and rejects invalid birth dates", () => {
 
 it("does not turn party affiliation into an individual ideology assessment", () => {
   const result=synthesizePoliticianDetail({slug:"test",party_acronym:"PT",detail_json:{ideologiaEstimada:{classificacao:"rótulo antigo",baseadoEmPartido:"",baseadoEmVotacoes:"",baseadoEmDiscursos:""}}});
-  expect(result.ideologiaEstimada.classificacao).toBe("Não aferida individualmente");
+  expect(result.ideologiaEstimada?.classificacao).toBe("Não aferida individualmente");
 });

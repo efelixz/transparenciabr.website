@@ -2,7 +2,7 @@ import { Router } from "express";
 import type { Request } from "express";
 import { z } from "zod";
 import { getPgPool } from "../postgres/client";
-import { createSession, hashCpf, hashPassword, verifyPassword, revokeSession } from "../security/auth";
+import { createSession, hashCpf, hashPassword, verifyPassword, revokeSession, sessionUser } from "../security/auth";
 import { getRedisClient } from "../cache/redis";
 import { createHash } from "node:crypto";
 
@@ -114,10 +114,29 @@ router.post("/login", async (req, res, next) => {
     return res.json({ user: publicUser });
   } catch (error) { next(error); }
 });
+router.get("/me", async (req, res, next) => {
+  try {
+    res.setHeader("Cache-Control", "no-store");
+    const session = await sessionUser(req);
+    if (!session) {
+      return res.status(401).json({ error: "Autenticação necessária." });
+    }
+    const { rows } = await getPgPool().query(
+      "SELECT id, email, full_name, avatar_url, role FROM users WHERE id = $1 LIMIT 1",
+      [session.id],
+    );
+    if (!rows[0]) {
+      return res.status(401).json({ error: "Sessão inválida." });
+    }
+    return res.json({ user: rows[0] });
+  } catch (error) {
+    next(error);
+  }
+});
 router.post("/logout", async (req, res, next) => {
   try {
     await revokeSession(req);
-    res.setHeader("Set-Cookie", "transparencia_session=; HttpOnly; Path=/api; Max-Age=0; SameSite=Lax");
+    res.setHeader("Set-Cookie", `transparencia_session=; HttpOnly; Path=/api; Max-Age=0; SameSite=Lax${process.env.NODE_ENV === "production" ? "; Secure" : ""}`);
     res.status(204).end();
   } catch (error) { next(error); }
 });

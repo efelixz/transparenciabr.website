@@ -5,9 +5,12 @@ import path from "node:path";
 export default defineConfig({
   build: {
     lib: {
-      entry: path.resolve(import.meta.dirname, "server/node-build.ts"),
-      name: "server",
-      fileName: "production",
+      entry: {
+        "node-build": path.resolve(import.meta.dirname, "server/node-build.ts"),
+        migrate: path.resolve(import.meta.dirname, "server/postgres/migrate.ts"),
+        worker: path.resolve(import.meta.dirname, "server/worker.ts"),
+        "economy-refresh": path.resolve(import.meta.dirname, "server/economy/refresh.ts"),
+      },
       formats: ["es"],
     },
     outDir: "dist/server",

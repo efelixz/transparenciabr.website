@@ -7,7 +7,7 @@ export default function ProfileEvidenceReview({ profile, votes = [], judicial = 
   const extra = [
     {label:"Registro de votos em plenário",rule:"Votos individuais com sessão, data, escolha e fonte. Não equivalem a frequência em plenário.",records:votes},
     {label:"Registros judiciais",rule:"Exigir identidade, tribunal, número, papel processual e decisão. Consulta vazia não é certidão negativa.",records:judicial},
-    {label:"Até 10 notícias indexadas",rule:"Ordenação por data disponível e limite de dez publicações. Notícia não é prova judicial.",records:(profile.detalhe.ultimasNoticias || []).map((news) => ({link:news.link,source:news.source,data:news.publishedAt || ""}))},
+    {label:"Até 10 notícias indexadas",rule:"Ordenação por data disponível e limite de dez publicações. Notícia não é prova judicial.",records:(profile.detalhe.ultimasNoticias || []).map((news): LinkedRecord => ({link:news.link,source:news.source,data:news.publishedAt || ""}))},
     {label:"Mapa de influência e conexões",rule:"Sem rede documental auditada. Órgão citado em um processo não comprova influência. Relações exigem identidade, tipo, vigência e documento.",records:[] as LinkedRecord[]},
   ];
   const extraRows = extra.map((item) => ({...item,key:item.label,status:item.records.some((record) => publicSourceUrl(record.link || record.url)) ? "Com referência documental" : "Não integrado ou consulta indisponível",sources:item.records.flatMap((record) => {const url=publicSourceUrl(record.link || record.url);return url ? [{url,name:record.source || "Registro integrado",date:record.data || "",status:"Referência cadastrada; revisão necessária"}] : [];})}));

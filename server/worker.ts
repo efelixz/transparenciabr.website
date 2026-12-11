@@ -1,0 +1,66 @@
+import "dotenv/config";
+import { closePgPool } from "./postgres/client";
+import { closeRedisClient } from "./cache/redis";
+import { scheduleEconomicWorker } from "./economy/worker";
+import { processQueuedEnrichmentJobs } from "./postgres/enrichment";
+
+const economyEnabled = process.env.ECONOMY_WORKER_ENABLED !== "false";
+const enrichmentEnabled = (process.env.ENRICHMENT_WORKER_ENABLED || "false") === "true";
+const enrichmentIntervalMs = Math.max(Number(process.env.ENRICHMENT_WORKER_INTERVAL_MS || 30_000), 5_000);
+const enrichmentBatchSize = Math.max(1, Math.min(Number(process.env.ENRICHMENT_WORKER_BATCH_SIZE || 100), 1000));
+
+let enrichmentTimer: NodeJS.Timeout | null = null;
+let enrichmentRunning = false;
+
+if (economyEnabled) {
+  scheduleEconomicWorker();
+  console.log("[worker] economic refresh worker agendado");
+}
+
+if (enrichmentEnabled) {
+  enrichmentTimer = setInterval(() => {
+    if (enrichmentRunning) return;
+    enrichmentRunning = true;
+    void processQueuedEnrichmentJobs(enrichmentBatchSize)
+      .then((summary) => {
+        if (summary.picked > 0) {
+          console.log("[worker] enrichment ciclo concluído", summary);
+        }
+      })
+      .catch((error) => {
+        console.error("[worker] falha no ciclo de enriquecimento:", error instanceof Error ? error.message : error);
+      })
+      .finally(() => {
+        enrichmentRunning = false;
+      });
+  }, enrichmentIntervalMs);
+  console.log("[worker] enrichment worker agendado", {
+    intervalMs: enrichmentIntervalMs,
+    batchSize: enrichmentBatchSize,
+  });
+}
+
+if (!economyEnabled && !enrichmentEnabled) {
+  console.log("[worker] nenhum worker periódico habilitado (ECONOMY_WORKER_ENABLED=false, ENRICHMENT_WORKER_ENABLED=false).");
+}
+
+let shuttingDown = false;
+async function shutdown(signal: string) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`[worker] recebendo ${signal}, encerrando...`);
+  if (enrichmentTimer) {
+    clearInterval(enrichmentTimer);
+    enrichmentTimer = null;
+  }
+  await Promise.allSettled([closePgPool(), closeRedisClient()]);
+  process.exit(0);
+}
+
+process.on("SIGTERM", () => {
+  void shutdown("SIGTERM");
+});
+
+process.on("SIGINT", () => {
+  void shutdown("SIGINT");
+});

@@ -13,9 +13,10 @@ RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --prod --frozen-lockfile
 COPY --from=build --chown=node:node /app/dist ./dist
-COPY --from=build --chown=node:node /app/server ./server
-COPY --from=build --chown=node:node /app/shared ./shared
+COPY --from=build --chown=node:node /app/server/postgres/schema.sql ./server/postgres/schema.sql
+COPY --from=build --chown=node:node /app/server/agents/reference-registry.json ./server/agents/reference-registry.json
+COPY --from=build --chown=node:node /app/server/data ./server/data
 RUN chown -R node:node /app
 USER node
 EXPOSE 3000
-CMD ["pnpm", "start"]
+CMD ["node", "dist/server/node-build.mjs"]

@@ -317,7 +317,7 @@ function canTryPostgresRead() {
   return usePostgresReadPath() && adapterPgReadState !== "unavailable";
 }
 
-function stableStringify(value: unknown) {
+function stableStringify(value: unknown): string {
   if (value === null || typeof value !== "object") {
     return JSON.stringify(value);
   }
@@ -879,8 +879,8 @@ async function getPoliticianBySlugFromPostgres(
     casa: row.source_house || "desconhecida",
     fotoUrl: sanitizePhotoUrl(row.photo_url),
     updatedAt: toIsoString(row.updated_at),
-    email: row.email,
-    site: row.website,
+    email: row.email ?? null,
+    site: row.website ?? null,
     fonteUrl: row.source_url || null,
     statusAtual: row.current_status ?? null,
     scoreRisco: toNumber(row.score_risco, 0),

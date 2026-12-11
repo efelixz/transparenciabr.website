@@ -1,13 +1,54 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
-import { SCANDALS_FALLBACK } from "../../server/data/scandalsFallback";
 import ScandalHomeExplorer from "./ScandalHomeExplorer";
+
+const SAMPLE_SCANDAL = {
+  id: "caso-exemplo-licitacao",
+  titulo: "Operação Exemplo de Transparência",
+  subtitulo: "Investigação de contratos públicos em análise",
+  status: "julgamento" as const,
+  ultimaAtualizacao: "09/04/2026",
+  valorEnvolvido: "R$ 40 bilhões",
+  orgaosEnvolvidos: ["Ministério Público Federal", "Polícia Federal", "STF", "TCU"],
+  resumo30s: "Resumo sintético do caso para testes de listagem e paginação.",
+  explicacaoSimples: "Resumo em linguagem simples.",
+  explicacaoDetalhada: "Resumo detalhado para testes.",
+  explicacaoTecnica: "Resumo técnico para testes.",
+  fatosConfirmados: ["Fato documental registrado em auditoria oficial"],
+  emInvestigacao: ["Apuração em andamento"],
+  narrativasPoliticas: ["Posicionamento público registrado"],
+  timeline: [
+    {
+      data: "03/03/2024",
+      titulo: "Abertura da apuração",
+      descricao: "Registro inicial da investigação.",
+      tipo: "denuncia" as const,
+      iaExplica: "Marco inicial de teste.",
+    },
+  ],
+  envolvidos: [
+    { nome: "Pessoa A", tipo: "pessoa" as const, papel: "Investigado", nivelEvidencia: "confirmado" as const, fonte: "Registro oficial" },
+  ],
+  votos: [],
+  documentos: [
+    {
+      titulo: "Relatório Técnico",
+      tipo: "Relatório Técnico",
+      data: "22/11/2024",
+      resumoIA: "Documento de teste.",
+      url: "https://www.stf.jus.br/",
+    },
+  ],
+  glossario: {},
+  mudancasHoje: ["Atualização processual registrada em diário oficial"],
+  perguntasFrequentes: [],
+};
 
 afterEach(() => vi.unstubAllGlobals());
 
 it("renders cases when an entity has no evidence level", async () => {
-  const item = SCANDALS_FALLBACK[0];
+  const item = SAMPLE_SCANDAL;
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
     json: async () => [{
       ...item,
@@ -21,7 +62,7 @@ it("renders cases when an entity has no evidence level", async () => {
 });
 
 it("shows missing coverage and counts repeated source links only once", async () => {
-  const item = SCANDALS_FALLBACK[0];
+  const item = SAMPLE_SCANDAL;
   const publication = { ...item.documentos[0], linkOrigem: "https://www.gov.br/pf/publicacao", url: undefined };
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
     json: async () => [{ ...item, envolvidos: [], documentos: [publication, publication] }],
@@ -38,7 +79,7 @@ it("shows missing coverage and counts repeated source links only once", async ()
 
 
 it("paginates results and returns to the first page when searching", async () => {
-  const records = Array.from({ length: 8 }, (_, i) => ({ ...SCANDALS_FALLBACK[0], id: `registro-${i}`, titulo: i === 7 ? "Registro exclusivo" : `Registro número ${i}`, envolvidos: [] }));
+  const records = Array.from({ length: 8 }, (_, i) => ({ ...SAMPLE_SCANDAL, id: `registro-${i}`, titulo: i === 7 ? "Registro exclusivo" : `Registro número ${i}`, envolvidos: [] }));
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ json: async () => records }));
   render(<MemoryRouter><ScandalHomeExplorer /></MemoryRouter>);
   await screen.findByRole("navigation", { name: "Paginação dos resultados" });

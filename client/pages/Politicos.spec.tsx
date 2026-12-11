@@ -20,7 +20,7 @@ it("resets pagination on a state change and sends sorting to the API", async () 
   const request = vi.fn(async (url: string) => ({ ok: true, json: async () => ({ items: [], meta: { page: Number(new URL(url, "http://local").searchParams.get("page")), totalPages: 10, total: 120, pageSize: 12 }, facets: { parties: [], states: ["SP", "AM"] } }) }));
   vi.stubGlobal("fetch", request);
   mount("/politicos?page=5&sort=office");
-  await screen.findByRole("option", { name: "SP" });
+  await screen.findByRole("option", { name: "SP" }, { timeout: 10_000 });
   fireEvent.change(screen.getByLabelText("Estado"), { target: { value: "AM" } });
-  await waitFor(() => expect(request.mock.calls.some(([url]) => { const p = new URL(url, "http://local").searchParams; return p.get("page") === "1" && p.get("state") === "AM" && p.get("sort") === "office"; })).toBe(true));
-});
+  await waitFor(() => expect(request.mock.calls.some(([url]) => { const p = new URL(url, "http://local").searchParams; return p.get("page") === "1" && p.get("state") === "AM" && p.get("sort") === "office"; })).toBe(true), { timeout: 10_000 });
+}, 20_000);

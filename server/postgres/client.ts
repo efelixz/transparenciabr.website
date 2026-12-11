@@ -1,19 +1,48 @@
-import { Pool } from "pg";
+import { Pool, type PoolConfig } from "pg";
 
 let pool: Pool | null = null;
 
-function buildConnectionString() {
-  if (process.env.POSTGRES_URL) {
-    return process.env.POSTGRES_URL;
+function buildConnectionString(env: NodeJS.ProcessEnv = process.env) {
+  if (env.DATABASE_URL) {
+    return env.DATABASE_URL;
   }
 
-  const host = process.env.POSTGRES_HOST || "127.0.0.1";
-  const port = process.env.POSTGRES_PORT || "5432";
-  const user = process.env.POSTGRES_USER || "transbrasil";
-  const password = process.env.POSTGRES_PASSWORD || "transbrasil";
-  const database = process.env.POSTGRES_DB || "transbrasil";
+  if (env.POSTGRES_URL) {
+    return env.POSTGRES_URL;
+  }
+
+  const host = env.POSTGRES_HOST || "127.0.0.1";
+  const port = env.POSTGRES_PORT || "5432";
+  const user = env.POSTGRES_USER || "transbrasil";
+  const password = env.POSTGRES_PASSWORD || "transbrasil";
+  const database = env.POSTGRES_DB || "transbrasil";
 
   return `postgresql://${user}:${password}@${host}:${port}/${database}`;
+}
+
+export function resolvePgConnectionConfig(env: NodeJS.ProcessEnv = process.env): PoolConfig {
+  const connectionString = buildConnectionString(env);
+  let ssl: PoolConfig["ssl"] = false;
+
+  if (env.POSTGRES_SSL === "false") {
+    ssl = false;
+  } else if (env.POSTGRES_SSL === "true") {
+    ssl = {
+      rejectUnauthorized: env.POSTGRES_SSL_REJECT_UNAUTHORIZED !== "false",
+    };
+  } else if (env.DATABASE_URL && (env.NODE_ENV === "production" || env.DATABASE_URL.includes("sslmode=require"))) {
+    // Heroku Postgres usa certificados gerenciados; exige SSL e normalmente rejectUnauthorized=false.
+    ssl = {
+      rejectUnauthorized: env.POSTGRES_SSL_REJECT_UNAUTHORIZED === "true",
+    };
+  }
+
+  return {
+    connectionString,
+    max: Number(env.POSTGRES_POOL_MAX || 10),
+    idleTimeoutMillis: Number(env.POSTGRES_POOL_IDLE_MS || 30000),
+    ssl,
+  };
 }
 
 export function getPgPool() {
@@ -21,17 +50,7 @@ export function getPgPool() {
     return pool;
   }
 
-  pool = new Pool({
-    connectionString: buildConnectionString(),
-    max: Number(process.env.POSTGRES_POOL_MAX || 20),
-    idleTimeoutMillis: Number(process.env.POSTGRES_POOL_IDLE_MS || 30000),
-    ssl:
-      process.env.POSTGRES_SSL === "true"
-        ? {
-            rejectUnauthorized: process.env.POSTGRES_SSL_REJECT_UNAUTHORIZED !== "false",
-          }
-        : false,
-  });
+  pool = new Pool(resolvePgConnectionConfig());
 
   pool.on("error", (error) => {
     console.error("[postgres] erro no pool:", error);

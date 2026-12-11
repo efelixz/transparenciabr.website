@@ -31,7 +31,7 @@ export async function importPoliticianNews() {
       console.log(`[news] Buscando notícias para: ${p.display_name}`);
 
       try {
-        let articles = [];
+        let articles: Array<{ title?: string; url?: string; source?: { name?: string }; publishedAt?: string }> = [];
 
         if (NEWS_API_KEY) {
           // Opção A: NewsAPI (Pago/Freemium)

@@ -18,6 +18,9 @@ const RadarRegional = lazy(() => import("./pages/RadarRegional"));
 const Verificador = lazy(() => import("./pages/Verificador"));
 const Economia = lazy(() => import("./pages/Economia"));
 const Contratos = lazy(() => import("./pages/Contratos"));
+const Supersalarios = lazy(() => import("./pages/Supersalarios"));
+const Simulador = lazy(() => import("./pages/Simulador"));
+const Dossies = lazy(() => import("./pages/Dossies"));
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import Perfil from "./pages/Perfil";
@@ -57,6 +60,9 @@ export default function App() {
             <Route path="/verificador" element={<Verificador />} />
             <Route path="/economia" element={<Economia />} />
             <Route path="/contratos" element={<Contratos />} />
+            <Route path="/supersalarios" element={<Supersalarios />} />
+            <Route path="/simulador" element={<Simulador />} />
+            <Route path="/dossies" element={<Dossies />} />
             <Route path="/login" element={<Login />} />
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/perfil" element={<Perfil />} />

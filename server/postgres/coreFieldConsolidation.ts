@@ -89,7 +89,7 @@ function isMeaningfulSection(value: unknown) {
   });
 }
 
-function hasUsableValue(value: unknown) {
+function hasUsableValue(value: unknown): boolean {
   if (value === null || value === undefined) {
     return false;
   }

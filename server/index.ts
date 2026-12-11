@@ -32,6 +32,7 @@ import {
   getFieldFillingStatus,
   getEnrichmentAttempts,
 } from "./routes/dossier";
+import { getSupersalaries, postSimulator, postAgentAnalysis, postDossier, listDossiers, getDossierPdf, postDossierDispatch, getRevenueBaseline } from "./routes/transparencyTools";
 import { authRoutes } from "./routes/auth";
 import { engagementRoutes } from "./routes/engagement";
 import {
@@ -67,20 +68,20 @@ import { scheduleIndicatorRefresh } from "./updateIndicadores";
 import { processQueuedEnrichmentJobs } from "./postgres/enrichment";
 
 function usePostgresOnlyMode() {
-  return (process.env.DB_PROVIDER || "sqlite") === "postgres" && (process.env.ALLOW_SQLITE_FALLBACK || "false") !== "true";
+  return (process.env.DB_PROVIDER || "postgres") === "postgres" && (process.env.ALLOW_SQLITE_FALLBACK || "false") !== "true";
 }
 
 function validateProductionSecurityConfig() {
   if (process.env.NODE_ENV !== "production") return;
   const problems: string[] = [];
   if (!process.env.CPF_HASH_SECRET || process.env.CPF_HASH_SECRET.includes("change-this")) problems.push("CPF_HASH_SECRET");
-  if (!process.env.POSTGRES_URL && (!process.env.POSTGRES_PASSWORD || process.env.POSTGRES_PASSWORD === "transbrasil")) problems.push("POSTGRES_PASSWORD");
+  if (!process.env.DATABASE_URL && !process.env.POSTGRES_URL && (!process.env.POSTGRES_PASSWORD || process.env.POSTGRES_PASSWORD === "transbrasil")) problems.push("DATABASE_URL/POSTGRES_PASSWORD");
   if (process.env.NEO4J_ENABLED === "true" && (!process.env.NEO4J_PASSWORD || process.env.NEO4J_PASSWORD === "neo4j")) problems.push("NEO4J_PASSWORD");
   if (problems.length > 0) throw new Error(`Configuração insegura de produção: ${problems.join(", ")}`);
 }
 
 function setupPostgresEnrichmentWorker() {
-  const provider = process.env.DB_PROVIDER || "sqlite";
+  const provider = process.env.DB_PROVIDER || "postgres";
   const enabled = (process.env.ENRICHMENT_WORKER_ENABLED || "false") === "true";
 
   if (provider !== "postgres" || !enabled) {
@@ -112,20 +113,38 @@ export function createServer() {
   validateProductionSecurityConfig();
   const app = express();
 
+  app.set("trust proxy", 1);
   app.disable("x-powered-by");
+  if (process.env.NODE_ENV === "production") {
+    app.use((req, res, next) => {
+      const proto = req.headers["x-forwarded-proto"];
+      const host = req.headers.host;
+      if (proto === "http" && host && req.path !== "/api/health" && req.path !== "/api/ping") {
+        res.redirect(301, `https://${host}${req.originalUrl}`);
+        return;
+      }
+      next();
+    });
+  }
   app.use(helmet({ contentSecurityPolicy: process.env.NODE_ENV === "production" ? {
     directives: {
       "img-src": ["'self'", "data:", "https:"],
       "connect-src": ["'self'", "https://servicodados.ibge.gov.br", "https://dadosabertos.camara.leg.br", "https://legis.senado.leg.br", "https://api.bcb.gov.br"],
       "style-src": ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
       "font-src": ["'self'", "https://fonts.gstatic.com"],
-      "upgrade-insecure-requests": null,
+      "upgrade-insecure-requests": [],
     },
   } : false }));
   const allowedOrigins = (process.env.CORS_ORIGINS || "http://localhost:8080")
     .split(",")
     .map((value) => value.trim())
     .filter(Boolean);
+  const isSameOrigin = (req: express.Request, origin: string) => {
+    const host = req.headers.host;
+    if (!host) return false;
+    const expectedProto = process.env.NODE_ENV === "production" ? "https" : (req.protocol || "http");
+    return origin === `${expectedProto}://${host}` || (process.env.NODE_ENV !== "production" && origin === `http://${host}`);
+  };
   app.use(cors({
     origin(origin, callback) {
       // Permite chamadas sem Origin (health checks, curl e SSR) e bloqueia
@@ -145,7 +164,7 @@ export function createServer() {
     const stateChanging = ["POST", "PUT", "PATCH", "DELETE"].includes(req.method);
     const hasSessionCookie = /(?:^|;\s*)transparencia_session=[a-f0-9]{64}(?:;|$)/.test(req.headers.cookie || "");
     const origin = req.headers.origin;
-    if (stateChanging && hasSessionCookie && origin && !allowedOrigins.includes(origin)) {
+    if (stateChanging && hasSessionCookie && origin && !allowedOrigins.includes(origin) && !isSameOrigin(req, origin)) {
       res.status(403).json({ error: "Origem não autorizada para esta operação." });
       return;
     }
@@ -153,7 +172,14 @@ export function createServer() {
   });
   app.use(express.json({ limit: "100kb" }));
   app.use(express.urlencoded({ extended: false, limit: "100kb" }));
-  app.use("/api/auth", rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: "draft-8", legacyHeaders: false }));
+  const authMutationLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: "draft-8", legacyHeaders: false });
+  app.use("/api/auth", (req, res, next) => {
+    if (req.method === "GET" || req.method === "HEAD") {
+      next();
+      return;
+    }
+    authMutationLimiter(req, res, next);
+  });
   app.use("/api", rateLimit({ windowMs: 60 * 1000, limit: 300, standardHeaders: "draft-8", legacyHeaders: false }));
   app.use("/api", (req, res, next) => {
     const administrative = /^\/(infra|dossier)(\/|$)/.test(req.path)
@@ -189,7 +215,9 @@ export function createServer() {
   app.get("/api/infra/ai/summary-metrics", getAiSummaryMetrics);
   app.get("/api/infra/logs", getSystemLogs);
 
-  app.get("/api/demo", handleDemo);
+  if (process.env.NODE_ENV !== "production") {
+    app.get("/api/demo", handleDemo);
+  }
   app.get("/api/explore", getExploreResults);
   app.get("/api/explore/suggestions", getExploreSuggestions);
   app.get("/api/indicadores", getIndicadores);
@@ -200,6 +228,14 @@ export function createServer() {
   app.get("/api/admin/escandalos/revisao", listScandalReviewQueue);
   app.patch("/api/admin/escandalos/revisao/:id", updateScandalReview);
   app.get("/api/contratos", getPublicContracts);
+  app.get("/api/supersalarios", getSupersalaries);
+  app.post("/api/simulador", postSimulator);
+  app.get("/api/fiscal/receita-base", getRevenueBaseline);
+  app.post("/api/agentes/analise", requireAdmin, postAgentAnalysis);
+  app.get("/api/dossies", requireAdmin, listDossiers);
+  app.post("/api/dossies", requireAdmin, postDossier);
+  app.get("/api/dossies/:id/pdf", requireAdmin, getDossierPdf);
+  app.post("/api/dossies/:id/envios", requireAdmin, postDossierDispatch);
   app.get("/api/legislativo/materias", getLegislativeItems);
   app.get("/api/legislativo/agenda", getLegislativeAgenda);
   app.get("/api/legislativo/materias/:id", getLegislativeMatter);
@@ -242,7 +278,13 @@ export function createServer() {
   app.use("/api/auth", authRoutes);
   app.use("/api/engagement", engagementRoutes);
 
-  scheduleIndicatorRefresh();
+  if (
+    process.env.ECONOMY_WORKER_ENABLED !== "false" &&
+    process.env.NODE_ENV !== "test" &&
+    process.env.VITEST !== "true"
+  ) {
+    scheduleIndicatorRefresh();
+  }
   scheduleScoringMaintenance();
   setupPostgresEnrichmentWorker();
 

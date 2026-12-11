@@ -38,6 +38,24 @@ function toArray<T>(value: T | T[] | null | undefined): T[] {
   return Array.isArray(value) ? value : [value];
 }
 
+const HTML_ENTITIES: Record<string, string> = { "&nbsp;": " ", "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&apos;": "'" };
+
+/** Remove tags e entidades de textos vindos da API da Câmara, que às vezes trazem HTML bruto. */
+export function stripHtml(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const text = value
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/(p|div|tr|li|h[1-6])>/gi, "\n")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&[a-z#0-9]+;/gi, (entity) => HTML_ENTITIES[entity.toLowerCase()] ?? " ")
+    .replace(/[ \t]+/g, " ")
+    .replace(/\s*\n\s*/g, "\n")
+    .trim();
+  return text || null;
+}
+
 function extractServiceUrl(detail: any, serviceName: string) {
   const services = toArray(detail?.DetalheMateria?.Materia?.OutrasInformacoes?.Servico);
   const match = services.find((service) => service?.NomeServico === serviceName);
@@ -49,7 +67,7 @@ function normalizeAgendaFromCamaraEvent(event: any, orgaos: any[], collectedAt: 
     id: `camara-evento-${event.id}`,
     casa: "camara",
     tipo: event.descricaoTipo ?? "Evento legislativo",
-    descricao: event.descricao ?? event.descricaoTipo ?? "Evento oficial da Câmara",
+    descricao: stripHtml(event.descricao) ?? event.descricaoTipo ?? "Evento oficial da Câmara",
     orgao: orgaos[0]?.sigla ?? null,
     dataHoraInicio: event.dataHoraInicio ?? null,
     dataHoraFim: event.dataHoraFim ?? null,

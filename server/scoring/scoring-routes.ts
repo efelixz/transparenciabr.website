@@ -16,6 +16,7 @@ import {
   saveProfileScorePg,
 } from "./scoring-persistence-postgres";
 import { getPgPool } from "../postgres/client";
+import { safeErrorMessage } from "../security/errors";
 import {
   ensureRequiredFieldsColumns,
   finalizeRequiredFieldsAsNotFound,
@@ -284,7 +285,7 @@ function parseIsoDateMs(value: string | Date | null | undefined): number | null 
 }
 
 function usePostgresProvider() {
-  return (process.env.DB_PROVIDER || "sqlite") === "postgres";
+  return (process.env.DB_PROVIDER || "postgres") === "postgres";
 }
 
 function usePostgresOnlyMode() {
@@ -438,10 +439,9 @@ export const getScoreRoute: RequestHandler = async (req, res) => {
       });
       return;
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Erro desconhecido";
       res.status(500).json({
         error: "Failed to calculate score on-demand",
-        message,
+        message: safeErrorMessage(error, "Erro interno ao calcular score."),
       });
       return;
     }
@@ -513,10 +513,9 @@ export const recalculateScoreRoute: RequestHandler = async (req, res) => {
       },
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown error";
     res.status(500).json({
       error: "Failed to recalculate score",
-      message,
+      message: safeErrorMessage(error, "Erro interno ao recalcular score."),
     });
   }
 };
@@ -667,10 +666,9 @@ export const batchRecalculateRoute: RequestHandler = async (req, res) => {
       errors,
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown error";
     res.status(500).json({
       error: "Batch calculation failed",
-      message,
+      message: safeErrorMessage(error, "Erro interno no cálculo em lote."),
     });
   }
 };

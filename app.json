@@ -1,0 +1,59 @@
+{
+  "name": "TransparênciaBR",
+  "description": "Plataforma de transparência pública, fiscalização de mandatos, remunerações, contratos e dossiês cívicos.",
+  "stack": "heroku-24",
+  "buildpacks": [
+    {
+      "url": "heroku/nodejs"
+    }
+  ],
+  "addons": [
+    {
+      "plan": "heroku-postgresql:essential-0"
+    }
+  ],
+  "formation": {
+    "web": {
+      "quantity": 1,
+      "size": "basic"
+    },
+    "worker": {
+      "quantity": 0,
+      "size": "basic"
+    }
+  },
+  "env": {
+    "NODE_ENV": {
+      "value": "production"
+    },
+    "DB_PROVIDER": {
+      "value": "postgres"
+    },
+    "CPF_HASH_SECRET": {
+      "description": "Segredo HMAC-SHA256 exclusivo deste ambiente para pseudonimizar CPFs.",
+      "generator": "secret"
+    },
+    "CORS_ORIGINS": {
+      "description": "Origem(ns) HTTPS permitidas separadas por vírgula (ex.: https://seu-app.herokuapp.com).",
+      "required": true
+    },
+    "ENABLE_DEMO_DATA": {
+      "value": "false"
+    },
+    "OPENSEARCH_ENABLED": {
+      "value": "false"
+    },
+    "NEO4J_ENABLED": {
+      "value": "false"
+    },
+    "REDIS_ENABLED": {
+      "value": "false"
+    },
+    "ENRICHMENT_WORKER_ENABLED": {
+      "value": "false"
+    },
+    "ECONOMY_WORKER_ENABLED": {
+      "value": "true"
+    }
+  }
+}

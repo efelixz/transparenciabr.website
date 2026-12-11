@@ -1,4 +1,5 @@
 import "dotenv/config";
+import type { PoliticianProfileDetail } from "@shared/api";
 import { closePgPool, getPgPool } from "./client";
 import { closeRedisClient, bumpCacheNamespaceVersion } from "../cache/redis";
 import { buildCoreFieldConsolidationFromRows } from "./coreFieldConsolidation";
@@ -29,7 +30,7 @@ type BackfillPoliticianRow = {
   resumo: string | null;
   social_profiles_json: unknown;
   latest_news_json: unknown;
-  detail_json: unknown;
+  detail_json: Partial<PoliticianProfileDetail> | null;
   updated_at: string | null;
 };
 

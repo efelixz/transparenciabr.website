@@ -12,6 +12,20 @@ export function isRedisEnabled() {
   return (process.env.REDIS_ENABLED || "false") === "true";
 }
 
+export function resolveRedisClientOptions(env: NodeJS.ProcessEnv = process.env) {
+  const url = env.REDIS_TLS_URL || env.REDIS_URL || "redis://127.0.0.1:6379";
+  if (url.startsWith("rediss://")) {
+    return {
+      url,
+      socket: {
+        tls: true as const,
+        rejectUnauthorized: env.REDIS_TLS_REJECT_UNAUTHORIZED === "true",
+      },
+    };
+  }
+  return { url };
+}
+
 export async function getRedisClient() {
   if (!isRedisEnabled()) {
     return null;
@@ -21,8 +35,7 @@ export async function getRedisClient() {
     return redisClient;
   }
 
-  const url = process.env.REDIS_URL || "redis://127.0.0.1:6379";
-  redisClient = createClient({ url });
+  redisClient = createClient(resolveRedisClientOptions());
 
   redisClient.on("error", (error) => {
     console.error("[redis] erro no cliente:", error);
