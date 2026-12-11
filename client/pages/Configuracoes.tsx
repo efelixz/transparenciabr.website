@@ -23,38 +23,85 @@ const DEFAULT_SETTINGS: UserSettings = {
   autoPlayMedia: false,
 };
 
-function readSettings(): UserSettings {
-  try {
-    const raw = localStorage.getItem("userSettings");
-    if (!raw) return DEFAULT_SETTINGS;
-    return { ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Partial<UserSettings>) };
-  } catch {
-    return DEFAULT_SETTINGS;
-  }
-}
-
 export default function Configuracoes() {
   const navigate = useNavigate();
   const [settings, setSettings] = useState<UserSettings>(DEFAULT_SETTINGS);
+  const [loaded, setLoaded] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    const authUser = localStorage.getItem("authUser");
-    if (!authUser) {
-      navigate("/login");
-      return;
-    }
+    let active = true;
+    fetch("/api/auth/settings", { credentials: "same-origin" })
+      .then(async (response) => {
+        if (!active) return;
+        if (response.status === 401) {
+          localStorage.removeItem("authUser");
+          navigate("/login");
+          return;
+        }
+        if (response.ok) {
+          const data = await response.json();
+          const merged = { ...DEFAULT_SETTINGS, ...(data?.settings || {}) };
+          setSettings(merged);
+          localStorage.setItem("userSettings", JSON.stringify(merged));
+        } else {
+          setError("Não foi possível carregar suas configurações.");
+        }
+        setLoaded(true);
+      })
+      .catch(() => {
+        if (!active) return;
+        setError("Falha de conexão ao carregar configurações.");
+        setLoaded(true);
+      });
 
-    setSettings(readSettings());
+    return () => {
+      active = false;
+    };
   }, [navigate]);
 
-  const updateSetting = (key: keyof UserSettings, value: boolean) => {
+  const updateSetting = async (key: keyof UserSettings, value: boolean) => {
+    const previous = settings;
     const next = { ...settings, [key]: value };
     setSettings(next);
-    localStorage.setItem("userSettings", JSON.stringify(next));
-    setSaved(true);
-    setTimeout(() => setSaved(false), 1600);
+    setError("");
+    setSaving(true);
+    try {
+      const response = await fetch("/api/auth/settings", {
+        method: "PATCH",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(next),
+      });
+      if (response.status === 401) {
+        localStorage.removeItem("authUser");
+        navigate("/login");
+        return;
+      }
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setSettings(previous);
+        setError(data.error || "Não foi possível salvar a preferência.");
+        return;
+      }
+      const persisted = { ...DEFAULT_SETTINGS, ...(data?.settings || next) };
+      setSettings(persisted);
+      localStorage.setItem("userSettings", JSON.stringify(persisted));
+      setSaved(true);
+      setTimeout(() => setSaved(false), 1800);
+    } catch {
+      setSettings(previous);
+      setError("Erro de conexão ao salvar a preferência.");
+    } finally {
+      setSaving(false);
+    }
   };
+
+  if (!loaded) {
+    return null;
+  }
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -65,11 +112,17 @@ export default function Configuracoes() {
           <div>
             <h1 className="text-3xl font-bold tracking-tight">Configurações</h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              Ajuste notificações, privacidade e preferências da conta.
+              Ajuste notificações, privacidade e preferências persistidas na sua conta.
             </p>
           </div>
-          <Badge variant="outline" className="w-fit">Conta padrão</Badge>
+          <Badge variant="outline" className="w-fit">Sincronizado com servidor</Badge>
         </section>
+
+        {error ? (
+          <div className="mb-4 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-sm text-destructive">
+            {error}
+          </div>
+        ) : null}
 
         <div className="grid grid-cols-1 gap-6">
           <Card className="p-6">
@@ -84,8 +137,9 @@ export default function Configuracoes() {
                 </div>
                 <Switch
                   id="cfg-email"
+                  disabled={saving}
                   checked={settings.emailAlerts}
-                  onCheckedChange={(checked) => updateSetting("emailAlerts", checked)}
+                  onCheckedChange={(checked) => void updateSetting("emailAlerts", checked)}
                 />
               </div>
 
@@ -96,8 +150,9 @@ export default function Configuracoes() {
                 </div>
                 <Switch
                   id="cfg-push"
+                  disabled={saving}
                   checked={settings.pushAlerts}
-                  onCheckedChange={(checked) => updateSetting("pushAlerts", checked)}
+                  onCheckedChange={(checked) => void updateSetting("pushAlerts", checked)}
                 />
               </div>
 
@@ -108,8 +163,9 @@ export default function Configuracoes() {
                 </div>
                 <Switch
                   id="cfg-weekly"
+                  disabled={saving}
                   checked={settings.weeklySummary}
-                  onCheckedChange={(checked) => updateSetting("weeklySummary", checked)}
+                  onCheckedChange={(checked) => void updateSetting("weeklySummary", checked)}
                 />
               </div>
             </div>
@@ -127,8 +183,9 @@ export default function Configuracoes() {
                 </div>
                 <Switch
                   id="cfg-privacy"
+                  disabled={saving}
                   checked={settings.privacyProfilePublic}
-                  onCheckedChange={(checked) => updateSetting("privacyProfilePublic", checked)}
+                  onCheckedChange={(checked) => void updateSetting("privacyProfilePublic", checked)}
                 />
               </div>
 
@@ -139,8 +196,9 @@ export default function Configuracoes() {
                 </div>
                 <Switch
                   id="cfg-autoplay"
+                  disabled={saving}
                   checked={settings.autoPlayMedia}
-                  onCheckedChange={(checked) => updateSetting("autoPlayMedia", checked)}
+                  onCheckedChange={(checked) => void updateSetting("autoPlayMedia", checked)}
                 />
               </div>
             </div>
@@ -152,12 +210,13 @@ export default function Configuracoes() {
 
             <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
               <Button variant="outline" onClick={() => navigate("/perfil")}>Editar perfil</Button>
+              <Button variant="outline" onClick={() => navigate("/recuperar-conta")}>Redefinir senha</Button>
               <Button variant="outline" onClick={() => navigate("/dashboard")}>Ir para dashboard</Button>
             </div>
           </Card>
         </div>
 
-        {saved ? <p className="mt-4 text-right text-sm text-emerald-500">Configurações salvas.</p> : null}
+        {saved ? <p className="mt-4 text-right text-sm text-emerald-500">Configurações salvas no servidor.</p> : null}
       </main>
     </div>
   );

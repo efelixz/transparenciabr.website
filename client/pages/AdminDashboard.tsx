@@ -67,6 +67,23 @@ export default function AdminDashboard() {
   const [reviewLinks, setReviewLinks] = useState<Record<number, string>>({});
   const [reviewFilter, setReviewFilter] = useState("all");
   const filteredScandalReview = scandalReview.filter((item) => reviewFilter === "all" || (item.payload_json?.status || "pending") === reviewFilter);
+  const [aiSummaries, setAiSummaries] = useState<Array<{
+    slug: string;
+    displayName: string;
+    party: string | null;
+    state: string | null;
+    summaryText: string;
+    moderationStatus: "pending" | "approved" | "rejected";
+    moderationNote: string;
+    moderatedAt: string | null;
+    qualityScore: number | null;
+    fallbackUsed: boolean;
+  }>>([]);
+  const [aiSummaryFilter, setAiSummaryFilter] = useState<"all" | "pending" | "approved" | "rejected">("all");
+  const [aiSummaryDrafts, setAiSummaryDrafts] = useState<Record<string, string>>({});
+  const [aiSummaryNotes, setAiSummaryNotes] = useState<Record<string, string>>({});
+  const [savingModerationSlug, setSavingModerationSlug] = useState<string | null>(null);
+  const filteredAiSummaries = aiSummaries.filter((item) => aiSummaryFilter === "all" || item.moderationStatus === aiSummaryFilter);
 
   useEffect(() => {
     let cancelled = false;
@@ -174,10 +191,19 @@ export default function AdminDashboard() {
         .then(data => setNotifications(Array.isArray(data?.notifications) ? data.notifications : []))
         .catch(() => setNotifications([]));
     };
+    const loadAiSummaries = () => {
+      adminFetch("/api/infra/ai/summaries?limit=50")
+        .then(res => res.ok ? res.json() : Promise.reject(new Error("Fila de IA indisponível")))
+        .then(data => {
+          if (Array.isArray(data?.items)) setAiSummaries(data.items);
+        })
+        .catch(() => setAiSummaries([]));
+    };
 
     loadJobs();
     loadHealth();
     loadAiSummaryMetrics();
+    loadAiSummaries();
     loadLogs();
     loadScandalReview();
     loadNotifications();
@@ -195,6 +221,54 @@ export default function AdminDashboard() {
       clearInterval(interval);
     };
   }, []);
+
+  const handleModerateAiSummary = async (
+    slug: string,
+    status: "approved" | "rejected" | "pending",
+  ) => {
+    setSavingModerationSlug(slug);
+    try {
+      const current = aiSummaries.find((item) => item.slug === slug);
+      const summaryText = (aiSummaryDrafts[slug] ?? current?.summaryText ?? "").trim();
+      const note = (aiSummaryNotes[slug] ?? current?.moderationNote ?? "").trim();
+      const body: Record<string, string> = { status, note };
+      if (summaryText.length >= 10) {
+        body.summaryText = summaryText;
+      }
+      const response = await adminFetch(`/api/infra/ai/summaries/${encodeURIComponent(slug)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Não foi possível salvar a moderação.");
+      setAiSummaries((previous) =>
+        previous.map((item) =>
+          item.slug === slug
+            ? {
+                ...item,
+                summaryText: result.item?.summaryText ?? item.summaryText,
+                moderationStatus: result.item?.moderationStatus ?? status,
+                moderationNote: result.item?.moderationNote ?? note,
+                moderatedAt: result.item?.moderatedAt ?? new Date().toISOString(),
+              }
+            : item,
+        ),
+      );
+      toast({
+        title: "Moderação registrada",
+        description: `Resumo de ${current?.displayName || slug} marcado como "${status}".`,
+      });
+    } catch (error: any) {
+      toast({
+        title: "Erro na moderação",
+        description: error.message || "Falha ao moderar resumo de IA.",
+        variant: "destructive",
+      });
+    } finally {
+      setSavingModerationSlug(null);
+    }
+  };
 
   const handleRunTask = async (jobId: string) => {
     try {
@@ -479,14 +553,122 @@ export default function AdminDashboard() {
                     </Card>
                   </div>
 
-                  <Card className="border-slate-800 bg-slate-900/40 p-6 sm:p-8 flex flex-col items-center justify-center text-center">
-                     <div className="w-16 h-16 rounded-full bg-slate-800/50 flex items-center justify-center mb-6">
-                        <Search className="w-8 h-8 text-slate-500" />
-                     </div>
-                     <h3 className="text-xl font-bold text-white">Auditoria de Dados</h3>
-                     <p className="text-slate-500 text-sm mt-2 max-w-lg">
-                       Em breve: Interface para moderar resumos gerados por IA e corrigir manualmente dados de sanções administrativas (CEIS/CNEP).
-                     </p>
+                  <Card className="border-slate-800 bg-slate-900/40 p-6 space-y-5">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                      <div>
+                        <h3 className="text-xl font-bold text-white">Moderação de Resumos de IA</h3>
+                        <p className="text-slate-400 text-sm mt-1">
+                          Revise, edite, aprove ou rejeite os resumos narrativos gerados para perfis de políticos.
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {([
+                          ["all", "Todos"],
+                          ["pending", "Pendentes"],
+                          ["approved", "Aprovados"],
+                          ["rejected", "Rejeitados"],
+                        ] as const).map(([key, label]) => (
+                          <Button
+                            key={key}
+                            type="button"
+                            size="sm"
+                            variant={aiSummaryFilter === key ? "default" : "outline"}
+                            onClick={() => setAiSummaryFilter(key)}
+                          >
+                            {label}
+                          </Button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {filteredAiSummaries.length === 0 ? (
+                      <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-6 text-center text-sm text-slate-400">
+                        Nenhum resumo encontrado para este filtro.
+                      </div>
+                    ) : (
+                      <div className="space-y-4">
+                        {filteredAiSummaries.slice(0, 20).map((item) => {
+                          const draftText = aiSummaryDrafts[item.slug] ?? item.summaryText;
+                          const draftNote = aiSummaryNotes[item.slug] ?? item.moderationNote;
+                          const isSaving = savingModerationSlug === item.slug;
+                          return (
+                            <div
+                              key={item.slug}
+                              className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-3"
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                  <span className="font-semibold text-white">{item.displayName}</span>
+                                  <span className="ml-2 text-xs text-slate-400">
+                                    {[item.party, item.state].filter(Boolean).join("/") || item.slug}
+                                  </span>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  {item.qualityScore != null && (
+                                    <Badge variant="outline" className="text-xs">
+                                      Score {item.qualityScore}
+                                    </Badge>
+                                  )}
+                                  <Badge
+                                    className={
+                                      item.moderationStatus === "approved"
+                                        ? "bg-emerald-500/20 text-emerald-300"
+                                        : item.moderationStatus === "rejected"
+                                        ? "bg-rose-500/20 text-rose-300"
+                                        : "bg-amber-500/20 text-amber-300"
+                                    }
+                                  >
+                                    {item.moderationStatus}
+                                  </Badge>
+                                </div>
+                              </div>
+
+                              <textarea
+                                rows={3}
+                                value={draftText}
+                                onChange={(event) =>
+                                  setAiSummaryDrafts((prev) => ({ ...prev, [item.slug]: event.target.value }))
+                                }
+                                aria-label={`Resumo de ${item.displayName}`}
+                                className="w-full rounded-lg border border-slate-800 bg-slate-900 px-3 py-2 text-sm text-slate-200 focus:border-primary focus:outline-none"
+                              />
+
+                              <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
+                                <input
+                                  type="text"
+                                  value={draftNote}
+                                  onChange={(event) =>
+                                    setAiSummaryNotes((prev) => ({ ...prev, [item.slug]: event.target.value }))
+                                  }
+                                  placeholder="Nota editorial opcional (ex.: corrigida referência de cargo)"
+                                  aria-label={`Nota de moderação de ${item.displayName}`}
+                                  className="flex-1 rounded-lg border border-slate-800 bg-slate-900 px-3 py-2 text-xs text-slate-200 placeholder:text-slate-500 focus:border-primary focus:outline-none"
+                                />
+                                <div className="flex gap-2">
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    disabled={isSaving}
+                                    onClick={() => void handleModerateAiSummary(item.slug, "approved")}
+                                  >
+                                    Aprovar
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="destructive"
+                                    disabled={isSaving}
+                                    onClick={() => void handleModerateAiSummary(item.slug, "rejected")}
+                                  >
+                                    Rejeitar
+                                  </Button>
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
                   </Card>
                </div>
             </TabsContent>

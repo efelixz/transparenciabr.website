@@ -17,6 +17,9 @@ Legenda:
 - [x] `server/postgres/client.ts` com auto-detecção inteligente de SSL: **desativado por padrão na rede interna Docker/Coolify** e ativado automaticamente apenas quando `POSTGRES_SSL=true`, `sslmode=require` ou host gerenciado cloud (`.amazonaws.com`, `.neon.tech`, `.supabase.co`, etc.)
 - [x] `app.set("trust proxy", 1)` + redirecionamento `HTTP -> HTTPS` via `X-Forwarded-Proto` compatível com Traefik/Coolify
 - [x] `strict: true` no TypeScript, guarda SSRF/imagem no proxy de fotos, sanitização de erros `500`, proteção CSRF, `GET /api/auth/me`, `/api/demo` bloqueada em produção, `scripts/verify-prod-bundle.mjs` e `scripts/smoke-prod-server.mjs`
+- [x] Fluxo real de recuperação de senha (`password_reset_tokens` + SMTP + `POST /api/auth/forgot-password` e `reset-password` + `RecuperarConta.tsx`)
+- [x] Persistência real de Perfil e Configurações no PostgreSQL (`users.settings_json` + `PATCH /api/auth/profile` + `GET/PATCH /api/auth/settings` + `Perfil.tsx` e `Configuracoes.tsx`)
+- [x] Moderação real de resumos de IA (`GET/PATCH /api/infra/ai/summaries` + painel interativo em `AdminDashboard.tsx`) e rotas `/api/backfill/*` registradas e protegidas por `requireAdmin` (com sinal real de parada em `BackfillAdmin.tsx`)
 
 ---
 

@@ -2,9 +2,10 @@ import { Router } from "express";
 import type { Request } from "express";
 import { z } from "zod";
 import { getPgPool } from "../postgres/client";
-import { createSession, hashCpf, hashPassword, verifyPassword, revokeSession, sessionUser } from "../security/auth";
+import { createSession, hashCpf, hashPassword, verifyPassword, revokeSession, sessionUser, requireUser } from "../security/auth";
+import { emailConfigured, sendPasswordResetEmail } from "../dispatch/channels";
 import { getRedisClient } from "../cache/redis";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 
 const router = Router();
 const sessionCookie = (token: string) => `transparencia_session=${token}; HttpOnly; Path=/api; Max-Age=43200; SameSite=Lax${process.env.NODE_ENV === "production" ? "; Secure" : ""}`;
@@ -114,6 +115,56 @@ router.post("/login", async (req, res, next) => {
     return res.json({ user: publicUser });
   } catch (error) { next(error); }
 });
+const DEFAULT_USER_SETTINGS = {
+  emailAlerts: true,
+  pushAlerts: false,
+  weeklySummary: true,
+  privacyProfilePublic: false,
+  autoPlayMedia: false,
+};
+
+const userSettingsSchema = z.object({
+  emailAlerts: z.boolean(),
+  pushAlerts: z.boolean(),
+  weeklySummary: z.boolean(),
+  privacyProfilePublic: z.boolean(),
+  autoPlayMedia: z.boolean(),
+}).strict();
+
+const profileUpdateSchema = z.object({
+  full_name: z.string().trim().min(2).max(150),
+  birth_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().or(z.literal("")),
+  city: z.string().trim().max(150).optional().or(z.literal("")),
+  state: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/).optional().or(z.literal("")),
+  avatar_url: z
+    .string()
+    .trim()
+    .max(500)
+    .refine((value) => !value || /^https:\/\//i.test(value), "Avatar deve usar URL HTTPS.")
+    .optional()
+    .or(z.literal("")),
+}).strict();
+
+const forgotPasswordSchema = z.object({
+  email: z.string().trim().email().max(254).transform((value) => value.toLowerCase()),
+}).strict();
+
+const resetPasswordSchema = z.object({
+  token: z.string().trim().regex(/^[a-f0-9]{64}$/),
+  newPassword: z.string().min(12).max(128),
+}).strict();
+
+function resolvePublicBaseUrl(req: Request): string {
+  const configured = (process.env.CORS_ORIGINS || "")
+    .split(",")
+    .map((value) => value.trim())
+    .find((value) => /^https?:\/\//i.test(value));
+  if (configured) return configured.replace(/\/+$/, "");
+  const proto = process.env.NODE_ENV === "production" ? "https" : (req.protocol || "http");
+  const host = req.headers.host || "localhost:8080";
+  return `${proto}://${host}`;
+}
+
 router.get("/me", async (req, res, next) => {
   try {
     res.setHeader("Cache-Control", "no-store");
@@ -122,17 +173,176 @@ router.get("/me", async (req, res, next) => {
       return res.status(401).json({ error: "Autenticação necessária." });
     }
     const { rows } = await getPgPool().query(
-      "SELECT id, email, full_name, avatar_url, role FROM users WHERE id = $1 LIMIT 1",
+      `SELECT id, email, full_name, birth_date, city, state, avatar_url, role,
+              (cpf_hash IS NOT NULL) AS has_cpf,
+              COALESCE(settings_json, '{}'::jsonb) AS settings_json
+         FROM users WHERE id = $1 LIMIT 1`,
       [session.id],
     );
     if (!rows[0]) {
       return res.status(401).json({ error: "Sessão inválida." });
     }
+    return res.json({
+      user: {
+        ...rows[0],
+        settings: { ...DEFAULT_USER_SETTINGS, ...(rows[0].settings_json || {}) },
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.patch("/profile", requireUser, async (req, res, next) => {
+  const parsed = profileUpdateSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: "Dados de perfil inválidos. Informe nome válido (e avatar HTTPS, se preenchido)." });
+  }
+  const { full_name, birth_date, city, state, avatar_url } = parsed.data;
+  try {
+    const { rows } = await getPgPool().query(
+      `UPDATE users
+          SET full_name = $1,
+              birth_date = $2,
+              city = $3,
+              state = $4,
+              avatar_url = $5,
+              updated_at = now()
+        WHERE id = $6
+      RETURNING id, email, full_name, birth_date, city, state, avatar_url, role, (cpf_hash IS NOT NULL) AS has_cpf`,
+      [full_name, birth_date || null, city || null, state || null, avatar_url || null, req.user.id],
+    );
+    if (!rows[0]) {
+      return res.status(404).json({ error: "Usuário não encontrado." });
+    }
+    res.setHeader("Cache-Control", "no-store");
     return res.json({ user: rows[0] });
   } catch (error) {
     next(error);
   }
 });
+
+router.get("/settings", requireUser, async (req, res, next) => {
+  try {
+    const { rows } = await getPgPool().query(
+      "SELECT COALESCE(settings_json, '{}'::jsonb) AS settings_json FROM users WHERE id = $1 LIMIT 1",
+      [req.user.id],
+    );
+    if (!rows[0]) {
+      return res.status(404).json({ error: "Usuário não encontrado." });
+    }
+    res.setHeader("Cache-Control", "no-store");
+    return res.json({ settings: { ...DEFAULT_USER_SETTINGS, ...(rows[0].settings_json || {}) } });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.patch("/settings", requireUser, async (req, res, next) => {
+  const parsed = userSettingsSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: "Preferências inválidas." });
+  }
+  try {
+    const { rows } = await getPgPool().query(
+      `UPDATE users
+          SET settings_json = $1::jsonb,
+              updated_at = now()
+        WHERE id = $2
+      RETURNING settings_json`,
+      [JSON.stringify(parsed.data), req.user.id],
+    );
+    if (!rows[0]) {
+      return res.status(404).json({ error: "Usuário não encontrado." });
+    }
+    res.setHeader("Cache-Control", "no-store");
+    return res.json({ settings: { ...DEFAULT_USER_SETTINGS, ...(rows[0].settings_json || {}) } });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post("/forgot-password", async (req, res, next) => {
+  const parsed = forgotPasswordSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: "Informe um e-mail válido." });
+  }
+  if (!emailConfigured()) {
+    return res.status(503).json({
+      error: "Envio de e-mail (SMTP) não configurado neste servidor. Contate o administrador.",
+    });
+  }
+  const neutralMessage = "Se o e-mail estiver cadastrado, enviaremos um link de redefinição válido por 30 minutos.";
+  try {
+    const pool = getPgPool();
+    const { rows } = await pool.query(
+      "SELECT id, email FROM users WHERE lower(email) = $1 LIMIT 1",
+      [parsed.data.email],
+    );
+    const user = rows[0];
+    if (user) {
+      const token = randomBytes(32).toString("hex");
+      const tokenHash = createHash("sha256").update(token).digest("hex");
+      await pool.query(
+        "DELETE FROM password_reset_tokens WHERE user_id = $1 OR expires_at <= now()",
+        [user.id],
+      );
+      await pool.query(
+        "INSERT INTO password_reset_tokens (token_hash, user_id, expires_at) VALUES ($1, $2, now() + interval '30 minutes')",
+        [tokenHash, user.id],
+      );
+      const resetUrl = `${resolvePublicBaseUrl(req)}/recuperar-conta?token=${token}`;
+      const result = await sendPasswordResetEmail({
+        to: user.email,
+        resetUrl,
+        expiresMinutes: 30,
+      });
+      if (result.status !== "enviado") {
+        console.error("[auth] falha ao enviar e-mail de recuperação:", result.detail);
+      }
+    }
+    res.setHeader("Cache-Control", "no-store");
+    return res.json({ ok: true, message: neutralMessage });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post("/reset-password", async (req, res, next) => {
+  const parsed = resetPasswordSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: "Token inválido ou senha fora do padrão (12 a 128 caracteres)." });
+  }
+  const tokenHash = createHash("sha256").update(parsed.data.token).digest("hex");
+  const client = await getPgPool().connect();
+  try {
+    await client.query("BEGIN");
+    const found = await client.query<{ user_id: string }>(
+      `SELECT user_id FROM password_reset_tokens
+        WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now()
+        FOR UPDATE`,
+      [tokenHash],
+    );
+    const row = found.rows[0];
+    if (!row) {
+      await client.query("ROLLBACK");
+      return res.status(400).json({ error: "Link de recuperação inválido ou expirado." });
+    }
+    const newHash = await hashPassword(parsed.data.newPassword);
+    await client.query("UPDATE users SET password_hash = $1, updated_at = now() WHERE id = $2", [newHash, row.user_id]);
+    await client.query("UPDATE password_reset_tokens SET used_at = now() WHERE token_hash = $1", [tokenHash]);
+    await client.query("DELETE FROM user_sessions WHERE user_id = $1", [row.user_id]);
+    await client.query("COMMIT");
+    res.setHeader("Cache-Control", "no-store");
+    return res.json({ ok: true, message: "Senha redefinida com sucesso. Faça login com sua nova senha." });
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    next(error);
+  } finally {
+    client.release();
+  }
+});
+
 router.post("/logout", async (req, res, next) => {
   try {
     await revokeSession(req);

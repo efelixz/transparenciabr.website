@@ -8,33 +8,16 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-type RawUser = Record<string, unknown>;
-
-function readAuthUser(): RawUser | null {
-  try {
-    const raw = localStorage.getItem("authUser");
-    return raw ? (JSON.parse(raw) as RawUser) : null;
-  } catch {
-    return null;
-  }
-}
-
-function formatCpf(value: string) {
-  const digits = value.replace(/\D/g, "").slice(0, 11);
-  return digits
-    .replace(/(\d{3})(\d)/, "$1.$2")
-    .replace(/(\d{3})(\d)/, "$1.$2")
-    .replace(/(\d{3})(\d{1,2})$/, "$1-$2");
-}
-
 export default function Perfil() {
   const navigate = useNavigate();
   const [loaded, setLoaded] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [error, setError] = useState("");
+  const [hasCpf, setHasCpf] = useState(false);
   const [form, setForm] = useState({
     nome: "",
     email: "",
-    cpf: "",
     dataNascimento: "",
     cidade: "",
     uf: "",
@@ -42,33 +25,47 @@ export default function Perfil() {
   });
 
   useEffect(() => {
-    const user = readAuthUser();
-    if (!user) {
-      navigate("/login");
-      return;
-    }
+    let active = true;
+    fetch("/api/auth/me", { credentials: "same-origin" })
+      .then(async (response) => {
+        if (!active) return;
+        if (response.status === 401) {
+          localStorage.removeItem("authUser");
+          navigate("/login");
+          return;
+        }
+        if (!response.ok) {
+          setError("Não foi possível carregar os dados da conta.");
+          setLoaded(true);
+          return;
+        }
+        const data = await response.json();
+        const user = data?.user;
+        if (!user) {
+          navigate("/login");
+          return;
+        }
+        localStorage.setItem("authUser", JSON.stringify(user));
+        setHasCpf(Boolean(user.has_cpf));
+        setForm({
+          nome: String(user.full_name || "").trim(),
+          email: String(user.email || "").trim(),
+          dataNascimento: String(user.birth_date || "").trim(),
+          cidade: String(user.city || "").trim(),
+          uf: String(user.state || "").trim(),
+          avatar: String(user.avatar_url || "").trim(),
+        });
+        setLoaded(true);
+      })
+      .catch(() => {
+        if (!active) return;
+        setError("Falha de conexão ao carregar o perfil.");
+        setLoaded(true);
+      });
 
-    const nome =
-      String(user.nome || user.name || user.full_name || user.display_name || "").trim() || "Cidadão";
-    const email = String(user.email || "").trim();
-    const cpf = String(user.cpf || "").trim();
-    const dataNascimento = String(user.birth_date || user.data_nascimento || "").trim();
-    const cidade = String(user.city || user.cidade || "").trim();
-    const uf = String(user.state || user.uf || "").trim();
-    const avatar = String(
-      user.photo_url || user.fotoUrl || user.avatar || user.avatarUrl || user.image || user.photo || "",
-    ).trim();
-
-    setForm({
-      nome,
-      email,
-      cpf: cpf ? formatCpf(cpf) : "",
-      dataNascimento,
-      cidade,
-      uf,
-      avatar,
-    });
-    setLoaded(true);
+    return () => {
+      active = false;
+    };
   }, [navigate]);
 
   const initials = useMemo(() => {
@@ -82,24 +79,44 @@ export default function Perfil() {
     );
   }, [form.nome]);
 
-  const handleSave = () => {
-    const current = readAuthUser() || {};
-    const updated = {
-      ...current,
-      nome: form.nome,
-      full_name: form.nome,
-      email: form.email,
-      cpf: form.cpf.replace(/\D/g, ""),
-      birth_date: form.dataNascimento,
-      city: form.cidade,
-      state: form.uf,
-      photo_url: form.avatar,
-      avatar: form.avatar,
-    };
-
-    localStorage.setItem("authUser", JSON.stringify(updated));
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2200);
+  const handleSave = async () => {
+    setError("");
+    setSaved(false);
+    setSaving(true);
+    try {
+      const response = await fetch("/api/auth/profile", {
+        method: "PATCH",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          full_name: form.nome.trim(),
+          birth_date: form.dataNascimento.trim(),
+          city: form.cidade.trim(),
+          state: form.uf.trim().toUpperCase(),
+          avatar_url: form.avatar.trim(),
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (response.status === 401) {
+        localStorage.removeItem("authUser");
+        navigate("/login");
+        return;
+      }
+      if (!response.ok) {
+        setError(data.error || "Não foi possível salvar o perfil.");
+        return;
+      }
+      if (data.user) {
+        localStorage.setItem("authUser", JSON.stringify(data.user));
+        window.dispatchEvent(new Event("storage"));
+      }
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2500);
+    } catch {
+      setError("Erro de conexão ao salvar o perfil.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   if (!loaded) {
@@ -114,7 +131,7 @@ export default function Perfil() {
         <section className="mb-6">
           <h1 className="text-3xl font-bold tracking-tight">Perfil</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Gerencie seus dados públicos da conta e mantenha seu cadastro atualizado.
+            Gerencie seus dados da conta salvos no servidor.
           </p>
         </section>
 
@@ -127,10 +144,14 @@ export default function Perfil() {
               </Avatar>
               <h2 className="mt-4 text-xl font-semibold">{form.nome || "Sem nome"}</h2>
               <p className="text-sm text-muted-foreground">{form.email || "Sem e-mail"}</p>
-              <Badge variant="outline" className="mt-3">Conta verificada</Badge>
+              <Badge variant="outline" className="mt-3">Conta ativa</Badge>
             </div>
 
             <div className="mt-6 space-y-3 border-t border-border pt-4 text-sm">
+              <div className="flex items-center justify-between">
+                <span className="text-muted-foreground">CPF</span>
+                <span>{hasCpf ? "Cadastrado (pseudonimizado)" : "Não informado"}</span>
+              </div>
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground">Cidade</span>
                 <span>{form.cidade || "-"}</span>
@@ -155,28 +176,13 @@ export default function Perfil() {
               </div>
 
               <div className="md:col-span-2">
-                <Label htmlFor="perfil-email">E-mail</Label>
+                <Label htmlFor="perfil-email">E-mail (identificador da conta)</Label>
                 <Input
                   id="perfil-email"
                   type="email"
                   value={form.email}
-                  onChange={(e) => setForm((prev) => ({ ...prev, email: e.target.value }))}
-                  placeholder="voce@email.com"
-                />
-              </div>
-
-              <div>
-                <Label htmlFor="perfil-cpf">CPF</Label>
-                <Input
-                  id="perfil-cpf"
-                  value={form.cpf}
-                  onChange={(e) =>
-                    setForm((prev) => ({
-                      ...prev,
-                      cpf: formatCpf(e.target.value),
-                    }))
-                  }
-                  placeholder="000.000.000-00"
+                  disabled
+                  readOnly
                 />
               </div>
 
@@ -211,7 +217,7 @@ export default function Perfil() {
               </div>
 
               <div className="md:col-span-2">
-                <Label htmlFor="perfil-avatar">URL da foto de perfil</Label>
+                <Label htmlFor="perfil-avatar">URL da foto de perfil (HTTPS)</Label>
                 <Input
                   id="perfil-avatar"
                   value={form.avatar}
@@ -221,12 +227,16 @@ export default function Perfil() {
               </div>
             </div>
 
+            {error ? <p className="mt-4 text-sm text-destructive">{error}</p> : null}
+
             <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
               <Button variant="outline" onClick={() => navigate("/dashboard")}>Voltar ao dashboard</Button>
-              <Button onClick={handleSave}>Salvar alterações</Button>
+              <Button onClick={handleSave} disabled={saving}>
+                {saving ? "Salvando..." : "Salvar alterações"}
+              </Button>
             </div>
             {saved ? (
-              <p className="mt-3 text-right text-sm text-emerald-500">Perfil salvo com sucesso.</p>
+              <p className="mt-3 text-right text-sm text-emerald-500">Perfil salvo no servidor com sucesso.</p>
             ) : null}
           </Card>
         </div>

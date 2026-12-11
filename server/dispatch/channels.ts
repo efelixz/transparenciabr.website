@@ -59,6 +59,40 @@ export async function sendDossierEmail(params: { to: string; subject: string; te
   }
 }
 
+export async function sendPasswordResetEmail(
+  params: { to: string; resetUrl: string; expiresMinutes: number },
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<DispatchResult> {
+  if (!emailConfigured(env)) {
+    return { status: "nao_configurado", detail: "SMTP não configurado (SMTP_HOST e SMTP_FROM)." };
+  }
+  try {
+    const port = Number(env.SMTP_PORT || 587);
+    const transport = nodemailer.createTransport({
+      host: env.SMTP_HOST,
+      port,
+      secure: port === 465,
+      auth: env.SMTP_USER ? { user: env.SMTP_USER, pass: env.SMTP_PASS } : undefined,
+    });
+    await transport.sendMail({
+      from: env.SMTP_FROM,
+      to: params.to,
+      subject: "TransparênciaBR — Redefinição de senha",
+      text: [
+        "Recebemos uma solicitação para redefinir a senha da sua conta no TransparênciaBR.",
+        "",
+        `Acesse o link abaixo (válido por ${params.expiresMinutes} minutos):`,
+        params.resetUrl,
+        "",
+        "Se você não fez esta solicitação, ignore este e-mail.",
+      ].join("\n"),
+    });
+    return { status: "enviado", detail: "E-mail de recuperação enviado." };
+  } catch {
+    return { status: "falhou", detail: "Falha ao enviar e-mail de recuperação." };
+  }
+}
+
 /**
  * WhatsApp Cloud API (Meta). Mensagens de documento fora da janela de 24 horas
  * exigem modelo aprovado; este envio não cria modelos e falha se a Meta recusar.

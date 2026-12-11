@@ -1,4 +1,5 @@
 import { RequestHandler } from "express";
+import { z } from "zod";
 import { pingPostgres } from "../postgres/client";
 import {
   bumpCacheNamespaceVersion,
@@ -528,6 +529,156 @@ export const getSystemLogs: RequestHandler = async (req, res) => {
   } catch (error) {
     res.status(500).json({
       error: safeErrorMessage(error, "Falha ao carregar logs do sistema."),
+    });
+  }
+};
+
+const aiModerationSchema = z.object({
+  status: z.enum(["pending", "approved", "rejected"]),
+  summaryText: z.string().trim().min(10).max(8000).optional(),
+  note: z.string().trim().max(500).optional(),
+}).strict();
+
+export const getAiSummariesModerationQueue: RequestHandler = async (req, res) => {
+  if (!requirePostgresProvider(res)) {
+    return;
+  }
+
+  const statusFilter = typeof req.query.status === "string" ? req.query.status : "all";
+  const limitRaw = Number(req.query.limit || 40);
+  const limit = Math.max(1, Math.min(200, Number.isFinite(limitRaw) ? limitRaw : 40));
+
+  try {
+    const pool = getPgPool();
+    const result = await pool.query(
+      `
+        SELECT
+          slug,
+          COALESCE(display_name, full_name, slug) AS display_name,
+          party_acronym,
+          state,
+          resumo,
+          detail_json ->> 'sumarioIA' AS summary_text,
+          detail_json -> 'ai_summary_meta' AS summary_meta,
+          detail_json -> 'ai_summary_moderation' AS moderation_meta,
+          updated_at
+        FROM politicians
+        WHERE detail_json ? 'sumarioIA'
+           OR detail_json ? 'ai_summary_meta'
+           OR (resumo IS NOT NULL AND resumo <> '')
+        ORDER BY updated_at DESC NULLS LAST
+        LIMIT $1
+      `,
+      [limit],
+    );
+
+    const items = result.rows
+      .map((row) => {
+        const moderation = (row.moderation_meta && typeof row.moderation_meta === "object"
+          ? row.moderation_meta
+          : {}) as Record<string, unknown>;
+        const meta = (row.summary_meta && typeof row.summary_meta === "object"
+          ? row.summary_meta
+          : {}) as Record<string, unknown>;
+        const currentStatus =
+          moderation.status === "approved" || moderation.status === "rejected"
+            ? moderation.status
+            : "pending";
+        return {
+          slug: String(row.slug),
+          displayName: String(row.display_name || row.slug),
+          party: row.party_acronym ? String(row.party_acronym) : null,
+          state: row.state ? String(row.state) : null,
+          summaryText: String(row.summary_text || row.resumo || ""),
+          moderationStatus: currentStatus as "pending" | "approved" | "rejected",
+          moderationNote: typeof moderation.note === "string" ? moderation.note : "",
+          moderatedAt: typeof moderation.moderatedAt === "string" ? moderation.moderatedAt : null,
+          qualityScore: toNumber(meta.qualityScore),
+          fallbackUsed: Boolean(meta.fallbackUsed),
+          updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : null,
+        };
+      })
+      .filter((item) => statusFilter === "all" || item.moderationStatus === statusFilter);
+
+    res.json({ items, total: items.length });
+  } catch (error) {
+    res.status(500).json({
+      error: safeErrorMessage(error, "Falha ao carregar fila de moderação de resumos de IA."),
+    });
+  }
+};
+
+export const patchAiSummaryModeration: RequestHandler = async (req, res) => {
+  if (!requirePostgresProvider(res)) {
+    return;
+  }
+
+  const slug = Array.isArray(req.params.slug) ? req.params.slug[0] : req.params.slug;
+  if (!slug || !/^[a-z0-9-]+$/i.test(slug)) {
+    res.status(400).json({ error: "Slug de político inválido." });
+    return;
+  }
+
+  const parsed = aiModerationSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Dados de moderação inválidos." });
+    return;
+  }
+
+  try {
+    const pool = getPgPool();
+    const existing = await pool.query(
+      "SELECT id, slug, resumo, detail_json FROM politicians WHERE slug = $1 LIMIT 1",
+      [slug],
+    );
+    const row = existing.rows[0];
+    if (!row) {
+      res.status(404).json({ error: "Político não encontrado." });
+      return;
+    }
+
+    const detail = (row.detail_json && typeof row.detail_json === "object"
+      ? { ...row.detail_json }
+      : {}) as Record<string, unknown>;
+    const moderatedAt = new Date().toISOString();
+    const moderationMeta = {
+      status: parsed.data.status,
+      note: parsed.data.note ?? "",
+      moderatedAt,
+      moderatedBy: req.user?.id ? String(req.user.id) : null,
+    };
+
+    if (parsed.data.summaryText !== undefined) {
+      detail.sumarioIA = parsed.data.summaryText;
+    }
+    detail.ai_summary_moderation = moderationMeta;
+
+    const nextResumo = parsed.data.summaryText !== undefined ? parsed.data.summaryText : row.resumo;
+
+    await pool.query(
+      `UPDATE politicians
+          SET detail_json = $2::jsonb,
+              resumo = $3,
+              updated_at = now()
+        WHERE id = $1`,
+      [row.id, JSON.stringify(detail), nextResumo],
+    );
+
+    await bumpCacheNamespaceVersion("politicians");
+
+    res.json({
+      ok: true,
+      item: {
+        slug,
+        summaryText: String(detail.sumarioIA || nextResumo || ""),
+        moderationStatus: moderationMeta.status,
+        moderationNote: moderationMeta.note,
+        moderatedAt: moderationMeta.moderatedAt,
+      },
+    });
+  } catch (error) {
+    res.status(500).json({
+      error: safeErrorMessage(error, "Falha ao salvar moderação do resumo de IA."),
     });
   }
 };

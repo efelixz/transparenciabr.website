@@ -60,8 +60,17 @@ import {
   getAutomationJobs,
   getHealthMetrics,
   getAiSummaryMetrics,
+  getAiSummariesModerationQueue,
+  patchAiSummaryModeration,
   getSystemLogs,
 } from "./routes/infra";
+import {
+  getBackfillStatus,
+  getBackfillFieldCoverage,
+  postRunBackfillAll,
+  postRunBackfillSingle,
+  postStopBackfill,
+} from "./routes/backfill";
 import { registerScoringRoutes } from "./scoring/scoring-routes";
 import { scheduleScoringMaintenance } from "./scoring/scoring-maintenance";
 import { scheduleIndicatorRefresh } from "./updateIndicadores";
@@ -182,7 +191,7 @@ export function createServer() {
   });
   app.use("/api", rateLimit({ windowMs: 60 * 1000, limit: 300, standardHeaders: "draft-8", legacyHeaders: false }));
   app.use("/api", (req, res, next) => {
-    const administrative = /^\/(infra|dossier)(\/|$)/.test(req.path)
+    const administrative = /^\/(infra|dossier|backfill)(\/|$)/.test(req.path)
       || /^\/admin\/escandalos(\/|$)/.test(req.path)
       || /^\/notificacoes(\/|$)/.test(req.path)
       || /^\/platform\/(reindex|metrics)(\/|$)/.test(req.path)
@@ -213,7 +222,14 @@ export function createServer() {
   app.get("/api/infra/automation/jobs", getAutomationJobs);
   app.get("/api/infra/health/metrics", getHealthMetrics);
   app.get("/api/infra/ai/summary-metrics", getAiSummaryMetrics);
+  app.get("/api/infra/ai/summaries", getAiSummariesModerationQueue);
+  app.patch("/api/infra/ai/summaries/:slug", patchAiSummaryModeration);
   app.get("/api/infra/logs", getSystemLogs);
+  app.get("/api/backfill/status", getBackfillStatus);
+  app.get("/api/backfill/field-coverage", getBackfillFieldCoverage);
+  app.post("/api/backfill/run-all", postRunBackfillAll);
+  app.post("/api/backfill/run-single/:slug", postRunBackfillSingle);
+  app.post("/api/backfill/stop", postStopBackfill);
 
   if (process.env.NODE_ENV !== "production") {
     app.get("/api/demo", handleDemo);

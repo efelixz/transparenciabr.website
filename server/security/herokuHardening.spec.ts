@@ -149,4 +149,88 @@ describe("Heroku and security hardening", () => {
     );
     expect(resBadId.statusCode).toBe(400);
   });
+
+  it("enforces validation and authentication on password reset, profile, settings, AI moderation, and backfill", async () => {
+    const express = (await import("express")).default;
+    const { authRoutes } = await import("../routes/auth");
+    const { patchAiSummaryModeration } = await import("../routes/infra");
+    const { createServer } = await import("../index");
+
+    const app = express();
+    app.use(express.json());
+    app.use("/api/auth", authRoutes);
+    const server = await new Promise<import("node:http").Server>((resolve) => {
+      const s = app.listen(0, "127.0.0.1", () => resolve(s));
+    });
+    const prevSmtpHost = process.env.SMTP_HOST;
+    const prevSmtpFrom = process.env.SMTP_FROM;
+    delete process.env.SMTP_HOST;
+    delete process.env.SMTP_FROM;
+    try {
+      const address = server.address();
+      if (!address || typeof address === "string") throw new Error("unexpected address");
+      const base = `http://127.0.0.1:${address.port}`;
+
+      const forgotNoSmtp = await fetch(`${base}/api/auth/forgot-password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: "teste@exemplo.org" }),
+      });
+      expect(forgotNoSmtp.status).toBe(503);
+
+      const resetBadToken = await fetch(`${base}/api/auth/reset-password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: "curto", newPassword: "senha-muito-forte-123" }),
+      });
+      expect(resetBadToken.status).toBe(400);
+
+      const profileAnon = await fetch(`${base}/api/auth/profile`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ full_name: "Nome Teste" }),
+      });
+      expect(profileAnon.status).toBe(401);
+
+      const settingsAnon = await fetch(`${base}/api/auth/settings`);
+      expect(settingsAnon.status).toBe(401);
+    } finally {
+      if (prevSmtpHost !== undefined) process.env.SMTP_HOST = prevSmtpHost;
+      if (prevSmtpFrom !== undefined) process.env.SMTP_FROM = prevSmtpFrom;
+      server.closeAllConnections?.();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+
+    // AI moderation validation
+    const makeRes = () => {
+      const res: any = { statusCode: 200, body: null };
+      res.status = (code: number) => { res.statusCode = code; return res; };
+      res.json = (payload: any) => { res.body = payload; return res; };
+      return res;
+    };
+    const badSlugRes = makeRes();
+    await patchAiSummaryModeration({ params: { slug: "bad slug!" }, body: { status: "approved" } } as any, badSlugRes, () => {});
+    expect(badSlugRes.statusCode).toBe(400);
+
+    const badStatusRes = makeRes();
+    await patchAiSummaryModeration({ params: { slug: "deputado-teste" }, body: { status: "invalid" } } as any, badStatusRes, () => {});
+    expect(badStatusRes.statusCode).toBe(400);
+
+    // /api/backfill/* mounted and protected by requireAdmin in createServer()
+    const fullApp = createServer();
+    const fullServer = await new Promise<import("node:http").Server>((resolve) => {
+      const s = fullApp.listen(0, "127.0.0.1", () => resolve(s));
+    });
+    try {
+      const addr = fullServer.address();
+      if (!addr || typeof addr === "string") throw new Error("unexpected address");
+      const bfRes = await fetch(`http://127.0.0.1:${addr.port}/api/backfill/status`);
+      expect(bfRes.status).toBe(401);
+      const aiRes = await fetch(`http://127.0.0.1:${addr.port}/api/infra/ai/summaries`);
+      expect(aiRes.status).toBe(401);
+    } finally {
+      fullServer.closeAllConnections?.();
+      await new Promise<void>((resolve) => fullServer.close(() => resolve()));
+    }
+  }, 20_000);
 });

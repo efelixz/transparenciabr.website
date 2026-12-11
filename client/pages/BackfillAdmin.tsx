@@ -82,50 +82,37 @@ export default function BackfillAdmin() {
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // ------------------------------------------------------------------
-  // Polling de status
+  // Verificação de sessão admin + Polling real de /api/backfill/*
   // ------------------------------------------------------------------
 
   const fetchStatus = async () => {
     try {
-      // Usamos o status do infra de enriquecimento
-      const resp = await authenticatedFetch("/api/infra/status");
+      const resp = await authenticatedFetch("/api/backfill/status");
+      if (resp.status === 401) {
+        window.location.href = "/login";
+        return;
+      }
+      if (resp.status === 403) {
+        window.location.href = "/dashboard";
+        return;
+      }
       const data = await resp.json();
-      // Adaptar para o estado local se necessário
-      if (data.status) {
-        // Mock de progresso vindo do infra se não houver específico de backfill
-        setStatus({
-          success: true,
-          state: {
-            running: data.enrichment?.processing || false,
-            startedAt: null,
-            finishedAt: null,
-            processed: data.enrichment?.total_processed || 0,
-            saved: data.enrichment?.success_count || 0,
-            failed: data.enrichment?.error_count || 0,
-            currentSlug: null,
-            totalEstimate: 2303,
-            error: null
-          },
-          progressPercent: data.enrichment?.progress || 0
-        });
+      if (data?.success && data?.state) {
+        setStatus(data as BackfillStatus);
       }
     } catch {
-      // silently ignore
+      // silently ignore transient network errors
     }
   };
 
   const fetchCoverage = async () => {
     setLoadingCoverage(true);
     try {
-      const resp = await authenticatedFetch("/api/dossier/field-status");
+      const resp = await authenticatedFetch("/api/backfill/field-coverage");
+      if (resp.status === 401 || resp.status === 403) return;
       const data = await resp.json();
-      if (data.success) {
-        setCoverage({
-          success: true,
-          total: data.data[0]?.total || 2303,
-          avgCoverage: parseFloat(data.summary.averageCompletion),
-          fields: data.data
-        });
+      if (data?.success && Array.isArray(data.fields)) {
+        setCoverage(data as CoverageData);
       }
     } finally {
       setLoadingCoverage(false);
@@ -133,8 +120,24 @@ export default function BackfillAdmin() {
   };
 
   useEffect(() => {
-    fetchStatus();
-    fetchCoverage();
+    fetch("/api/auth/me", { credentials: "same-origin" })
+      .then(async (resp) => {
+        if (resp.status === 401) {
+          window.location.href = "/login";
+          return;
+        }
+        const data = await resp.json().catch(() => ({}));
+        if (data?.user?.role !== "admin") {
+          window.location.href = "/dashboard";
+          return;
+        }
+        void fetchStatus();
+        void fetchCoverage();
+      })
+      .catch(() => {
+        void fetchStatus();
+        void fetchCoverage();
+      });
   }, []);
 
   useEffect(() => {
@@ -165,17 +168,17 @@ export default function BackfillAdmin() {
   const handleRunAll = async () => {
     setLoading(true);
     try {
-      const resp = await authenticatedFetch("/api/dossier/enrich-all", {
+      const resp = await authenticatedFetch("/api/backfill/run-all", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ batchSize, limit, startId }),
       });
       const data = await resp.json();
       if (data.success) {
-        showToast("Enriquecimento global iniciado!", "ok");
-        fetchStatus();
+        showToast(data.message || "Backfill global iniciado!", "ok");
+        void fetchStatus();
       } else {
-        showToast(data.error ?? "Erro ao iniciar enrichment", "err");
+        showToast(data.error ?? "Erro ao iniciar backfill", "err");
       }
     } finally {
       setLoading(false);
@@ -183,8 +186,14 @@ export default function BackfillAdmin() {
   };
 
   const handleStop = async () => {
-    // Rota de stop não implementada no backend, mas o sinal pode ser via variável global ou DB
-    showToast("Função de parada depende do restart do worker no servidor", "ok");
+    try {
+      const resp = await authenticatedFetch("/api/backfill/stop", { method: "POST" });
+      const data = await resp.json();
+      showToast(data.message || "Sinal de parada enviado.", data.success ? "ok" : "err");
+      void fetchStatus();
+    } catch {
+      showToast("Erro ao enviar sinal de parada.", "err");
+    }
   };
 
   const handleRunSingle = async () => {
@@ -193,11 +202,12 @@ export default function BackfillAdmin() {
     setLoading(true);
     setSingleResult(null);
     try {
-      const resp = await authenticatedFetch(`/api/dossier/enrich/${encodeURIComponent(slug)}`, { method: "POST" });
+      const resp = await authenticatedFetch(`/api/backfill/run-single/${encodeURIComponent(slug)}`, { method: "POST" });
       const data = await resp.json();
       if (data.success) {
-        setSingleResult({ success: true, message: data.message });
+        setSingleResult({ success: true, message: data.message, fieldsUpdated: data.fieldsUpdated });
         showToast(`✓ ${data.message}`, "ok");
+        void fetchCoverage();
       } else {
         setSingleResult({ success: false, message: data.error });
         showToast(data.error ?? "Erro", "err");
@@ -553,5 +563,5 @@ export default function BackfillAdmin() {
 
 function authenticatedFetch(input: RequestInfo | URL, init?: RequestInit) {
   const headers = new Headers(init?.headers);
-  return fetch(input, { ...init, headers });
+  return fetch(input, { ...init, credentials: "same-origin", headers });
 }

@@ -39,6 +39,8 @@ const backfillState: BackfillState = {
   error: null,
 };
 
+let stopRequested = false;
+
 // ============================================================================
 // UTILITÁRIOS INTERNOS
 // ============================================================================
@@ -306,6 +308,7 @@ async function runBackfillAll(options: { batchSize: number; limit: number; start
   const { batchSize, limit, startId } = options;
 
   backfillState.running = true;
+  stopRequested = false;
   backfillState.startedAt = new Date().toISOString();
   backfillState.finishedAt = null;
   backfillState.processed = 0;
@@ -325,7 +328,7 @@ async function runBackfillAll(options: { batchSize: number; limit: number; start
     let cursorId = startId > 0 ? startId - 1 : 0;
     let totalProcessed = 0;
 
-    while (true) {
+    while (!stopRequested) {
       if (limit > 0 && totalProcessed >= limit) break;
 
       const pageSize = limit > 0 ? Math.min(batchSize, limit - totalProcessed) : batchSize;
@@ -359,6 +362,7 @@ async function runBackfillAll(options: { batchSize: number; limit: number; start
       if (result.rows.length === 0) break;
 
       for (const row of result.rows) {
+        if (stopRequested) break;
         cursorId = row.id;
         backfillState.currentSlug = row.slug;
         totalProcessed++;
@@ -636,6 +640,6 @@ export const postStopBackfill: RequestHandler = (_req, res) => {
     res.json({ success: false, message: "Nenhum backfill em execução" });
     return;
   }
-  // Em produção usaria um signal/flag para parar o loop
-  res.json({ success: true, message: "Sinal de parada enviado (concluirá o lote atual)" });
+  stopRequested = true;
+  res.json({ success: true, message: "Sinal de parada enviado; o processo encerrará ao concluir o item atual." });
 };
