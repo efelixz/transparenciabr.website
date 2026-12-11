@@ -1,6 +1,6 @@
 # TRANSPARENCIABR: plataforma de transparência pública (revisão do texto do TCC)
 
-> Versão revisada do documento "PANOPTICON CÍVICO: ecossistema autônomo de inteligência investigativa…". O projeto foi renomeado para **TRANSPARENCIABR**. A arquitetura é diferente da descrita no texto original: o backend é Node/TypeScript (não Python/FastAPI), não há Ollama nem ChromaDB, e os agentes são regras determinísticas. Este documento descreve o código do repositório `efelixz/transparenciabr.website` após a implementação das funções F02 a F05.
+> Versão revisada do documento "PANOPTICON CÍVICO: ecossistema autônomo de inteligência investigativa…". O projeto foi renomeado para **TRANSPARENCIABR** (URL oficial: **https://transparenciabr.website**). A arquitetura é diferente da descrita no texto original: o backend é Node/TypeScript (não Python/FastAPI), não há Ollama nem ChromaDB, e os agentes são regras determinísticas. Este documento descreve o código do repositório `efelixz/transparenciabr.website` (veja também a documentação consolidada completa em `docs/DOCUMENTACAO_COMPLETA_TCC.md`).
 
 ## 1. Resumo executivo
 
@@ -19,21 +19,22 @@ O sistema não faz julgamentos automáticos. Os registros são tratados como dad
 - **Visualização:** Recharts e D3 para gráficos; Leaflet e React Leaflet para mapas; react-force-graph-2d para o grafo de casos de escândalos; Three.js em componentes específicos.
 
 ### 2.2 Backend
-- **Ambiente:** Node.js 22.12 ou superior, com TypeScript. Scripts executados com `tsx`.
-- **Servidor HTTP:** Express 5, com Helmet, express-rate-limit e validação com Zod.
-- **Autenticação:** senhas com scrypt e salt individual; sessões com token aleatório, hash no banco, expiração em 12 horas e revogação no logout. Perfis de acesso: `user` e `admin`. As rotas de geração de dossiês, envio e análise exigem `admin`.
-- **Geração de PDF:** PDFKit, com hash SHA-256.
+- **Ambiente:** Node.js 22.12 ou superior, com TypeScript em modo estrito (`"strict": true`). Scripts executados com `tsx` em desenvolvimento e empacotados em ESM (`dist/server/*.mjs`) para produção.
+- **Servidor HTTP:** Express 5, com Helmet/CSP, `trust proxy`, redirecionamento `HTTP -> HTTPS`, proteção CSRF, `express-rate-limit` e validação com Zod.
+- **Autenticação e Conta:** senhas com `scrypt` e salt individual; sessões com token aleatório em cookie `HttpOnly; Secure; SameSite=Lax`, hash SHA-256 no banco, expiração em 12 horas, `GET /api/auth/me`, recuperação real de senha por e-mail (`password_reset_tokens`) e persistência de perfil e configurações no PostgreSQL. Perfis de acesso: `user` e `admin`. As rotas de geração de dossiês, envio, análise, moderação de IA e backfill exigem `admin`.
+- **Geração de PDF:** PDFKit, com duplo hash SHA-256.
 - **Envio:** Nodemailer para e-mail (SMTP) e a API Cloud do WhatsApp (Meta) por chamada HTTP.
-- **Ingestão de dados:** scripts em `server/postgres/*`, executados por comandos `pnpm db:pg:*`. Cada importação é manual.
+- **Ingestão de dados:** scripts manuais em `server/postgres/*` (`pnpm db:pg:*`) e **sincronização automatizada** via container `worker` (`server/worker.ts` + `server/postgres/autoSync.ts`) com carga inicial automática em banco vazio e atualização diária agendada às `09:00` e `20:00` (`America/Sao_Paulo`) com lock distribuído no PostgreSQL.
 
 ### 2.3 Dados e infraestrutura
-- **Banco principal:** PostgreSQL 16, acessado pelo driver `pg`. O sistema opera apenas em modo PostgreSQL.
-- **Cache:** Redis, opcional (`REDIS_ENABLED=false` por padrão).
-- **Grafo:** Neo4j, opcional (`NEO4J_ENABLED=false` por padrão).
-- **IA:** `@google/generative-ai` (Gemini) ou OpenRouter, para a análise narrativa existente, com fallback determinístico. Os agentes da seção 4.2 não usam esses provedores.
-- **Contêiner:** `Dockerfile` e `docker-compose.yml` para o PostgreSQL local.
-- **Testes:** Vitest e Testing Library. O comando `pnpm test` executa 41 arquivos de teste com 125 testes.
-- **Integração contínua:** workflow em `.github/workflows/ci.yml`, que executa instalação congelada, `pnpm typecheck`, `pnpm test` e `pnpm build`.
+- **URL oficial de produção:** https://transparenciabr.website
+- **Banco principal:** PostgreSQL 17, acessado pelo driver `pg`. O sistema opera exclusivamente em modo PostgreSQL.
+- **Cache:** Redis 7 (ativo em produção via `docker-compose.prod.yml` em rede interna privada com senha).
+- **Grafo e Busca dedicada:** Neo4j e OpenSearch opcionais (`NEO4J_ENABLED=false` e `OPENSEARCH_ENABLED=false` por padrão).
+- **IA:** `@google/generative-ai` (Gemini) ou OpenRouter, para a análise narrativa existente, com fallback determinístico e fila de moderação editorial no `/admin`. Os agentes da seção 4.2 não usam esses provedores.
+- **Contêiner e Produção:** `Dockerfile` multi-stage não-root (`USER node` + `HEALTHCHECK`), `docker-compose.prod.yml` isolado (`web`, `worker`, `postgres`, `redis`) e implantação em Contabo Cloud VPS 6 (12 GB RAM, 6 vCPU, Ubuntu 24.04 LTS) gerenciada pelo Coolify/Traefik.
+- **Testes:** Vitest e Testing Library. O comando `pnpm test` executa **45 arquivos de teste com 151 testes**, complementados por `scripts/verify-prod-bundle.mjs` (dependências, isolamento `client -> server` e varredura de segredos) e `scripts/smoke-prod-server.mjs` (9 cenários ao vivo contra o bundle de produção).
+- **Integração contínua:** workflow em `.github/workflows/ci.yml`, que executa instalação congelada, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm verify:bundle`, `pnpm test:smoke:prod` e `pnpm audit --prod`.
 
 ### 2.4 Tecnologias do texto original que não fazem parte do projeto
 - Python, FastAPI, NetworkX, Pandas e NumPy: **não utilizados**.
@@ -120,8 +121,8 @@ O original previa Ollama local e agentes com modelo de linguagem. Essa parte nã
 
 | Teste | Procedimento | Resultado esperado | Resultado obtido | Situação |
 |---|---|---|---|---|
-| T01 | Executar `pnpm test`. | Todos os testes passam. | 41 arquivos e 125 testes aprovados em execução. Em uma execução anterior, um teste de interface (`Politicos.spec.tsx`) falhou por tempo; ao rodar isoladamente e na suíte completa seguinte, passou. | Atende, com ressalva de estabilidade |
-| T02 | Executar `pnpm typecheck` e `pnpm build`. | Sem erros. | Typecheck com código de saída 0; build de cliente e servidor concluído. | Atende |
+| T01 | Executar `pnpm test`. | Todos os testes passam. | **45 arquivos e 151 testes aprovados** (100%), mais **9/9 cenários** no `smoke-prod-server.mjs` e validação de isolamento/segredos no `verify-prod-bundle.mjs`. | Atende |
+| T02 | Executar `pnpm typecheck` e `pnpm build`. | Sem erros. | Typecheck em `"strict": true` com código de saída 0; build de cliente e 4 entrypoints de servidor concluído. | Atende |
 | T03 | Consultar `GET /api/health` com o PostgreSQL local ativo. | Resposta 200. | 200. | Atende |
 | T04 | Consultar `GET /api/supersalarios` e `POST /api/simulador`. | 200 com dados ou com resultado de cálculo. | 200 em ambos. O supersalário retorna lista vazia porque não há dados importados. | Atende |
 | T05 | Consultar `GET /api/dossies` sem sessão. | Recusa para visitantes. | 401. | Atende |
@@ -132,7 +133,7 @@ Os resultados de desempenho do texto original (grafo em 1,4 s, alerta em menos d
 
 ## 7. Limitações declaradas
 
-- As importações de dados são manuais e não há atualização contínua garantida.
+- A atualização automática diária (09:00 e 20:00 BRT) cobre fontes federais, PNCP e indicadores econômicos; importações massivas de arquivos externos (como CSVs de remunerações e base societária da Receita Federal) continuam dependendo de carga dedicada.
 - Sem importação de arquivo oficial de remunerações, a auditoria de supersalários não tem registros.
 - O teto usado é um valor de referência. Verbas indenizatórias só ficam fora do teto quando a lei as exclui, e isso exige análise caso a caso.
 - Os agentes não usam modelo de linguagem e não fazem comparação automática com leis estrangeiras. O registro de referências precisa de entradas revisadas por uma pessoa.
