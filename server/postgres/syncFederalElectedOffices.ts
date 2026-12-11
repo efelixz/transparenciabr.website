@@ -1,7 +1,8 @@
 import "dotenv/config";
+import { pathToFileURL } from "node:url";
 import { closePgPool, getPgPool } from "./client";
 
-async function run() {
+export async function syncFederalElectedOffices() {
   const pool = getPgPool();
   const client = await pool.connect();
 
@@ -172,18 +173,31 @@ async function run() {
 
     await client.query("COMMIT");
 
-    console.log("[postgres] sync federal elected offices concluido", {
+    const summary = {
       deputadoFederal: deputadoCovered,
       senador: senadorCovered,
-    });
+    };
+    console.log("[postgres] sync federal elected offices concluido", summary);
+    return summary;
   } catch (error) {
     await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function run() {
+  try {
+    await syncFederalElectedOffices();
+  } catch (error) {
     console.error("[postgres] falha no sync federal elected offices:", error);
     process.exitCode = 1;
   } finally {
-    client.release();
     await closePgPool();
   }
 }
 
-void run();
+if (process.argv[1]?.endsWith("syncFederalElectedOffices.ts") && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  void run();
+}

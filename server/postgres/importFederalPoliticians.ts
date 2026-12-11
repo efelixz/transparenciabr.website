@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { pathToFileURL } from "node:url";
 import axios from "axios";
 import { closePgPool, getPgPool } from "./client";
 import { buildAvatarPhotoUrl } from "./avatarPhoto";
@@ -260,27 +261,32 @@ async function upsertRows(rows: ImportRow[]) {
   }
 }
 
+export async function importFederalPoliticians() {
+  const [camara, senado] = await Promise.all([
+    fetchAllCamaraDeputies(),
+    fetchAllSenadoParlamentares(),
+  ]);
+
+  const rows = [...mapCamaraRows(camara), ...mapSenadoRows(senado)];
+
+  const uniqueBySlug = new Map<string, ImportRow>();
+  for (const row of rows) {
+    uniqueBySlug.set(row.slug, row);
+  }
+
+  const result = await upsertRows([...uniqueBySlug.values()]);
+  const summary = {
+    camara: camara.length,
+    senado: senado.length,
+    upserted: result.insertedOrUpdated,
+  };
+  console.log("[postgres] importacao federal concluida", summary);
+  return summary;
+}
+
 async function run() {
   try {
-    const [camara, senado] = await Promise.all([
-      fetchAllCamaraDeputies(),
-      fetchAllSenadoParlamentares(),
-    ]);
-
-    const rows = [...mapCamaraRows(camara), ...mapSenadoRows(senado)];
-
-    const uniqueBySlug = new Map<string, ImportRow>();
-    for (const row of rows) {
-      uniqueBySlug.set(row.slug, row);
-    }
-
-    const result = await upsertRows([...uniqueBySlug.values()]);
-
-    console.log("[postgres] importacao federal concluida", {
-      camara: camara.length,
-      senado: senado.length,
-      upserted: result.insertedOrUpdated,
-    });
+    await importFederalPoliticians();
   } catch (error) {
     console.error("[postgres] falha na importacao federal:", error);
     process.exitCode = 1;
@@ -289,4 +295,6 @@ async function run() {
   }
 }
 
-void run();
+if (process.argv[1]?.endsWith("importFederalPoliticians.ts") && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  void run();
+}

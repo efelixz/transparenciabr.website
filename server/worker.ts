@@ -3,6 +3,7 @@ import { closePgPool } from "./postgres/client";
 import { closeRedisClient } from "./cache/redis";
 import { scheduleEconomicWorker } from "./economy/worker";
 import { processQueuedEnrichmentJobs } from "./postgres/enrichment";
+import { startAutoSyncScheduler } from "./postgres/autoSync";
 
 const economyEnabled = process.env.ECONOMY_WORKER_ENABLED !== "false";
 const enrichmentEnabled = (process.env.ENRICHMENT_WORKER_ENABLED || "false") === "true";
@@ -16,6 +17,8 @@ if (economyEnabled) {
   scheduleEconomicWorker();
   console.log("[worker] economic refresh worker agendado");
 }
+
+const autoSyncHandle = startAutoSyncScheduler();
 
 if (enrichmentEnabled) {
   enrichmentTimer = setInterval(() => {
@@ -40,15 +43,12 @@ if (enrichmentEnabled) {
   });
 }
 
-if (!economyEnabled && !enrichmentEnabled) {
-  console.log("[worker] nenhum worker periódico habilitado (ECONOMY_WORKER_ENABLED=false, ENRICHMENT_WORKER_ENABLED=false).");
-}
-
 let shuttingDown = false;
 async function shutdown(signal: string) {
   if (shuttingDown) return;
   shuttingDown = true;
   console.log(`[worker] recebendo ${signal}, encerrando...`);
+  autoSyncHandle.stop();
   if (enrichmentTimer) {
     clearInterval(enrichmentTimer);
     enrichmentTimer = null;

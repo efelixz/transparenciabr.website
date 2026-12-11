@@ -1,0 +1,237 @@
+import cron from "node-cron";
+import { getPgPool } from "./client";
+import { bumpCacheNamespaceVersion } from "../cache/redis";
+import { importFederalPoliticians } from "./importFederalPoliticians";
+import { syncFederalElectedOffices } from "./syncFederalElectedOffices";
+import { importFederalLegislative } from "./importFederalLegislative";
+import { importFederalVotes } from "./importFederalVotes";
+import { importPncpContracts } from "./importPncpData";
+import { runEconomicWorker } from "../economy/worker";
+
+const AUTO_SYNC_LOCK_KEY = "transparenciabr:auto-sync";
+export const DEFAULT_AUTO_SYNC_CRON = "0 9,20 * * *";
+export const DEFAULT_AUTO_SYNC_TIMEZONE = "America/Sao_Paulo";
+
+export interface AutoSyncConfig {
+  enabled: boolean;
+  bootstrapOnEmpty: boolean;
+  cronExpression: string;
+  timezone: string;
+  votesLimit: number;
+}
+
+export function resolveAutoSyncConfig(env: NodeJS.ProcessEnv = process.env): AutoSyncConfig {
+  const cronCandidate = (env.AUTO_SYNC_CRON || DEFAULT_AUTO_SYNC_CRON).trim();
+  const cronExpression = cron.validate(cronCandidate) ? cronCandidate : DEFAULT_AUTO_SYNC_CRON;
+  const votesRaw = Number(env.AUTO_SYNC_VOTES_LIMIT || 50);
+  return {
+    enabled: (env.AUTO_SYNC_ENABLED ?? "true") !== "false",
+    bootstrapOnEmpty: (env.AUTO_SYNC_BOOTSTRAP_ON_EMPTY ?? "true") !== "false",
+    cronExpression,
+    timezone: (env.AUTO_SYNC_TIMEZONE || DEFAULT_AUTO_SYNC_TIMEZONE).trim() || DEFAULT_AUTO_SYNC_TIMEZONE,
+    votesLimit: Number.isFinite(votesRaw) ? Math.max(1, Math.min(200, Math.floor(votesRaw))) : 50,
+  };
+}
+
+function isoDateSaoPaulo(daysAgo = 0): string {
+  const date = new Date(Date.now() - daysAgo * 86_400_000);
+  return date.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+}
+
+export async function waitForDatabaseSchema(maxAttempts = 30, delayMs = 3_000): Promise<boolean> {
+  const pool = getPgPool();
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const result = await pool.query<{ ready: boolean }>(
+        `SELECT (
+           to_regclass('public.politicians') IS NOT NULL AND
+           to_regclass('public.legislative_matters') IS NOT NULL AND
+           to_regclass('public.public_contracts') IS NOT NULL AND
+           to_regclass('public.sync_state') IS NOT NULL
+         ) AS ready`,
+      );
+      if (result.rows[0]?.ready) return true;
+    } catch {
+      // Banco ainda inicializando ou migração em andamento
+    }
+    await new Promise((resolve) => setTimeout(resolve, delayMs));
+  }
+  return false;
+}
+
+export async function getCoreTableCounts(): Promise<{
+  politicians: number;
+  legislativeMatters: number;
+  publicContracts: number;
+}> {
+  const pool = getPgPool();
+  const result = await pool.query<{
+    politicians: string;
+    legislative_matters: string;
+    public_contracts: string;
+  }>(
+    `SELECT
+       (SELECT COUNT(*)::text FROM politicians) AS politicians,
+       (SELECT COUNT(*)::text FROM legislative_matters) AS legislative_matters,
+       (SELECT COUNT(*)::text FROM public_contracts) AS public_contracts`,
+  );
+  const row = result.rows[0];
+  return {
+    politicians: Number(row?.politicians || 0),
+    legislativeMatters: Number(row?.legislative_matters || 0),
+    publicContracts: Number(row?.public_contracts || 0),
+  };
+}
+
+type StepResult = {
+  step: string;
+  status: "ok" | "error";
+  durationMs: number;
+  detail?: unknown;
+  error?: string;
+};
+
+async function runStep(step: string, fn: () => Promise<unknown>): Promise<StepResult> {
+  const startedAt = Date.now();
+  try {
+    const detail = await fn();
+    const durationMs = Date.now() - startedAt;
+    console.log(`[auto-sync] passo "${step}" concluído em ${durationMs}ms`);
+    return { step, status: "ok", durationMs, detail };
+  } catch (error) {
+    const durationMs = Date.now() - startedAt;
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`[auto-sync] passo "${step}" falhou (${durationMs}ms): ${message}`);
+    return { step, status: "error", durationMs, error: message };
+  }
+}
+
+export async function runAutoSyncCycle(
+  reason: "bootstrap" | "scheduled" | "manual",
+  config: AutoSyncConfig = resolveAutoSyncConfig(),
+) {
+  const pool = getPgPool();
+  const lockClient = await pool.connect();
+  let locked = false;
+
+  try {
+    const lockRes = await lockClient.query<{ locked: boolean }>(
+      "SELECT pg_try_advisory_lock(hashtext($1)) AS locked",
+      [AUTO_SYNC_LOCK_KEY],
+    );
+    locked = Boolean(lockRes.rows[0]?.locked);
+    if (!locked) {
+      console.log(`[auto-sync] outro ciclo já está em execução; ignorando gatilho (${reason}).`);
+      return { skipped: true as const, reason };
+    }
+
+    const startedAt = new Date().toISOString();
+    console.log(`[auto-sync] iniciando ciclo (${reason}) às ${startedAt}`);
+
+    const steps: StepResult[] = [];
+
+    steps.push(await runStep("federal_politicians", () => importFederalPoliticians()));
+    steps.push(await runStep("elected_offices", () => syncFederalElectedOffices()));
+    steps.push(await runStep("federal_legislative", () => importFederalLegislative()));
+    steps.push(await runStep("federal_votes", () => importFederalVotes(config.votesLimit)));
+
+    const pncpStart = reason === "bootstrap" ? isoDateSaoPaulo(3) : isoDateSaoPaulo(1);
+    const pncpEnd = isoDateSaoPaulo(0);
+    steps.push(
+      await runStep("pncp_contracts", () => importPncpContracts({ start: pncpStart, end: pncpEnd })),
+    );
+    steps.push(await runStep("economy_indicators", () => runEconomicWorker(true)));
+
+    await Promise.allSettled([
+      bumpCacheNamespaceVersion("politicians"),
+      bumpCacheNamespaceVersion("legislative"),
+      bumpCacheNamespaceVersion("contracts"),
+      bumpCacheNamespaceVersion("economy"),
+    ]);
+
+    const finishedAt = new Date().toISOString();
+    const okCount = steps.filter((s) => s.status === "ok").length;
+    const report = {
+      reason,
+      startedAt,
+      finishedAt,
+      status: okCount === steps.length ? "ok" : okCount > 0 ? "partial" : "error",
+      steps,
+    };
+
+    await pool.query(
+      `INSERT INTO sync_state (key, value, updated_at)
+       VALUES ('auto_sync:last_run', $1, now())
+       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
+      [JSON.stringify(report)],
+    );
+
+    console.log(`[auto-sync] ciclo (${reason}) finalizado com status="${report.status}" (${okCount}/${steps.length} etapas OK)`);
+    return { skipped: false as const, report };
+  } finally {
+    if (locked) {
+      await lockClient
+        .query("SELECT pg_advisory_unlock(hashtext($1))", [AUTO_SYNC_LOCK_KEY])
+        .catch(() => {});
+    }
+    lockClient.release();
+  }
+}
+
+export function startAutoSyncScheduler(config: AutoSyncConfig = resolveAutoSyncConfig()) {
+  if (!config.enabled) {
+    console.log("[auto-sync] desabilitado por AUTO_SYNC_ENABLED=false.");
+    return { stop: () => {} };
+  }
+
+  let stopped = false;
+
+  const task = cron.schedule(
+    config.cronExpression,
+    () => {
+      if (stopped) return;
+      void runAutoSyncCycle("scheduled", config).catch((error) => {
+        console.error("[auto-sync] erro no agendamento:", error instanceof Error ? error.message : error);
+      });
+    },
+    { timezone: config.timezone },
+  );
+
+  console.log("[auto-sync] agendado com sucesso", {
+    cron: config.cronExpression,
+    timezone: config.timezone,
+    bootstrapOnEmpty: config.bootstrapOnEmpty,
+  });
+
+  if (config.bootstrapOnEmpty) {
+    void (async () => {
+      const schemaReady = await waitForDatabaseSchema();
+      if (stopped || !schemaReady) {
+        if (!schemaReady) {
+          console.error("[auto-sync] schema PostgreSQL não ficou pronto a tempo para bootstrap.");
+        }
+        return;
+      }
+
+      const counts = await getCoreTableCounts();
+      const empty =
+        counts.politicians === 0 || counts.legislativeMatters === 0 || counts.publicContracts === 0;
+
+      if (empty) {
+        console.log("[auto-sync] banco vazio/parcial detectado na primeira subida — iniciando carga inicial automática...", counts);
+        await runAutoSyncCycle("bootstrap", config);
+      } else {
+        console.log("[auto-sync] dados já presentes no banco; aguardando próxima janela agendada (09:00 / 20:00).", counts);
+      }
+    })().catch((error) => {
+      console.error("[auto-sync] falha ao verificar bootstrap inicial:", error instanceof Error ? error.message : error);
+    });
+  }
+
+  return {
+    stop() {
+      stopped = true;
+      task.stop();
+    },
+  };
+}

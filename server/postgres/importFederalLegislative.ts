@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { pathToFileURL } from "node:url";
 import axios from "axios";
 import { closePgPool, getPgPool } from "./client";
 
@@ -234,19 +235,25 @@ async function upsertMatters(camaraDetails: CamaraDetalhe[], senadoDetails: Sena
   }
 }
 
+export async function importFederalLegislative() {
+  const [camara, senado] = await Promise.all([
+    fetchCamaraProposicoes(),
+    fetchSenadoMaterias(),
+  ]);
+
+  const result = await upsertMatters(camara, senado);
+  const summary = {
+    camara: camara.length,
+    senado: senado.length,
+    upserted: result.upserted,
+  };
+  console.log("[postgres] importação legislativa concluida", summary);
+  return summary;
+}
+
 async function run() {
   try {
-    const [camara, senado] = await Promise.all([
-      fetchCamaraProposicoes(),
-      fetchSenadoMaterias(),
-    ]);
-
-    const result = await upsertMatters(camara, senado);
-    console.log("[postgres] importação legislativa concluida", {
-      camara: camara.length,
-      senado: senado.length,
-      upserted: result.upserted,
-    });
+    await importFederalLegislative();
   } catch (err) {
     console.error("[postgres] falha na importação legislativa:", err);
     process.exitCode = 1;
@@ -255,4 +262,6 @@ async function run() {
   }
 }
 
-void run();
+if (process.argv[1]?.endsWith("importFederalLegislative.ts") && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  void run();
+}

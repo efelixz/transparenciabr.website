@@ -233,4 +233,30 @@ describe("Heroku and security hardening", () => {
       await new Promise<void>((resolve) => fullServer.close(() => resolve()));
     }
   }, 20_000);
+
+  it("resolves auto-sync schedule defaults to 09:00 and 20:00 America/Sao_Paulo with invalid cron fallback", async () => {
+    const { resolveAutoSyncConfig, DEFAULT_AUTO_SYNC_CRON, DEFAULT_AUTO_SYNC_TIMEZONE } = await import("../postgres/autoSync");
+
+    const defaults = resolveAutoSyncConfig({});
+    expect(defaults).toEqual({
+      enabled: true,
+      bootstrapOnEmpty: true,
+      cronExpression: "0 9,20 * * *",
+      timezone: "America/Sao_Paulo",
+      votesLimit: 50,
+    });
+    expect(defaults.cronExpression).toBe(DEFAULT_AUTO_SYNC_CRON);
+    expect(defaults.timezone).toBe(DEFAULT_AUTO_SYNC_TIMEZONE);
+
+    const invalidCron = resolveAutoSyncConfig({
+      AUTO_SYNC_CRON: "not-a-valid-cron",
+      AUTO_SYNC_ENABLED: "false",
+      AUTO_SYNC_BOOTSTRAP_ON_EMPTY: "false",
+      AUTO_SYNC_VOTES_LIMIT: "120",
+    });
+    expect(invalidCron.cronExpression).toBe("0 9,20 * * *");
+    expect(invalidCron.enabled).toBe(false);
+    expect(invalidCron.bootstrapOnEmpty).toBe(false);
+    expect(invalidCron.votesLimit).toBe(120);
+  });
 });

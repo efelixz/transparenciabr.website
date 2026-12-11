@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { pathToFileURL } from "node:url";
 import axios from "axios";
 import { closePgPool, getPgPool } from "./client";
 
@@ -55,7 +56,6 @@ async function fetchCamaraVotosParaMateria(matterIdDb: string | number, proposic
   } catch(e: any) {
     if (e?.response?.status !== 404) {
       console.error(`[camara] falha ao buscar votos da proposicao ${proposicaoId}`);
-      process.exitCode = 1;
     }
   }
 }
@@ -111,33 +111,41 @@ async function fetchSenadoVotosParaMateria(matterIdDb: string | number, codigoMa
   } catch(e: any) {
     if (e?.response?.status !== 404) {
       console.error(`[senado] falha ao buscar votos da materia ${codigoMateria}`);
-      process.exitCode = 1;
     }
   }
 }
 
-async function run() {
+export async function importFederalVotes(limit = 50) {
   const pool = getPgPool();
-  try {
-    const res = await pool.query(`
+  const safeLimit = Math.max(1, Math.min(200, Math.floor(limit)));
+  const res = await pool.query(
+    `
       SELECT id, house, external_id 
       FROM legislative_matters 
-      ORDER BY updated_at DESC LIMIT 200
-    `); // processing recent ones
-    
-    const matters = res.rows;
-    console.log(`Buscando votos para ${matters.length} matérias...`);
-    
-    for (const mat of matters) {
-      if (mat.house === 'camara') {
-        await fetchCamaraVotosParaMateria(mat.id, mat.external_id);
-      } else if (mat.house === 'senado') {
-        await fetchSenadoVotosParaMateria(mat.id, mat.external_id);
-      }
-      await new Promise(r => setTimeout(r, 200));
+      ORDER BY updated_at DESC LIMIT $1
+    `,
+    [safeLimit],
+  );
+
+  const matters = res.rows;
+  console.log(`[postgres] buscando votos para ${matters.length} matérias...`);
+
+  for (const mat of matters) {
+    if (mat.house === "camara") {
+      await fetchCamaraVotosParaMateria(mat.id, mat.external_id);
+    } else if (mat.house === "senado") {
+      await fetchSenadoVotosParaMateria(mat.id, mat.external_id);
     }
-    console.log("[postgres] finalizou a importação de votos.");
-  } catch(e) {
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  console.log("[postgres] finalizou a importação de votos.");
+  return { mattersChecked: matters.length };
+}
+
+async function run() {
+  try {
+    await importFederalVotes(200);
+  } catch (e) {
     console.error("[postgres] erro importando votos:", e);
     process.exitCode = 1;
   } finally {
@@ -145,4 +153,6 @@ async function run() {
   }
 }
 
-void run();
+if (process.argv[1]?.endsWith("importFederalVotes.ts") && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  void run();
+}

@@ -117,6 +117,7 @@ services:
         condition: service_healthy
     environment:
       NODE_ENV: production
+      TZ: America/Sao_Paulo
       DB_PROVIDER: postgres
       POSTGRES_URL: postgresql://${POSTGRES_USER:-transbrasil}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-transbrasil}
       POSTGRES_SSL: "false"
@@ -124,6 +125,10 @@ services:
       REDIS_ENABLED: "true"
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
       CPF_HASH_SECRET: ${CPF_HASH_SECRET:?Defina CPF_HASH_SECRET}
+      AUTO_SYNC_ENABLED: ${AUTO_SYNC_ENABLED:-true}
+      AUTO_SYNC_BOOTSTRAP_ON_EMPTY: ${AUTO_SYNC_BOOTSTRAP_ON_EMPTY:-true}
+      AUTO_SYNC_CRON: ${AUTO_SYNC_CRON:-0 9,20 * * *}
+      AUTO_SYNC_TIMEZONE: ${AUTO_SYNC_TIMEZONE:-America/Sao_Paulo}
       ECONOMY_WORKER_ENABLED: ${ECONOMY_WORKER_ENABLED:-true}
       ENRICHMENT_WORKER_ENABLED: ${ENRICHMENT_WORKER_ENABLED:-false}
       OPENSEARCH_ENABLED: "false"
@@ -134,8 +139,8 @@ services:
       OPENROUTER_MODEL: ${OPENROUTER_MODEL:-}
     networks:
       - transparenciabr_internal
-    mem_limit: 512m
-    cpus: "0.75"
+    mem_limit: 1g
+    cpus: "1.0"
     healthcheck:
       disable: true
 

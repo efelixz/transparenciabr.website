@@ -68,8 +68,10 @@ export async function importPncpContracts(options: { start?: string; end?: strin
   } catch (error) { await client.query("ROLLBACK"); throw error; }
   finally { client.release(); }
   await bumpCacheNamespaceVersion("politicians");
-  await mkdir("reports", { recursive: true });
-  await writeFile("reports/pncp-contracts.json", JSON.stringify(report,null,2));
+  if (process.env.NODE_ENV !== "production") {
+    await mkdir("reports", { recursive: true });
+    await writeFile("reports/pncp-contracts.json", JSON.stringify(report,null,2));
+  }
   console.log(JSON.stringify(report,null,2));
   return report;
 }
