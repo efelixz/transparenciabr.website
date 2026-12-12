@@ -12,6 +12,7 @@ import { camaraAgendaClient, camaraClient, camaraVotingClient } from "./camaraCl
 import { legislativeNormalizer } from "./legislativeNormalizer";
 import { senadoClient, senadoMateriasClient, senadoTramitacoesClient } from "./senadoClient";
 import { listLegislativeMatters } from "../postgres/legislativeReadAdapter";
+import { getMatterNominalVotes } from "../postgres/matterVotesAdapter";
 
 const TTL_MS = 10 * 60 * 1000;
 
@@ -274,6 +275,7 @@ export const legislativeRepository = {
     approved?: boolean;
     rejected?: boolean;
     author?: string;
+    comVotacao?: boolean;
     sort?: string;
     page?: number;
     pageSize?: number;
@@ -401,6 +403,9 @@ export const legislativeRepository = {
           "Dados exibidos exclusivamente a partir de serviços oficiais da Câmara dos Deputados.",
         ],
       });
+      const nominais = await getMatterNominalVotes("camara", originalId);
+      response.votacoesNominais = nominais.votacoes;
+      response.coberturaVotosNominais = nominais.cobertura;
       setCached(cacheKey, response, TTL_MS);
       return response;
     }
@@ -462,6 +467,9 @@ export const legislativeRepository = {
           "Agenda oficial do Senado ainda nao foi integrada por endpoint aberto equivalente; por isso este bloco pode aparecer vazio.",
         ],
       });
+      const nominais = await getMatterNominalVotes("senado", originalId);
+      response.votacoesNominais = nominais.votacoes;
+      response.coberturaVotosNominais = nominais.cobertura;
       setCached(cacheKey, response, TTL_MS);
       return response;
     }

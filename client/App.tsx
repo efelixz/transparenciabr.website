@@ -30,7 +30,12 @@ import RecuperarConta from "./pages/RecuperarConta";
 import BackfillAdmin from "./pages/BackfillAdmin";
 import AdminDashboard from "./pages/AdminDashboard";
 import Termos from "./pages/Termos";
+import Footer from "./components/Footer";
+const Correcao = lazy(() => import("./pages/Correcao"));
 import Privacidade from "./pages/Privacidade";
+import { SkipLink } from "./components/rodada4/Acessibilidade";
+const Municipio = lazy(() => import("./pages/rodada2/Municipio"));
+const JovemCidadao = lazy(() => import("./components/lista2/rodada4/JovemCidadao"));
 
 const Escandalos = lazy(() => import("./pages/Escandalos"));
 
@@ -47,6 +52,7 @@ export default function App() {
         <Toaster />
         <Sonner />
         <BrowserRouter>
+          <SkipLink />
           <Suspense fallback={<div className="min-h-screen bg-background p-6 text-sm text-muted-foreground">Carregando página...</div>}>
           <Routes>
             <Route path="/" element={<Index />} />
@@ -88,11 +94,15 @@ export default function App() {
               )}
             />
             <Route path="/termos" element={<Termos />} />
+            <Route path="/correcao" element={<Correcao />} />
+            <Route path="/municipio/:uf/:ibgeId" element={<Municipio />} />
+            <Route path="/jovem-cidadao" element={<JovemCidadao />} />
             <Route path="/privacidade" element={<Privacidade />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>
           </Suspense>
+          <Footer />
         </BrowserRouter>
       </TooltipProvider>
     </QueryClientProvider>

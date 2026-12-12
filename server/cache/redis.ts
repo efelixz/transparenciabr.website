@@ -6,51 +6,166 @@ import {
   recordNamespaceBump,
 } from "./cacheMetrics";
 
-let redisClient: ReturnType<typeof createClient> | null = null;
+type RedisClient = ReturnType<typeof createClient>;
 
-export function isRedisEnabled() {
-  return (process.env.REDIS_ENABLED || "false") === "true";
+let redisClient: RedisClient | null = null;
+let redisConnectPromise: Promise<RedisClient> | null = null;
+
+export function isRedisEnabled(env: NodeJS.ProcessEnv = process.env) {
+  return (env.REDIS_ENABLED || "false") === "true";
+}
+
+export function isRedisRequired(env: NodeJS.ProcessEnv = process.env) {
+  return env.NODE_ENV === "production";
+}
+
+function configuredRedisUrl(env: NodeJS.ProcessEnv) {
+  return env.REDIS_TLS_URL || env.REDIS_URL || "";
+}
+
+/**
+ * Valida a configuração do Redis sem expor URL, usuário ou senha.
+ * Em produção o Redis é obrigatório: REDIS_ENABLED=true, URL explícita
+ * redis:// ou rediss:// e autenticação (na URL ou em REDIS_PASSWORD).
+ * Fora de produção, só valida a URL quando o Redis está habilitado.
+ */
+export function validateRedisConfig(env: NodeJS.ProcessEnv = process.env): string[] {
+  const problems: string[] = [];
+  const required = isRedisRequired(env);
+  if (required && !isRedisEnabled(env)) problems.push("REDIS_ENABLED=true");
+  if (!required && !isRedisEnabled(env)) return problems;
+
+  const rawUrl = configuredRedisUrl(env);
+  if (!rawUrl) {
+    if (required) problems.push("REDIS_URL/REDIS_TLS_URL");
+    return problems;
+  }
+  let url: URL;
+  try {
+    url = new URL(rawUrl);
+  } catch {
+    problems.push("REDIS_URL/REDIS_TLS_URL válida");
+    return problems;
+  }
+  if (url.protocol !== "redis:" && url.protocol !== "rediss:") {
+    problems.push("REDIS_URL/REDIS_TLS_URL com esquema redis:// ou rediss://");
+  }
+  if (!url.hostname) problems.push("REDIS_URL/REDIS_TLS_URL com host");
+  if (url.port && (!/^\d+$/.test(url.port) || Number(url.port) < 1 || Number(url.port) > 65535)) {
+    problems.push("REDIS_URL/REDIS_TLS_URL com porta válida");
+  }
+  const hasAuth = Boolean(url.password || env.REDIS_PASSWORD);
+  if (required && !hasAuth && env.REDIS_ALLOW_NO_AUTH !== "true") {
+    problems.push("autenticação do Redis (senha na URL ou REDIS_PASSWORD)");
+  }
+  return problems;
 }
 
 export function resolveRedisClientOptions(env: NodeJS.ProcessEnv = process.env) {
-  const url = env.REDIS_TLS_URL || env.REDIS_URL || "redis://127.0.0.1:6379";
-  if (url.startsWith("rediss://")) {
+  const url = configuredRedisUrl(env) || "redis://127.0.0.1:6379";
+  const parsed = new URL(url);
+  const username = env.REDIS_USERNAME || (parsed.username ? decodeURIComponent(parsed.username) : undefined);
+  const password = env.REDIS_PASSWORD || (parsed.password ? decodeURIComponent(parsed.password) : undefined);
+  const auth = {
+    ...(username ? { username } : {}),
+    ...(password ? { password } : {}),
+  };
+  if (parsed.protocol === "rediss:") {
     return {
       url,
+      ...auth,
       socket: {
         tls: true as const,
         rejectUnauthorized: env.REDIS_TLS_REJECT_UNAUTHORIZED === "true",
+        connectTimeout: 5_000,
       },
     };
   }
-  return { url };
+  return { url, ...auth, socket: { connectTimeout: 5_000 } };
 }
 
-export async function getRedisClient() {
-  if (!isRedisEnabled()) {
-    return null;
+export async function getRedisClient(): Promise<RedisClient | null> {
+  if (!isRedisEnabled()) return null;
+  if (redisClient?.isReady) return redisClient;
+  if (redisConnectPromise) return redisConnectPromise;
+
+  const problems = validateRedisConfig();
+  if (problems.length > 0) {
+    throw new Error(`Configuração inválida do Redis: ${problems.join(", ")}`);
   }
 
-  if (redisClient) {
-    return redisClient;
-  }
-
-  redisClient = createClient(resolveRedisClientOptions());
-
-  redisClient.on("error", (error) => {
-    console.error("[redis] erro no cliente:", error);
+  const client = createClient(resolveRedisClientOptions());
+  client.on("error", (error: Error & { code?: string }) => {
+    // Nunca registrar a mensagem completa: ela pode conter host ou credencial.
+    console.error("[redis] erro no cliente", { name: error?.name, code: error?.code });
   });
-
-  await redisClient.connect();
-  return redisClient;
+  redisClient = client;
+  redisConnectPromise = (async () => {
+    try {
+      await client.connect();
+      await client.ping();
+      return client;
+    } catch (error) {
+      if (redisClient === client) redisClient = null;
+      try { client.destroy(); } catch { /* cliente já fechado */ }
+      throw error;
+    } finally {
+      redisConnectPromise = null;
+    }
+  })();
+  return redisConnectPromise;
 }
 
-export async function pingRedis() {
+export async function pingRedis(timeoutMs = 3_000) {
   const client = await getRedisClient();
-  if (!client) {
-    return null;
+  if (!client) return null;
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    return await Promise.race([
+      client.ping(),
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => reject(new Error("Redis ping timeout")), timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
   }
-  return client.ping();
+}
+
+export type RedisHealth = {
+  required: boolean;
+  enabled: boolean;
+  status: "ok" | "unavailable" | "disabled";
+};
+
+export async function getRedisHealth(env: NodeJS.ProcessEnv = process.env): Promise<RedisHealth> {
+  const required = isRedisRequired(env);
+  const enabled = isRedisEnabled(env);
+  if (!enabled) return { required, enabled, status: required ? "unavailable" : "disabled" };
+  try {
+    const pong = await pingRedis();
+    return { required, enabled, status: pong === "PONG" ? "ok" : "unavailable" };
+  } catch {
+    return { required, enabled, status: "unavailable" };
+  }
+}
+
+/**
+ * Gate de startup: em produção, falha antes de escutar porta quando o Redis
+ * não está configurado, autenticado e respondendo ao PING.
+ */
+export async function assertRedisReadyForProduction(env: NodeJS.ProcessEnv = process.env) {
+  if (!isRedisRequired(env)) return;
+  const problems = validateRedisConfig(env);
+  if (problems.length > 0) {
+    throw new Error(`Redis obrigatório em produção não configurado: ${problems.join(", ")}`);
+  }
+  try {
+    const pong = await pingRedis();
+    if (pong !== "PONG") throw new Error("resposta inesperada ao PING");
+  } catch {
+    throw new Error("Redis obrigatório em produção indisponível ou sem autenticação válida.");
+  }
 }
 
 export async function getJsonCache<T>(key: string): Promise<T | null> {
@@ -139,10 +254,13 @@ export async function deleteKeysByPatterns(patterns: string[]) {
 }
 
 export async function closeRedisClient() {
-  if (!redisClient) {
-    return;
-  }
-
-  await redisClient.quit();
+  const client = redisClient;
   redisClient = null;
+  redisConnectPromise = null;
+  if (!client) return;
+  try {
+    if (client.isOpen) await client.quit();
+  } catch {
+    try { client.destroy(); } catch { /* cliente já fechado */ }
+  }
 }

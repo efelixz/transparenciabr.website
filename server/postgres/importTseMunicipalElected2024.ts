@@ -1,9 +1,20 @@
 import "dotenv/config";
-import axios from "axios";
-import AdmZip from "adm-zip";
+import { pathToFileURL } from "node:url";
+import { openRemoteZip } from "./remoteZip";
+import {
+  assertElectionYear,
+  assertKnownFlags,
+  flagNumber,
+  flagString,
+  parseBackfillCliArgs,
+  tseYearSources,
+  writeJsonReport,
+} from "./backfillPlan";
 import { closePgPool, getPgPool } from "./client";
 import { buildAvatarPhotoUrl } from "./avatarPhoto";
 import { fetchPhotoMapByCandidateList } from "./tseCandidatePhotos";
+import { mapTseBioRow, tseBioDetailFragment } from "./tseBio";
+import { bumpCacheNamespaceVersion, closeRedisClient } from "../cache/redis";
 
 type ImportRow = {
   slug: string;
@@ -23,6 +34,8 @@ type ImportRow = {
   currentStatus: string;
   sourceUrl: string;
   photoUrl: string;
+  email: string | null;
+  detailJson: Record<string, unknown>;
 };
 
 const electionYearArg = Number(process.argv[2] || "2024");
@@ -121,21 +134,7 @@ function isElectedStatus(status: string) {
   return normalized.startsWith("ELEITO");
 }
 
-async function downloadZipBuffer() {
-  const response = await axios.get<ArrayBuffer>(TSE_ZIP_URL, {
-    responseType: "arraybuffer",
-    timeout: 300000,
-    headers: {
-      "User-Agent": "TransBrasil/1.0",
-      Accept: "application/zip, application/octet-stream",
-    },
-    maxContentLength: 250 * 1024 * 1024,
-  });
-
-  return Buffer.from(response.data);
-}
-
-function mapCsvRowToImportRow(columns: string[], index: Record<string, number>): ImportRow | null {
+export function mapCsvRowToImportRow(columns: string[], index: Record<string, number>, year: number = electionYear): ImportRow | null {
   const status = columns[index.DS_SIT_TOT_TURNO] || "";
   if (!isElectedStatus(status)) {
     return null;
@@ -157,16 +156,17 @@ function mapCsvRowToImportRow(columns: string[], index: Record<string, number>):
     return null;
   }
 
+  const bio = mapTseBioRow(columns, index);
   const displayName = nmUrna || nmCandidato;
   const state = sgUf && sgUf.length === 2 ? sgUf : null;
   const region = state ? REGION_BY_STATE[state] || null : null;
   const officeSlug = slugify(dsCargo);
-  const slug = `tse-${electionYear}-${sqCandidato}-${officeSlug || "cargo"}`;
-  const sourceUrl = `https://cdn.tse.jus.br/estatistica/sead/odsele/consulta_cand/consulta_cand_${electionYear}.zip#${cdEleicao || "0"}-${sgUe || "00000"}-${sqCandidato}`;
+  const slug = `tse-${year}-${sqCandidato}-${officeSlug || "cargo"}`;
+  const sourceUrl = `https://cdn.tse.jus.br/estatistica/sead/odsele/consulta_cand/consulta_cand_${year}.zip#${cdEleicao || "0"}-${sgUe || "00000"}-${sqCandidato}`;
 
   return {
     slug,
-    source: `tse_consulta_cand_${electionYear}`,
+    source: `tse_consulta_cand_${year}`,
     externalId: sqCandidato,
     electionCode: cdEleicao,
     sgUe,
@@ -182,10 +182,12 @@ function mapCsvRowToImportRow(columns: string[], index: Record<string, number>):
     currentStatus: "eleito",
     sourceUrl,
     photoUrl: buildAvatarPhotoUrl(displayName),
+    email: bio.email,
+    detailJson: tseBioDetailFragment(bio, year, sourceUrl),
   };
 }
 
-async function enrichWithOfficialPhotos(rows: ImportRow[]) {
+async function enrichWithOfficialPhotos(rows: ImportRow[], year: number) {
   if (rows.length === 0) return;
 
   const grouped = new Map<string, ImportRow[]>();
@@ -202,7 +204,7 @@ async function enrichWithOfficialPhotos(rows: ImportRow[]) {
 
     try {
       const photoMap = await fetchPhotoMapByCandidateList({
-        year: electionYear,
+        year,
         sgUe,
         electionCode,
         cargoCode,
@@ -252,10 +254,12 @@ async function upsertBatch(rows: ImportRow[]) {
           row.currentStatus,
           row.sourceUrl,
           row.photoUrl,
+          row.email,
+          JSON.stringify(row.detailJson),
         );
 
         tuples.push(
-          `($${base + 1},$${base + 2},$${base + 3},$${base + 4},$${base + 5},$${base + 6},$${base + 7},$${base + 8},$${base + 9},$${base + 10},$${base + 11},$${base + 12},$${base + 13},$${base + 14},now())`,
+          `($${base + 1},$${base + 2},$${base + 3},$${base + 4},$${base + 5},$${base + 6},$${base + 7},$${base + 8},$${base + 9},$${base + 10},$${base + 11},$${base + 12},$${base + 13},$${base + 14},$${base + 15},$${base + 16}::jsonb,now())`,
         );
       }
 
@@ -276,6 +280,8 @@ async function upsertBatch(rows: ImportRow[]) {
             current_status,
             source_url,
             photo_url,
+            email,
+            detail_json,
             updated_at
           )
           VALUES ${tuples.join(",")}
@@ -293,7 +299,12 @@ async function upsertBatch(rows: ImportRow[]) {
             region = EXCLUDED.region,
             current_status = EXCLUDED.current_status,
             source_url = EXCLUDED.source_url,
-            photo_url = EXCLUDED.photo_url,
+            -- Foto oficial já resolvida não volta para avatar em reimportação.
+            photo_url = CASE WHEN politicians.photo_url LIKE '%ui-avatars%' OR politicians.photo_url IS NULL
+                             THEN EXCLUDED.photo_url ELSE politicians.photo_url END,
+            email = COALESCE(NULLIF(politicians.email, ''), EXCLUDED.email),
+            -- Fragmento TSE entra sem apagar enriquecimento de outras fontes.
+            detail_json = COALESCE(politicians.detail_json, '{}'::jsonb) || EXCLUDED.detail_json,
             updated_at = now()
         `,
         values,
@@ -309,68 +320,128 @@ async function upsertBatch(rows: ImportRow[]) {
   }
 }
 
-async function run() {
-  try {
-    const zipBuffer = await downloadZipBuffer();
-    const zip = new AdmZip(zipBuffer);
-    const statePattern = new RegExp(`^consulta_cand_${electionYear}_[A-Z]{2}\\.csv$`, "i");
-    const entries = zip
-      .getEntries()
-      .filter((entry) => statePattern.test(entry.entryName));
+export interface TseElectedOptions {
+  dryRun?: boolean;
+  maxRows?: number;
+  reportPath?: string;
+  /** Só estas UFs (amostra/retomada parcial; sync_state não marca ok). */
+  ufs?: string[];
+  fetchPhotos?: boolean;
+}
 
-    const uniqueRows = new Map<string, ImportRow>();
+export async function importTseElected(year: number, options: TseElectedOptions = {}) {
+  assertElectionYear(year);
+  const started = Date.now();
+  const sourceUrl = tseYearSources(year).consultaUrl;
+  const zip = await openRemoteZip(sourceUrl);
+  const statePattern = new RegExp(`^consulta_cand_${year}_([A-Z]{2})\\.csv$`, "i");
+  let entries = zip.files.filter((entry) => statePattern.test(entry.path));
+  if (options.ufs?.length) {
+    const wanted = new Set(options.ufs.map((uf) => uf.toUpperCase()));
+    entries = entries.filter((entry) => wanted.has(entry.path.match(statePattern)![1].toUpperCase()));
+    if (!entries.length) throw new Error(`Nenhuma partição consulta_cand_${year} para UF(s): ${[...wanted].join(",")}`);
+  }
+  const uniqueRows = new Map<string, ImportRow>();
+  let rowsRead = 0;
+  let truncated = false;
+  const filesReport: Array<{ path: string; rowsRead: number; elected: number }> = [];
 
-    for (const entry of entries) {
-      const content = entry.getData().toString("latin1");
-      const lines = content.split(/\r?\n/).filter(Boolean);
-      if (lines.length < 2) continue;
-
-      const header = splitCsvLine(lines[0]);
-      const index: Record<string, number> = Object.fromEntries(
-        header.map((field, i) => [field.replace(/^"|"$/g, ""), i]),
-      );
-
-      const required = [
-        "DS_SIT_TOT_TURNO",
-        "SQ_CANDIDATO",
-        "DS_CARGO",
-        "CD_CARGO",
-        "NM_CANDIDATO",
-        "NM_URNA_CANDIDATO",
-        "SG_UF",
-        "SG_PARTIDO",
-        "NM_PARTIDO",
-        "CD_ELEICAO",
-        "SG_UE",
-        "NM_UE",
-      ];
-
-      if (!required.every((field) => Number.isInteger(index[field]))) {
-        continue;
-      }
-
-      for (let i = 1; i < lines.length; i += 1) {
-        const row = splitCsvLine(lines[i]);
-        const mapped = mapCsvRowToImportRow(row, index);
-        if (!mapped) continue;
-        uniqueRows.set(mapped.slug, mapped);
-      }
+  for (const entry of entries) {
+    if (truncated) break;
+    const chunks: Buffer[] = [];
+    for await (const chunk of entry.stream()) chunks.push(chunk as Buffer);
+    const lines = Buffer.concat(chunks).toString("latin1").split(/\r?\n/).filter(Boolean);
+    if (lines.length < 2) throw new Error(`${entry.path} sem linhas; base anterior preservada`);
+    const header = splitCsvLine(lines[0]);
+    const index: Record<string, number> = Object.fromEntries(
+      header.map((field, i) => [field.replace(/^"|"$/g, ""), i]),
+    );
+    const required = [
+      "DS_SIT_TOT_TURNO", "SQ_CANDIDATO", "DS_CARGO", "CD_CARGO", "NM_CANDIDATO",
+      "NM_URNA_CANDIDATO", "SG_UF", "SG_PARTIDO", "NM_PARTIDO", "CD_ELEICAO", "SG_UE", "NM_UE",
+    ];
+    const missing = required.filter((field) => !Number.isInteger(index[field]));
+    if (missing.length) {
+      throw new Error(`${entry.path} sem coluna(s) obrigatória(s): ${missing.join(", ")}; base anterior preservada`);
     }
+    let fileRows = 0;
+    let fileElected = 0;
+    for (let i = 1; i < lines.length; i += 1) {
+      if (options.maxRows && rowsRead >= options.maxRows) { truncated = true; break; }
+      rowsRead += 1;
+      fileRows += 1;
+      const mapped = mapCsvRowToImportRow(splitCsvLine(lines[i]), index, year);
+      if (!mapped) continue;
+      if (!uniqueRows.has(mapped.slug)) fileElected += 1;
+      uniqueRows.set(mapped.slug, mapped);
+    }
+    filesReport.push({ path: entry.path, rowsRead: fileRows, elected: fileElected });
+  }
 
-    const rows = [...uniqueRows.values()];
-  if (process.env.TSE_FETCH_PHOTOS !== "false") await enrichWithOfficialPhotos(rows);
-    await upsertBatch(rows);
+  const rows = [...uniqueRows.values()];
+  if (!entries.length || !rows.length) {
+    throw new Error(`consulta_cand_${year} sem eleitos reconhecidos (${entries.length} arquivos); base anterior preservada`);
+  }
+  const byOffice: Record<string, number> = {};
+  for (const row of rows) byOffice[row.officeTitle] = (byOffice[row.officeTitle] ?? 0) + 1;
+  const partial = Boolean(options.ufs?.length) || truncated;
+  const report = {
+    kind: "tse-eleitos",
+    year,
+    dryRun: Boolean(options.dryRun),
+    truncated,
+    partial,
+    collectedAt: new Date().toISOString(),
+    sourceUrl,
+    files: filesReport,
+    rowsRead,
+    elected: rows.length,
+    byOffice,
+    durationMs: Date.now() - started,
+  };
+  if (options.dryRun) {
+    if (options.reportPath) await writeJsonReport(options.reportPath, report);
+    console.log(JSON.stringify(report, null, 2));
+    return report;
+  }
+  if (truncated) throw new Error("Amostra truncada (--max-rows) não pode ser gravada como snapshot");
+  // Foto oficial só faz sentido em eleição recente; histórico não chama a
+  // API de candidaturas por grupo (milhares de grupos) salvo pedido explícito.
+  const fetchPhotos = options.fetchPhotos ?? (year >= 2024 && process.env.TSE_FETCH_PHOTOS !== "false");
+  if (fetchPhotos) await enrichWithOfficialPhotos(rows, year);
+  await upsertBatch(rows);
+  if (!partial) {
+    await getPgPool().query(
+      "INSERT INTO sync_state (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()",
+      [`tse:eleitos:${year}`, JSON.stringify({ status: "ok", collectedAt: report.collectedAt, sourceUrl, files: entries.length, rowsRead, upserted: rows.length, byOffice })],
+    );
+  }
+  await bumpCacheNamespaceVersion("politicians");
+  if (options.reportPath) await writeJsonReport(options.reportPath, report);
+  console.log(JSON.stringify(report, null, 2));
+  return report;
+}
 
-    console.log(`[postgres] importacao TSE eleitos (${electionYear}) concluida`, {
-      arquivos: entries.length,
-      upserted: rows.length,
+async function run() {
+  const cli = parseBackfillCliArgs(process.argv.slice(2));
+  assertKnownFlags(cli, ["ano", "uf", "fotos"], "importTseMunicipalElected2024.ts [ano|--ano=AAAA] [--dry-run] [--uf=AC,SP] [--max-rows=N] [--report=path]");
+  const year = flagNumber(cli, "ano") ?? Number(cli.positional[0] || "2024");
+  try {
+    await importTseElected(year, {
+      dryRun: cli.dryRun,
+      maxRows: cli.maxRows,
+      reportPath: cli.reportPath,
+      ufs: flagString(cli, "uf")?.split(",").map((uf) => uf.trim()).filter(Boolean),
+      fetchPhotos: cli.flags.fotos === "true" ? true : cli.flags.fotos === "false" ? false : undefined,
     });
   } catch (error) {
-    console.error(`[postgres] falha na importacao TSE eleitos (${electionYear}):`, error);
+    console.error(`[postgres] falha na importacao TSE eleitos (${year}):`, error);
     process.exitCode = 1;
   } finally {
-    await closePgPool();
+    await Promise.allSettled([closePgPool(), closeRedisClient()]);
   }
 }
 
-void run();
+if (process.argv[1]?.endsWith("importTseMunicipalElected2024.ts") && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  void run();
+}

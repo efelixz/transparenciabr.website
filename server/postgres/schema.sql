@@ -316,6 +316,25 @@ CREATE TABLE IF NOT EXISTS politician_offices (
   created_at TIMESTAMPTZ DEFAULT now()
 );
 
+-- Cargos do Executivo/governadores/ex-presidentes/mesas (docs/CARGOS_EXECUTIVO.md):
+-- cargo, período e fonte por registro; eleito (TSE) não é em exercício.
+ALTER TABLE politician_offices
+  ADD COLUMN IF NOT EXISTS office_title TEXT,
+  ADD COLUMN IF NOT EXISTS status TEXT,
+  ADD COLUMN IF NOT EXISTS jurisdiction_code TEXT,
+  ADD COLUMN IF NOT EXISTS jurisdiction_name TEXT,
+  ADD COLUMN IF NOT EXISTS election_year INTEGER,
+  ADD COLUMN IF NOT EXISTS source_name TEXT,
+  ADD COLUMN IF NOT EXISTS source_updated_at DATE,
+  ADD COLUMN IF NOT EXISTS collected_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS note TEXT,
+  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT now();
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_politician_offices_unique
+  ON politician_offices (politician_id, office_id, COALESCE(jurisdiction_code, ''), COALESCE(election_year, 0), COALESCE(source_url, ''));
+CREATE INDEX IF NOT EXISTS idx_politician_offices_politician
+  ON politician_offices (politician_id, is_current);
+
 CREATE TABLE IF NOT EXISTS elected_offices_current (
   id BIGSERIAL PRIMARY KEY,
   politician_slug TEXT NOT NULL,
@@ -405,6 +424,9 @@ CREATE TABLE IF NOT EXISTS politician_aliases (
   source_name TEXT,
   created_at TIMESTAMPTZ DEFAULT now()
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_politician_aliases_unique
+  ON politician_aliases (politician_id, lower(alias_name));
 
 CREATE TABLE IF NOT EXISTS enrichment_jobs (
   id BIGSERIAL PRIMARY KEY,
@@ -719,6 +741,21 @@ CREATE TABLE IF NOT EXISTS legislative_votes (
 
 ALTER TABLE legislative_votes ADD COLUMN IF NOT EXISTS external_vote_id TEXT NOT NULL DEFAULT 'legacy';
 ALTER TABLE legislative_votes ADD COLUMN IF NOT EXISTS source_url TEXT;
+-- Votações nominais: identificação oficial do votante, partido/UF na data do
+-- voto, rótulo bruto da fonte, presença apenas quando declarada pela fonte,
+-- descrição/resultado/órgão da votação e data da coleta (cobertura).
+ALTER TABLE legislative_votes ADD COLUMN IF NOT EXISTS voter_external_id TEXT;
+ALTER TABLE legislative_votes ADD COLUMN IF NOT EXISTS party_acronym TEXT;
+ALTER TABLE legislative_votes ADD COLUMN IF NOT EXISTS state TEXT;
+ALTER TABLE legislative_votes ADD COLUMN IF NOT EXISTS vote_label_raw TEXT;
+ALTER TABLE legislative_votes ADD COLUMN IF NOT EXISTS presence TEXT;
+ALTER TABLE legislative_votes ADD COLUMN IF NOT EXISTS voting_description TEXT;
+ALTER TABLE legislative_votes ADD COLUMN IF NOT EXISTS voting_result TEXT;
+ALTER TABLE legislative_votes ADD COLUMN IF NOT EXISTS organ TEXT;
+ALTER TABLE legislative_votes ADD COLUMN IF NOT EXISTS collected_at TIMESTAMPTZ;
+CREATE INDEX IF NOT EXISTS idx_legislative_votes_politician ON legislative_votes(politician_id, voted_at DESC);
+CREATE INDEX IF NOT EXISTS idx_legislative_votes_voted_at ON legislative_votes(voted_at DESC);
+CREATE INDEX IF NOT EXISTS idx_legislative_votes_matter_event ON legislative_votes(matter_id, external_vote_id);
 ALTER TABLE legislative_votes DROP CONSTRAINT IF EXISTS legislative_votes_matter_id_voter_name_key;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_legislative_votes_event_voter ON legislative_votes(matter_id, external_vote_id, voter_name);
 
@@ -1041,3 +1078,54 @@ CREATE TABLE IF NOT EXISTS password_reset_tokens (
 );
 CREATE INDEX IF NOT EXISTS idx_password_reset_tokens_user_id ON password_reset_tokens (user_id);
 CREATE INDEX IF NOT EXISTS idx_password_reset_tokens_expires_at ON password_reset_tokens (expires_at);
+-- Gastos com dinheiro público (camada oficial). Categorias nunca somadas entre si;
+-- estrutura do órgão (is_structure) nunca é gasto pessoal. Sem fonte oficial, sem número.
+CREATE TABLE IF NOT EXISTS politician_public_spending (
+  id BIGSERIAL PRIMARY KEY,
+  politician_id BIGINT REFERENCES politicians(id) ON DELETE CASCADE,
+  subject_type TEXT NOT NULL CHECK (subject_type IN ('person', 'organization')),
+  subject_name TEXT NOT NULL,
+  category TEXT NOT NULL CHECK (category IN (
+    'remuneracao', 'cota_parlamentar', 'diarias_viagens',
+    'cartao_corporativo', 'estrutura_gabinete', 'eventos_viagens_orgao'
+  )),
+  is_structure BOOLEAN NOT NULL DEFAULT FALSE,
+  amount_cents BIGINT NOT NULL,
+  period TEXT NOT NULL CHECK (period ~ '^[0-9]{4}(-[0-9]{2})?$'),
+  payer_organization TEXT NOT NULL,
+  description TEXT NOT NULL,
+  source_name TEXT NOT NULL,
+  source_url TEXT NOT NULL CHECK (source_url LIKE 'https://%'),
+  limitation TEXT,
+  record_count INTEGER NOT NULL DEFAULT 1,
+  collected_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (subject_type, subject_name, category, period, payer_organization, source_url)
+);
+CREATE INDEX IF NOT EXISTS idx_public_spending_politician
+  ON politician_public_spending(politician_id, category, period);
+CREATE INDEX IF NOT EXISTS idx_public_spending_subject
+  ON politician_public_spending(subject_type, subject_name, period);
+
+-- Lacunas honestas: sigilo, sem fonte, chave de API, não aplicável, aguardando importação.
+CREATE TABLE IF NOT EXISTS politician_public_spending_gaps (
+  id BIGSERIAL PRIMARY KEY,
+  politician_id BIGINT REFERENCES politicians(id) ON DELETE CASCADE,
+  subject_name TEXT NOT NULL,
+  category TEXT NOT NULL CHECK (category IN (
+    'remuneracao', 'cota_parlamentar', 'diarias_viagens',
+    'cartao_corporativo', 'estrutura_gabinete', 'eventos_viagens_orgao'
+  )),
+  reason TEXT NOT NULL CHECK (reason IN (
+    'sigilo', 'sem_fonte', 'chave_api', 'nao_aplicavel', 'aguardando_importacao'
+  )),
+  description TEXT NOT NULL,
+  source_name TEXT,
+  source_url TEXT CHECK (source_url IS NULL OR source_url LIKE 'https://%'),
+  sealed_amount_cents BIGINT,
+  sealed_record_count INTEGER,
+  period TEXT,
+  collected_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (subject_name, category, reason, period, source_url)
+);
+CREATE INDEX IF NOT EXISTS idx_public_spending_gaps_politician
+  ON politician_public_spending_gaps(politician_id, category);

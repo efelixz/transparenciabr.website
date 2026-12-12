@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { Readable } from "node:stream";
 import { describe, expect, it } from "vitest";
-import { aggregateDonationStreams, moneyToCents, selectReceiptFiles } from "./tseDonations";
+import { aggregateDonationStreams, donorKindFromDocument, moneyToCents, selectReceiptFiles } from "./tseDonations";
 import { buildDonationSection } from "./donationSection";
 
 const header = '"AA_ELEICAO";"SQ_CANDIDATO";"SQ_RECEITA";"NM_DOADOR";"NR_CPF_CNPJ_DOADOR";"VR_RECEITA"\n';
@@ -37,6 +37,28 @@ describe("TSE receipts", () => {
     expect(section?.status).toBe("partial");
     expect(section?.resumo).toContain("2024");
     expect(section?.itens[0]).toMatchObject({ url: "https://example.invalid/source" });
+  });
+  it("classifies donor kind by document (CPF/CNPJ) for the corporate-donation design", async () => {
+    expect(donorKindFromDocument("12345678901")).toBe("pessoaFisica");
+    expect(donorKindFromDocument("12.345.678/0001-90")).toBe("pessoaJuridica");
+    expect(donorKindFromDocument("001")).toBe("naoIdentificado");
+    expect(donorKindFromDocument(null)).toBe("naoIdentificado");
+    const input = '2024;1;10;Empresa Exemplo;12345678000190;100,00\n2024;1;11;Pessoa Exemplo;12345678901;50,00\n2024;1;12;Sem Documento;001;25,00\n';
+    const { summaries } = await aggregateDonationStreams(csv(input), 2024, new Set(["1"]));
+    const summary = summaries.get("1")!;
+    expect(summary.byDonorKind).toEqual([
+      { kind: "pessoaJuridica", totalCents: 10000, receiptCount: 1 },
+      { kind: "pessoaFisica", totalCents: 5000, receiptCount: 1 },
+      { kind: "naoIdentificado", totalCents: 2500, receiptCount: 1 },
+    ]);
+    expect(summary.sumarioTop10[0]).toMatchObject({ donor: "Empresa Exemplo", donorKind: "pessoaJuridica" });
+    const section = buildDonationSection(summary, "https://example.invalid/source");
+    const labels = (section?.itens ?? []).map((item) => (typeof item === "string" ? item : item.label));
+    expect(labels.some((label) => label.includes("pessoas jurídicas"))).toBe(true);
+    expect(labels.some((label) => label.includes("(pessoa jurídica)"))).toBe(true);
+    // Documento nunca vaza para a saída
+    expect(JSON.stringify(summary)).not.toContain("12345678000190");
+    expect(JSON.stringify(summary)).not.toContain("12345678901");
   });
   it("rejects wrong election years, missing columns and malformed values", async () => {
     await expect(aggregateDonationStreams(csv('2026;1;10;Nome;001;10,00\n'), 2024, new Set(["1"]))).rejects.toThrow("Ano do CSV");

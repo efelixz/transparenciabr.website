@@ -1,159 +1,191 @@
 import "dotenv/config";
-import axios from "axios";
-import AdmZip from "adm-zip";
-import { parseTseMoney, splitTseCsvLine } from "./tseCsv";
+import { pathToFileURL } from "node:url";
+import { mkdir, writeFile } from "node:fs/promises";
 import { closePgPool, getPgPool } from "./client";
+import { openRemoteZip } from "./remoteZip";
+import { aggregateAssetStreams, selectAssetFiles } from "./tseAssets";
+import {
+  assertElectionYear,
+  assertKnownFlags,
+  flagNumber,
+  parseBackfillCliArgs,
+  tseYearSources,
+  writeJsonReport,
+} from "./backfillPlan";
+import { bumpCacheNamespaceVersion, closeRedisClient } from "../cache/redis";
 
-const [electionYearRaw] = process.argv.slice(2);
-const electionYear = electionYearRaw || "2022";
-const TSE_ZIP_URL = `https://cdn.tse.jus.br/estatistica/sead/odsele/bem_candidato/bem_candidato_${electionYear}.zip`;
-
-async function importAssets() {
-  console.log(`[TSE] Iniciando importação de patrimônios para o ano ${electionYear}...`);
-  console.log(`[TSE] Baixando ${TSE_ZIP_URL}`);
-
-  const pool = await getPgPool().connect();
-  try {
-    await pool.query("BEGIN");
-    const res = await axios.get(TSE_ZIP_URL, {
-      responseType: "arraybuffer",
-      timeout: 120000,
-      headers: {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko)",
-        Accept: "*/*",
-      },
-    });
-
-    console.log(`[TSE] Download concluído. Processando arquivo ZIP...`);
-    const zip = new AdmZip(res.data);
-    const entries = zip.getEntries();
-    
-    const targetFile = `bem_candidato_${electionYear}_BRASIL.csv`;
-    const csvEntry = entries.find((e) => e.entryName === targetFile);
-
-    if (!csvEntry) {
-      throw new Error(`Arquivo ${targetFile} não encontrado no ZIP do TSE.`);
-    }
-
-    const content = csvEntry.getData().toString("latin1");
-    const lines = content.split(/\r?\n/);
-    
-    if (lines.length < 2) {
-      console.log(`[TSE] Arquivo CSV vazio.`);
-      return;
-    }
-
-    const headerParts = splitTseCsvLine(lines[0]);
-    const sqCandidatoIndex = headerParts.indexOf("SQ_CANDIDATO");
-    const vrBemIndex = headerParts.indexOf("VR_BEM_CANDIDATO");
-
-    if (sqCandidatoIndex === -1 || vrBemIndex === -1) {
-      throw new Error(`Índices esperados (SQ_CANDIDATO, VR_BEM_CANDIDATO) não encontrados no CSV.`);
-    }
-
-    // Accumulate value per candidate
-    const assetsBySq = new Map<string, number>();
-
-    let processedCount = 0;
-    for (let i = 1; i < lines.length; i++) {
-      const line = lines[i].trim();
-      if (!line) continue;
-      
-      const parts = splitTseCsvLine(line);
-      const sqCandidato = parts[sqCandidatoIndex];
-      const vrBemStr = parts[vrBemIndex];
-      
-      if (!sqCandidato || !vrBemStr) continue;
-
-      // VR_BEM_CANDIDATO is typically "150000,00"
-      const vrBem = parseTseMoney(vrBemStr);
-      if (isNaN(vrBem)) continue;
-
-      const current = assetsBySq.get(sqCandidato) || 0;
-      assetsBySq.set(sqCandidato, current + vrBem);
-      processedCount++;
-    }
-
-    console.log(`[TSE] ${processedCount} itens patrimoniais processados, agrupados em ${assetsBySq.size} candidatos.`);
-    
-    // Now bulk import into DB for politicians that map to these external_ids
-    const sqs = Array.from(assetsBySq.keys());
-    console.log(`[TSE] Mapeando contra políticos do nosso banco de dados...`);
-    
-    // Limit to chunks because of SQL param limit (65535 parameters max)
-    const chunkSize = 2000;
-    let mappedCount = 0;
-    const mappedToInsert: { polId: number; total: number; sourceUrl: string }[] = [];
-
-    for (let i = 0; i < sqs.length; i += chunkSize) {
-      const chunkSqs = sqs.slice(i, i + chunkSize);
-      
-      const politiciansRes = await pool.query<{id: number, external_id: string}>(`
-        SELECT id, external_id FROM politicians 
-        WHERE source = $2
-        AND external_id = ANY($1)
-      `, [chunkSqs, `tse_consulta_cand_${electionYear}`]);
-
-      for (const row of politiciansRes.rows) {
-        if (row.external_id) {
-          const total = assetsBySq.get(row.external_id) || 0;
-          mappedToInsert.push({
-            polId: row.id,
-            total,
-            sourceUrl: `${TSE_ZIP_URL}#${row.external_id}`
-          });
-        }
-      }
-    }
-
-    console.log(`[TSE] Foram encontrados ${mappedToInsert.length} políticos correspondentes.`);
-
-    if (mappedToInsert.length > 0) {
-      // First clean old assets for these politicians + year
-      const polIds = mappedToInsert.map(m => m.polId);
-      await pool.query(`DELETE FROM politician_assets WHERE asset_year = $1 AND politician_id = ANY($2)`, [Number(electionYear), polIds]);
-      
-      // Bulk insert
-      const insertVals: any[] = [];
-      const insertParams: any[] = [];
-      let paramCounter = 1;
-      
-      // PostgreSQL limit is 65535, we use 4 params per row = 16383 rows max per batch
-      const maxRowsPerBatch = 15000;
-      for (let i = 0; i < mappedToInsert.length; i++) {
-        const p = mappedToInsert[i];
-        insertVals.push(`($${paramCounter}, $${paramCounter+1}, $${paramCounter+2}, $${paramCounter+3})`);
-        insertParams.push(p.polId, Number(electionYear), p.total, p.sourceUrl);
-        paramCounter += 4;
-        
-        if (insertVals.length === maxRowsPerBatch || i === mappedToInsert.length - 1) {
-          await pool.query(`
-            INSERT INTO politician_assets (politician_id, asset_year, declared_total, source_url)
-            VALUES ${insertVals.join(", ")}
-          `, insertParams);
-          
-          insertVals.length = 0;
-          insertParams.length = 0;
-          paramCounter = 1;
-        }
-      }
-      mappedCount = mappedToInsert.length;
-    }
-
-    await pool.query("COMMIT");
-    console.log(`[TSE] Importação finalizada com sucesso! Salvos dados de bens de ${mappedCount} políticos.`);
-  } catch (error) {
-    await pool.query("ROLLBACK");
-    throw error;
-  } finally {
-    pool.release();
-    await closePgPool();
-    const end = performance.now();
-    console.log(`Tempo de execução: ${(end / 1000).toFixed(2)}s`);
-  }
+/**
+ * Bens declarados ao TSE por eleição.
+ *
+ * Grava o total em politician_assets (compatibilidade com a ficha atual) e o
+ * detalhamento (itens, tipos, maiores bens) em politician_field_values com
+ * field_key 'patrimonio_bens_detalhe', sem exigir migração de schema.
+ * Snapshot completo: candidato da base sem bem no arquivo perde o registro
+ * anterior deste coletor (não fica total velho fingindo atualidade), e
+ * sync_state guarda cobertura da coleta. Só casa por SQ_CANDIDATO da mesma
+ * eleição (source tse_consulta_cand_<ano>); político federal importado pela
+ * Câmara/Senado não recebe bens até existir vínculo de identidade verificado
+ * entre a pessoa e a candidatura — nunca casar por nome.
+ */
+export interface TseImportOptions {
+  /** Busca/parseia/conta sem gravar; sem banco salvo matchWithDb. */
+  dryRun?: boolean;
+  /** Em dry-run, lê os candidatos da base (só leitura) para casar/não-casar. */
+  matchWithDb?: boolean;
+  maxRows?: number;
+  reportPath?: string;
 }
 
-importAssets().catch((err) => {
-  console.error("Unhandeled falha na importacao do TSE:", err);
-  process.exit(1);
-});
+export async function importAssets(year: number, options: TseImportOptions = {}) {
+  assertElectionYear(year);
+  const started = Date.now();
+  const pool = getPgPool();
+  const source = `tse_consulta_cand_${year}`;
+  const useDb = !options.dryRun || options.matchWithDb;
+  const politicians = useDb
+    ? await pool.query<{ id: string; external_id: string }>(
+        "SELECT id, external_id FROM politicians WHERE source = $1 AND external_id IS NOT NULL",
+        [source],
+      )
+    : { rows: [] as Array<{ id: string; external_id: string }> };
+  if (useDb && !politicians.rows.length) throw new Error(`Importe os candidatos TSE de ${year} antes dos bens`);
+  const sourceUrl = tseYearSources(year).bensUrl;
+  const zip = await openRemoteZip(sourceUrl);
+  const files = selectAssetFiles(zip.files, year);
+  console.log(`[TSE] ${year}: processando bens declarados em fluxo`);
+  async function* inputs() {
+    for (const file of files) {
+      if (file.uncompressedSize > 6 * 1024 ** 3) throw new Error("Arquivo de bens acima do limite de 6 GB");
+      yield file.stream();
+    }
+  }
+  const { summaries, rowsRead, coverage } = await aggregateAssetStreams(
+    inputs(),
+    year,
+    useDb ? new Set(politicians.rows.map((row) => row.external_id)) : null,
+    { maxRows: options.maxRows },
+  );
+  if (!summaries.size) throw new Error("Nenhum candidato correspondente nos bens; dados anteriores preservados");
+  if (options.dryRun) {
+    const report = {
+      kind: "tse-bens", year, dryRun: true, truncated: coverage.truncated,
+      collectedAt: new Date().toISOString(), sourceUrl,
+      partitions: files.map((file) => file.path),
+      rowsRead, coverage,
+      candidatesInDatabase: useDb ? politicians.rows.length : null,
+      candidatesWithAssets: useDb ? politicians.rows.filter((row) => summaries.has(row.external_id)).length : summaries.size,
+      candidatesWithoutMatchedAssets: useDb
+        ? politicians.rows.filter((row) => !summaries.has(row.external_id)).length
+        : null,
+      durationMs: Date.now() - started,
+    };
+    if (options.reportPath) await writeJsonReport(options.reportPath, report);
+    console.log(JSON.stringify(report, null, 2));
+    return report;
+  }
+  if (coverage.truncated) throw new Error("Amostra truncada (--max-rows) não pode ser gravada como snapshot");
+  const client = await pool.connect();
+  const collectedAt = new Date().toISOString();
+  let saved = 0;
+  try {
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`tse-assets-${year}`]);
+    const matched = politicians.rows.filter((row) => summaries.has(row.external_id));
+    const allIds = politicians.rows.map((row) => row.id);
+    // Snapshot completo desta eleição substitui só o que este coletor gravou.
+    await client.query(
+      "DELETE FROM politician_assets WHERE asset_year = $1 AND politician_id = ANY($2::bigint[])",
+      [year, allIds],
+    );
+    await client.query(
+      `DELETE FROM politician_field_values
+        WHERE field_key = 'patrimonio_bens_detalhe'
+          AND split_part(source_url, '#', 1) = $1
+          AND politician_id = ANY($2::bigint[])`,
+      [sourceUrl, allIds],
+    );
+    for (let offset = 0; offset < matched.length; offset += 500) {
+      const batch = matched.slice(offset, offset + 500);
+      const totalValues: unknown[] = [];
+      const totalTuples = batch.map((row) => {
+        const index = totalValues.length;
+        const summary = summaries.get(row.external_id)!;
+        totalValues.push(row.id, year, summary.totalCents / 100, `${sourceUrl}#${row.external_id}`);
+        return `($${index + 1}::bigint, $${index + 2}::int, $${index + 3}::numeric, $${index + 4})`;
+      });
+      await client.query(
+        `INSERT INTO politician_assets (politician_id, asset_year, declared_total, source_url) VALUES ${totalTuples.join(",")}`,
+        totalValues,
+      );
+      const detailValues: unknown[] = [];
+      const detailTuples = batch.map((row) => {
+        const index = detailValues.length;
+        detailValues.push(
+          row.id,
+          JSON.stringify({ ...summaries.get(row.external_id), collectedAt, sourceUrl }),
+          `${sourceUrl}#${row.external_id}`,
+        );
+        return `($${index + 1}::bigint, 'patrimonio_bens_detalhe', $${index + 2}::jsonb, 'TSE — bens declarados', $${index + 3}, 'official', 'A', now(), now())`;
+      });
+      await client.query(
+        `INSERT INTO politician_field_values (politician_id, field_key, field_value_json, source_name, source_url, source_type, source_tier, collected_at, updated_at)
+         VALUES ${detailTuples.join(",")}
+         ON CONFLICT (politician_id, field_key, source_url) DO UPDATE SET field_value_json = EXCLUDED.field_value_json, collected_at = EXCLUDED.collected_at, updated_at = EXCLUDED.updated_at`,
+        detailValues,
+      );
+      saved += batch.length;
+    }
+    await client.query(
+      "INSERT INTO sync_state (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()",
+      [
+        `tse:assets:${year}`,
+        JSON.stringify({ status: "ok", collectedAt, sourceUrl, matched: saved, rowsRead, candidatesInDatabase: politicians.rows.length }),
+      ],
+    );
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+  await bumpCacheNamespaceVersion("politicians");
+  const report = {
+    kind: "tse-bens",
+    year,
+    dryRun: false,
+    truncated: false,
+    collectedAt,
+    sourceUrl,
+    partitions: files.map((file) => file.path),
+    rowsRead,
+    coverage,
+    candidatesInDatabase: politicians.rows.length,
+    candidatesWithAssets: saved,
+    candidatesWithoutMatchedAssets: politicians.rows.length - saved,
+    durationMs: Date.now() - started,
+  };
+  await mkdir("reports", { recursive: true });
+  await writeFile(options.reportPath ?? `reports/tse-assets-${year}.json`, JSON.stringify(report, null, 2));
+  console.log(JSON.stringify(report, null, 2));
+  return report;
+}
+
+if (process.argv[1]?.endsWith("importTseAssets.ts") && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const cli = parseBackfillCliArgs(process.argv.slice(2));
+  assertKnownFlags(cli, ["ano"], "importTseAssets.ts [ano|--ano=AAAA] [--dry-run] [--casar-com-banco] [--max-rows=N] [--report=path]");
+  importAssets(flagNumber(cli, "ano") ?? Number(cli.positional[0] || "2024"), {
+    dryRun: cli.dryRun,
+    matchWithDb: cli.flags["casar-com-banco"] === true,
+    maxRows: cli.maxRows,
+    reportPath: cli.reportPath,
+  })
+    .catch((error) => {
+      console.error("[TSE bens]", error.message);
+      process.exitCode = 1;
+    })
+    .finally(async () => {
+      await closePgPool();
+      await closeRedisClient();
+    });
+}

@@ -137,12 +137,12 @@ export async function syncFederalElectedOffices() {
             'Deputado Federal',
             'federal',
             'legislativo',
+            513,
             $1,
-            $1,
-            0,
-            'complete',
+            GREATEST(513 - $1, 0),
+            CASE WHEN $1 >= 513 THEN 'complete' ELSE 'partial' END,
             'camara_api',
-            'Sincronizado automaticamente da tabela politicians.',
+            'Meta constitucional fixa: 513 cadeiras. Cobertura menor que a meta é gap, não meta menor.',
             now()
           ),
           (
@@ -150,12 +150,12 @@ export async function syncFederalElectedOffices() {
             'Senador',
             'federal',
             'legislativo',
+            81,
             $2,
-            $2,
-            0,
-            'complete',
+            GREATEST(81 - $2, 0),
+            CASE WHEN $2 >= 81 THEN 'complete' ELSE 'partial' END,
             'senado_api',
-            'Sincronizado automaticamente da tabela politicians.',
+            'Meta constitucional fixa: 81 cadeiras (3 por UF). Cobertura menor que a meta é gap, não meta menor.',
             now()
           )
         ON CONFLICT (office_code)

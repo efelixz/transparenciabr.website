@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { DEFINITIONS, parseOfficialPoints } from "./sources";
 import { baselinePolicies, brazilDate, economicInputHash } from "./policies";
-import { validatePolicyDraft } from "./report";
+import { aiConfiguration, validatePolicyDraft } from "./report";
 import { economyChange } from "../../shared/economy";
 import type { EconomySeries } from "../../shared/economy";
 const series = (id: string, values: number[] = [4.5, 4.6]): EconomySeries => {
@@ -136,4 +136,13 @@ it("rejects AI proposals with invented numeric results or unknown policy identif
   expect(
     validatePolicyDraft({ proposals: [proposal] }, base)[0].cost,
   ).toContain("Não estimado");
+});
+
+it("reports AI configuration by variable name only, never by secret value", () => {
+  const none = aiConfiguration({} as NodeJS.ProcessEnv);
+  expect(none.configured).toBe(false);
+  expect(none.missingVariables).toEqual(["OPENROUTER_API_KEY", "GOOGLE_GEMINI_API_KEY"]);
+  const one = aiConfiguration({ OPENROUTER_API_KEY: "segredo-de-teste" } as NodeJS.ProcessEnv);
+  expect(one.configured).toBe(true);
+  expect(JSON.stringify(one)).not.toContain("segredo-de-teste");
 });

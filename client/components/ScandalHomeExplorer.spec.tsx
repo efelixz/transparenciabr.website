@@ -93,3 +93,22 @@ it("paginates results and returns to the first page when searching", async () =>
   expect(screen.getByRole("button", { name: "Próxima" })).toBeDisabled();
   expect(results.getByRole("link", { name: /Abrir rede/ })).toHaveAttribute("href", "/escandalos/registro-7?aba=graph");
 });
+
+it("deduplica registros repetidos antes de contar", async () => {
+  const item = { ...SAMPLE_SCANDAL, envolvidos: [] };
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+    ok: true,
+    json: async () => [item, { ...item }, { ...item, id: "outro-id" }],
+  }));
+  render(<MemoryRouter><ScandalHomeExplorer /></MemoryRouter>);
+  await screen.findAllByText(item.titulo);
+  expect(screen.getByText("Registros coletados").parentElement).toHaveTextContent("1");
+});
+
+it("erro de coleta mostra indisponível, nunca zero enganoso", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 503, json: async () => ({}) }));
+  render(<MemoryRouter><ScandalHomeExplorer /></MemoryRouter>);
+  expect(await screen.findByRole("alert")).toHaveTextContent(/Não foi possível carregar os registros/);
+  expect(screen.getByText("Registros coletados").parentElement).toHaveTextContent("Indisponível");
+  expect(screen.getByRole("button", { name: "Tentar novamente" })).toBeInTheDocument();
+});

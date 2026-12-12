@@ -4,6 +4,9 @@
 
 import { ProfileScoreResult, ScoreCalculationAudit } from "./scoring-types";
 
+const roundOrNull = (value: number | null | undefined) =>
+  value === null || value === undefined ? null : Math.round(value);
+
 type Database = any;
 
 // ============================================================================
@@ -42,9 +45,9 @@ export function saveProfileScore(
       Math.round(scoreResult.score_final),
       Math.round(scoreResult.score_final_bruto),
       Math.round(scoreResult.coverage_score),
-      Math.round(scoreResult.source_quality_score),
-      Math.round(scoreResult.evidence_score),
-      Math.round(scoreResult.integrity_risk_score),
+      roundOrNull(scoreResult.source_quality_score),
+      roundOrNull(scoreResult.evidence_score),
+      roundOrNull(scoreResult.integrity_risk_score),
       Math.round(scoreResult.score_confidence),
       scoreResult.score_band,
       scoreResult.confidence_band,
@@ -83,9 +86,9 @@ export function saveProfileScore(
       Math.round(scoreResult.score_final),
       Math.round(scoreResult.score_final_bruto),
       Math.round(scoreResult.coverage_score),
-      Math.round(scoreResult.source_quality_score),
-      Math.round(scoreResult.evidence_score),
-      Math.round(scoreResult.integrity_risk_score),
+      roundOrNull(scoreResult.source_quality_score),
+      roundOrNull(scoreResult.evidence_score),
+      roundOrNull(scoreResult.integrity_risk_score),
       Math.round(scoreResult.score_confidence),
       scoreResult.score_band,
       scoreResult.confidence_band,
@@ -213,9 +216,11 @@ export function getProfileScore(
       score_final: row.score_final || 0,
       score_final_bruto: row.score_final_bruto || 0,
       coverage_score: row.coverage_score || 0,
-      source_quality_score: row.source_quality_score || 0,
-      evidence_score: row.evidence_score || 0,
-      integrity_risk_score: row.integrity_risk_score || 0,
+      completeness_score: row.coverage_score || 0,
+      confirmation_score: null,
+      source_quality_score: row.source_quality_score ?? null,
+      evidence_score: row.evidence_score ?? null,
+      integrity_risk_score: row.integrity_risk_score ?? null,
       score_confidence: row.score_confidence || 0,
       score_band: row.score_band || "media",
       confidence_band: row.confidence_band || "media",
@@ -233,6 +238,11 @@ export function getProfileScore(
       },
       fields_total: 0,
       fields_with_data: 0,
+      missing_fields: [],
+      partial_fields: [],
+      integrity_records: [],
+      behavior_indicators: [],
+      collection_period: { earliest_collected_at: null, latest_collected_at: null, note: "" },
       last_calculation: row.score_calculated_at || "nunca",
     };
   } catch (error) {

@@ -5,11 +5,14 @@ import { getHealth } from "./routes/health";
 import { globalSearch } from "./routes/search";
 import { listNotifications } from "./routes/notifications";
 import { getOfficialProfileSnapshot } from "./routes/officialProfile";
+import { getPoliticianPublicSpending } from "./routes/publicSpending";
 import "dotenv/config";
 import cors from "cors";
 import express from "express";
 import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
+import { validateRedisConfig } from "./cache/redis";
+import { createRateLimitStore } from "./cache/redisRateLimitStore";
 import { requireAdmin, requireUser } from "./security/auth";
 import { handleDemo } from "./routes/demo";
 import { getExploreResults, getExploreSuggestions } from "./routes/explore";
@@ -23,7 +26,11 @@ import {
   getPoliticians,
   getPoliticianVotes,
   getPoliticianLegalEvents,
+  getPoliticianInitial,
+  getPoliticianSections,
 } from "./routes/politicians";
+import { handleCombustivelCidade } from "./local/combustivelRota";
+import { handleTransporteCidade } from "./local/transporte";
 import { getCurrentElectedOffices, getElectedOfficeCoverage } from "./routes/electedOffices";
 import {
   enrichSinglePolitician,
@@ -47,6 +54,14 @@ import {
   getScandalFeatureMetricsRoute,
 } from "./routes/scandals";
 import { getPlatformHealth, postReindexScandals, getScandalSearch, getScandalFeatureMetricsSnapshotRoute } from "./routes/platform";
+import { registerRodada1Routes } from "./rodada1/routes";
+import { createRodada2Router } from "./rodada2/routes";
+import { createRodada3Router } from "./rodada3";
+import { createPublicApiRouter, createVoteCardHandler } from "./rodada4";
+import { registerLista2Rodada1Routes } from "./lista2/rodada1/routes";
+import { registerLista2Rodada2Routes } from "./lista2/rodada2/routes";
+import { registerLista2Rodada3Routes } from "./lista2/rodada3";
+import { createLista2Rodada4Router } from "./lista2/rodada4";
 import {
   getCacheNamespaceVersionRoute,
   getInfraStatus,
@@ -80,12 +95,13 @@ function usePostgresOnlyMode() {
   return (process.env.DB_PROVIDER || "postgres") === "postgres" && (process.env.ALLOW_SQLITE_FALLBACK || "false") !== "true";
 }
 
-function validateProductionSecurityConfig() {
+export function validateProductionSecurityConfig() {
   if (process.env.NODE_ENV !== "production") return;
   const problems: string[] = [];
   if (!process.env.CPF_HASH_SECRET || process.env.CPF_HASH_SECRET.includes("change-this")) problems.push("CPF_HASH_SECRET");
   if (!process.env.DATABASE_URL && !process.env.POSTGRES_URL && (!process.env.POSTGRES_PASSWORD || process.env.POSTGRES_PASSWORD === "transbrasil")) problems.push("DATABASE_URL/POSTGRES_PASSWORD");
   if (process.env.NEO4J_ENABLED === "true" && (!process.env.NEO4J_PASSWORD || process.env.NEO4J_PASSWORD === "neo4j")) problems.push("NEO4J_PASSWORD");
+  for (const problem of validateRedisConfig()) problems.push(problem);
   if (problems.length > 0) throw new Error(`Configuração insegura de produção: ${problems.join(", ")}`);
 }
 
@@ -181,7 +197,7 @@ export function createServer() {
   });
   app.use(express.json({ limit: "100kb" }));
   app.use(express.urlencoded({ extended: false, limit: "100kb" }));
-  const authMutationLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: "draft-8", legacyHeaders: false });
+  const authMutationLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: "draft-8", legacyHeaders: false, store: createRateLimitStore("auth") });
   app.use("/api/auth", (req, res, next) => {
     if (req.method === "GET" || req.method === "HEAD") {
       next();
@@ -189,7 +205,7 @@ export function createServer() {
     }
     authMutationLimiter(req, res, next);
   });
-  app.use("/api", rateLimit({ windowMs: 60 * 1000, limit: 300, standardHeaders: "draft-8", legacyHeaders: false }));
+  app.use("/api", rateLimit({ windowMs: 60 * 1000, limit: 300, standardHeaders: "draft-8", legacyHeaders: false, store: createRateLimitStore("api") }));
   app.use("/api", (req, res, next) => {
     const administrative = /^\/(infra|dossier|backfill)(\/|$)/.test(req.path)
       || /^\/admin\/escandalos(\/|$)/.test(req.path)
@@ -244,6 +260,8 @@ export function createServer() {
   app.get("/api/admin/escandalos/revisao", listScandalReviewQueue);
   app.patch("/api/admin/escandalos/revisao/:id", updateScandalReview);
   app.get("/api/contratos", getPublicContracts);
+  app.get("/api/local/combustivel", handleCombustivelCidade);
+  app.get("/api/local/transporte", handleTransporteCidade);
   app.get("/api/supersalarios", getSupersalaries);
   app.post("/api/simulador", postSimulator);
   app.get("/api/fiscal/receita-base", getRevenueBaseline);
@@ -263,6 +281,9 @@ export function createServer() {
   app.get("/api/politicos/:slug/foto", getPoliticianPhoto);
   app.get("/api/politicos/:slug/votos", getPoliticianVotes);
   app.get("/api/politicos/:slug/alertas", getPoliticianLegalEvents);
+  app.get("/api/politicos/:slug/initial", getPoliticianInitial);
+  app.get("/api/politicos/:slug/sections", getPoliticianSections);
+  app.get("/api/politicos/:slug/gastos-publicos", getPoliticianPublicSpending);
   app.get("/api/politicos/:slug", getPoliticianDetail);
   
   // Rotas de escandalos e CPIs
@@ -286,6 +307,23 @@ export function createServer() {
   app.post("/api/dossier/enrich-all", enrichAllPoliticians);
   app.get("/api/dossier/field-status", getFieldFillingStatus);
   app.get("/api/dossier/attempts/:slug", getEnrichmentAttempts);
+
+  // 20 melhorias (rodadas 1-4): sem loaders/importadores ligados, as rotas
+  // respondem lacuna explícita em vez de dado inventado. Correção cidadã
+  // aguarda store Postgres + revisor; API pública aguarda datasets reais.
+  registerRodada1Routes(app);
+  app.use("/api", createRodada2Router());
+  app.use("/api/rodada3", createRodada3Router());
+  app.use("/api/publico/v1", createPublicApiRouter({ datasets: [] }));
+  app.get("/api/como-votou.svg", createVoteCardHandler(async () => null));
+
+  // Segunda lista de 20 melhorias (rodadas 1-4): sem loaders ligados, as
+  // leituras respondem lacuna explícita; simulação/cálculo puro funciona.
+  // Nenhum número chega ao cidadão antes de importação oficial + verificação.
+  registerLista2Rodada1Routes(app);
+  registerLista2Rodada2Routes(app);
+  registerLista2Rodada3Routes(app);
+  app.use("/api/lista2/rodada4", createLista2Rodada4Router());
 
   // Rotas de scoring de confiabilidade
   registerScoringRoutes(app);

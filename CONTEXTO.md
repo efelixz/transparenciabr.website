@@ -29,7 +29,7 @@ Princípios obrigatórios:
 Validação mais recente:
 
 - `pnpm typecheck`: aprovado;
-- `pnpm test`: 35 arquivos e 97 testes aprovados;
+- `pnpm test`: 56 arquivos e 211 testes aprovados (2026-12-12, após votações nominais, camada local SP e frente de confiança/clareza; matriz responsiva 143 combinações sem overflow — ver `docs/TESTES_RESPONSIVOS.md` e `docs/CHECKLIST_PUBLICACAO.md`);
 - `pnpm build`: frontend e backend aprovados;
 - `pnpm audit --prod --audit-level high`: nenhuma vulnerabilidade conhecida.
 
@@ -197,7 +197,6 @@ O schema está em `server/postgres/schema.sql`. As principais áreas são:
 
 ### Fase 1 — fundação
 
-- Tornar Redis obrigatório em produção.
 - Criar auditoria administrativa completa.
 - Consolidar RBAC com papéis granulares.
 - Completar recuperação e alteração de senha.
@@ -249,7 +248,7 @@ O schema está em `server/postgres/schema.sql`. As principais áreas são:
 ## 8. Problemas conhecidos
 
 1. **Scheduler possivelmente não iniciado:** `server/postgres/scheduler.ts` define jobs, mas não há importação evidente no servidor principal. Confirmar se é processo separado ou integrar com segurança.
-2. **Redis ainda opcional:** o fallback local não é suficiente para múltiplas instâncias em produção.
+2. **Redis obrigatório em produção implementado em 2026-12-12:** startup do servidor e do worker recusa sem `REDIS_ENABLED=true`, URL explícita e autenticação; rate limit e bloqueio de login usam Redis de forma compartilhada e fail-closed em produção; health expõe estado do Redis sem vazar conexão. Falta configurar o ambiente de produção e validar com Redis real no CI ou staging.
 3. **Bearer temporário:** clientes antigos ainda podem usar Authorization Bearer; remover após período de migração.
 4. **CPF legado:** a coluna antiga ainda existe até a migração ser executada e validada.
 5. **Admin ainda básico:** falta RBAC granular e trilha de auditoria.
@@ -262,26 +261,7 @@ O schema está em `server/postgres/schema.sql`. As principais áreas são:
 
 ## 9. Próximo passo exato
 
-Implementar a Fase 1, item “Redis obrigatório em produção”.
-
-### Arquivos a alterar
-
-- `server/index.ts`: falhar no startup de produção quando `REDIS_ENABLED` não for `true`.
-- `server/cache/redis.ts`: validar `REDIS_URL`, autenticação e conexão inicial.
-- `server/routes/health.ts`: retornar Redis como dependência obrigatória em produção.
-- `.env.example`: documentar `REDIS_ENABLED=true`, `REDIS_URL` e segredo necessário.
-- `docker-compose.yml`: adicionar serviço Redis local com volume e senha de desenvolvimento.
-- `.github/workflows/ci.yml`: iniciar Redis no job de integração.
-- `server/security/auth.spec.ts` e testes de health: cobrir Redis ausente, disponível e indisponível.
-- `docs/ROADMAP_MELHORIAS.md`: marcar o item somente após validação.
-
-### Critérios de aceitação
-
-- Em produção, o servidor não inicia sem Redis configurado.
-- Bloqueio de login e rate limit funcionam entre duas instâncias.
-- Health check retorna falha clara quando Redis obrigatório está indisponível.
-- Desenvolvimento local continua documentado e reproduzível.
-- Typecheck, testes, build e CI permanecem aprovados.
+Redis obrigatório em produção foi implementado em 2026-12-12. A prioridade seguinte é cobertura de dados para voto consciente, conforme `docs/COBERTURA_DADOS_VOTO_CONSCIENTE.md`, começando por votações nominais diárias ligadas a matéria e político. Depois, auditoria administrativa e RBAC granular.
 
 Depois disso, seguir para auditoria administrativa e RBAC granular.
 

@@ -112,6 +112,13 @@ export interface PoliticianMandate {
   inicio: string | null;
   fim: string | null;
   status: string;
+  /** Fonte oficial do cargo/período (Executivo, TSE, mesas das casas). */
+  fonteNome?: string | null;
+  fonteUrl?: string | null;
+  coletadoEm?: string | null;
+  eleicaoAno?: number | null;
+  /** Limitação honesta, ex.: eleito sem exercício atual confirmado. */
+  observacao?: string | null;
 }
 
 export interface PoliticianSection {
@@ -209,6 +216,8 @@ export interface PoliticianListItem {
   nivelRisco: string;
   ideologiaEstimada: string;
   resumo: string;
+  /** Cargos em exercício confirmados por fonte oficial atual. */
+  cargosAtuais?: string[];
 }
 
 export interface PoliticianListMeta {
@@ -296,8 +305,28 @@ export interface PoliticianEntityResolutionResponse {
   fonte_principal: string | null;
   fontes_secundarias: string[];
   confidence: number;
-  metodo: "exata" | "alias" | "fonte_oficial" | "multifonte";
+  /**
+   * exata/alias só com vínculo verificado. parcial = nome parecido
+   * (confiança baixa, conferir); ambigua = vários candidatos, slug null;
+   * nao_encontrada = sem registro correspondente.
+   */
+  metodo:
+    | "exata"
+    | "alias"
+    | "parcial"
+    | "ambigua"
+    | "nao_encontrada"
+    | "fonte_oficial"
+    | "multifonte";
   slug: string | null;
+  aviso?: string | null;
+  candidatos?: Array<{
+    slug: string;
+    nome: string | null;
+    cargo: string | null;
+    confidence: number;
+    metodo: "exata" | "alias" | "parcial";
+  }>;
 }
 
 export interface ElectedOfficeCoverageItem {
@@ -396,6 +425,45 @@ export interface LegislativeVoteSummary {
   } | null;
 }
 
+/** Um voto nominal importado da fonte oficial (como cada parlamentar votou). */
+export interface LegislativeNominalVote {
+  nome: string;
+  partido: string | null;
+  uf: string | null;
+  /** Código normalizado: SIM, NAO, ABSTENCAO, OBSTRUCAO, AUSENTE, ... */
+  escolhaCodigo: string;
+  /** Rótulo em linguagem simples ("Sim", "Não", "Abstenção", ...). */
+  escolha: string;
+  /** Rótulo bruto exatamente como a fonte publicou. */
+  rotuloFonte: string | null;
+  /** Só quando a fonte declara; null = não informado (nunca inferido). */
+  presenca: "presente" | "ausente" | null;
+  politicoSlug: string | null;
+}
+
+export interface LegislativeNominalVoting {
+  votacaoId: string;
+  descricao: string | null;
+  resultado: string | null;
+  orgao: string | null;
+  dataHora: string | null;
+  fonteUrl: string | null;
+  coletadoEm: string | null;
+  placar: Record<string, number>;
+  votos: LegislativeNominalVote[];
+}
+
+export interface LegislativeNominalVotesCoverage {
+  /** ok = há votos importados; vazio = nada importado ainda; indisponivel = consulta falhou. */
+  estado: "ok" | "vazio" | "indisponivel";
+  totalVotacoes: number;
+  totalVotos: number;
+  periodoInicio: string | null;
+  periodoFim: string | null;
+  ultimaColeta: string | null;
+  observacao: string;
+}
+
 export interface LegislativeMatterListItem {
   id: string;
   fonte: LegislativeSourceReference;
@@ -432,6 +500,8 @@ export interface LegislativeMatterListItem {
 }
 
 export interface LegislativeMatterDetail extends LegislativeMatterListItem {
+  votacoesNominais?: LegislativeNominalVoting[];
+  coberturaVotosNominais?: LegislativeNominalVotesCoverage;
   cronologia: LegislativeEvent[];
   agendaRelacionada: LegislativeAgendaItem[];
   transparencia: {
@@ -482,6 +552,11 @@ export interface LegislativeAggregates {
   distribuicaoPorTipo: Array<{ label: string; total: number }>;
   distribuicaoPorStatus: Array<{ label: string; total: number }>;
   ultimasAtualizacoes: LegislativeMatterListItem[];
+  /** Cobertura dos votos nominais importados (não confundir com total de matérias). */
+  coberturaVotosNominais?: LegislativeNominalVotesCoverage & {
+    materiasComVotos: number;
+    porCasa: Array<{ casa: LegislativeHouse; votacoes: number; votos: number; ultimaColeta: string | null }>;
+  };
 }
 
 export interface LegislativeListResponse {
@@ -688,6 +763,11 @@ export interface ScandalEntity {
   fatosConfirmados?: string[];
   pontosEmDisputa?: string[];
   observacaoJuridica?: string | null;
+  /** Status processual por pessoa (citado ≠ investigado ≠ denunciado ≠ condenado). */
+  statusProcessual?: ScandalPersonStatus;
+  statusProcessualData?: string | null;
+  /** Contraditório/resposta da defesa, quando registrado. */
+  contraditorio?: string | null;
 }
 
 export interface ScandalDocument {
@@ -708,6 +788,11 @@ export interface ScandalDocument {
   textoExplicado?: string | null;
   versaoOriginal?: string | null;
   versaoExplicada?: string | null;
+  /** true só para documento primário oficial; notícia é descoberta/repercussão. */
+  documentoPrimario?: boolean;
+  dataColeta?: string | null;
+  /** Trecho/afirmação que o documento sustenta (nunca além dele). */
+  sustenta?: string | null;
 }
 
 export interface ScandalMoneyFlowStep {
@@ -865,4 +950,131 @@ export interface ExploreSuggestionsResponse {
     updatedAt: string | null;
     sources: ExploreSyncSource[];
   };
+}
+
+/**
+ * Modelo de dossiê curado de escândalo (docs/DOSSIES_BANCO_MASTER_INSS.md).
+ *
+ * Regras que o modelo impõe por construção:
+ * - monitoramento NÃO é acusação; ninguém é acusado sem documento primário;
+ * - citado / investigado / indiciado / denunciado / réu / condenado são
+ *   estados distintos, sempre por pessoa e sempre com o documento que o
+ *   sustenta (documentIds apontando para documento primário oficial);
+ * - contraditório é obrigatório: resposta da defesa ou registro datado da
+ *   tentativa de contato;
+ * - sair de "monitoramento/em curadoria" para "dossiê confirmado" exige
+ *   revisão dupla (quem monta não aprova).
+ */
+export type ScandalPersonStatus =
+  | "citado"
+  | "investigado"
+  | "indiciado"
+  | "denunciado"
+  | "reu"
+  | "condenado"
+  | "absolvido"
+  | "anulado"
+  | "arquivado"
+  | "nao_informado";
+
+export type ScandalDossierReviewStatus =
+  | "monitoramento"
+  | "em_curadoria"
+  | "aguardando_revisao_dupla"
+  | "dossie_confirmado"
+  | "historico_em_curadoria";
+
+export interface ScandalPrimaryDocument {
+  id: string;
+  titulo: string;
+  /** Órgão emissor (Banco Central, PF, MPF/PGR, STF, CGU, INSS, Congresso…). */
+  orgao: string;
+  tipo:
+    | "ato_administrativo"
+    | "nota_oficial"
+    | "relatorio_auditoria"
+    | "decisao_judicial"
+    | "denuncia"
+    | "relatorio_policial"
+    | "acordo_homologado"
+    | "documento_parlamentar"
+    | "comunicado_mercado"
+    | "outro_oficial";
+  /** Data do fato/documento (ISO yyyy-mm-dd). Nunca a data de coleta. */
+  data: string;
+  url: string;
+  /** Data em que a curadoria acessou a fonte (ISO yyyy-mm-dd). */
+  dataColeta: string;
+  /** O que este documento sustenta — e só isso. */
+  sustenta: string;
+  /** Limite honesto: o que o documento NÃO prova. */
+  naoProva?: string;
+  /** false = repercussão/defesa via imprensa; não sustenta vínculo sozinho. */
+  primario: boolean;
+}
+
+export interface ScandalContradictory {
+  /** Nome da pessoa/empresa à qual a resposta se refere. */
+  referenteA: string;
+  tipo: "resposta_defesa" | "nota_oficial_do_citado" | "tentativa_de_contato" | "sem_resposta_registrada";
+  texto: string;
+  data: string;
+  fonteUrl?: string;
+  /** true quando a fonte é imprensa reproduzindo a defesa (rotular). */
+  viaImprensa?: boolean;
+}
+
+export interface ScandalCuratedPerson {
+  nome: string;
+  tipo: "pessoa" | "empresa" | "orgao";
+  papelDocumentado: string;
+  status: ScandalPersonStatus;
+  /** Data do status (ISO), quando o documento a informa. */
+  statusData?: string;
+  /** IDs de ScandalPrimaryDocument que sustentam papel + status. */
+  documentIds: string[];
+  observacao?: string;
+}
+
+export interface ScandalCuratedTimelineEvent {
+  data: string;
+  titulo: string;
+  descricao: string;
+  /** Todo marco precisa de documento; sem documento, não entra na linha do tempo. */
+  documentId: string;
+}
+
+export interface ScandalReviewChecklist {
+  autor: string | null;
+  autorData: string | null;
+  /** Segundo revisor: obrigatoriamente diferente do autor. */
+  revisor: string | null;
+  revisorData: string | null;
+  itens: {
+    documentoPrimarioConferido: boolean;
+    vinculoPessoaDocumentoConferido: boolean;
+    statusPorPessoaConferido: boolean;
+    contraditorioRegistrado: boolean;
+    presuncaoInocenciaVisivel: boolean;
+    rotulosSemAcusacaoIndevida: boolean;
+  };
+}
+
+export interface CuratedScandalDossier {
+  id: string;
+  titulo: string;
+  tema: string;
+  reviewStatus: ScandalDossierReviewStatus;
+  /** false enquanto não passar na revisão dupla — não publicar como dossiê. */
+  publicavelComoDossie: boolean;
+  presuncaoInocencia: string;
+  resumoDocumentado: string;
+  documentos: ScandalPrimaryDocument[];
+  pessoas: ScandalCuratedPerson[];
+  linhaDoTempo: ScandalCuratedTimelineEvent[];
+  contraditorio: ScandalContradictory[];
+  /** O que ainda falta para virar dossiê confirmado (gap explícito). */
+  lacunas: string[];
+  revisao: ScandalReviewChecklist;
+  ultimaCuradoria: string;
 }

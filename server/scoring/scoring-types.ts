@@ -1,6 +1,8 @@
 /**
  * Tipos e interfaces para o sistema de Score de Confiabilidade
- * Versão v1.0.0 - Sistema determinístico, auditável e reproduzível
+ * Versão v2.0.0 - dois indicadores separados (completude da coleta e
+ * confirmação), integridade fora da nota como lista factual.
+ * Determinístico, auditável e reproduzível.
  */
 
 // ============================================================================
@@ -93,6 +95,8 @@ export interface ProfileField {
   is_critical: boolean; // se é campo crítico obrigatório
   is_integrity_field: boolean; // se é campo de integridade/risco
   sources?: FieldSource[];
+  /** Período de referência do dado, quando a coleta o registra (ex.: "2025", "2023-2026"). */
+  reference_period?: string;
 }
 
 export interface FieldSource {
@@ -129,10 +133,22 @@ export interface CoverageScoreBreakdown {
   fields_count: number;
   fields_filled: number;
   fields_partial: number;
+  /** Campos sem dado coletado, nomeados (ausência de coleta, não do fato). */
+  missing_fields: string[];
+  partial_fields: string[];
+}
+
+export interface ConfirmationBreakdown {
+  /** null quando nenhum campo tem dado: sem o que confirmar, não é zero. */
+  score: number | null; // 0-100, média ponderada sobre campos com dado
+  fields_considered: number; // campos com dado (cada um contado uma vez)
+  fields_without_source: number; // com dado mas sem fonte registrada
+  best_source_by_field: Record<string, string | null>;
 }
 
 export interface SourceQualityBreakdown {
-  score: number; // 0-100
+  /** Melhor fonte de cada campo com dado; null se nenhum campo tem dado. */
+  score: number | null; // 0-100
   weak_source_ratio: number; // 0-1
   penalty_applied: number; // -10, -18, ou 0
   sources_by_type: Record<SourceType, number>;
@@ -140,17 +156,59 @@ export interface SourceQualityBreakdown {
 }
 
 export interface EvidenceBreakdown {
-  score: number; // 0-100
-  confirmation_by_field: Map<string, number>;
+  /** Status de confirmação sobre campos com dado; null se nenhum tem dado. */
+  score: number | null; // 0-100
+  confirmation_by_field: Record<string, number>;
   cross_confirmed_count: number;
   official_confirmed_count: number;
 }
 
+/**
+ * @deprecated v2: integridade não gera subscore. Mantido só para o formato
+ * legado da auditoria; `score` é sempre null e alert_count é a contagem de
+ * registros factuais em `integrity_records`.
+ */
 export interface IntegrityRiskBreakdown {
-  score: number; // 0-100
-  critical_fields: Record<string, number>; // field_key -> subscore (0-100)
+  score: number | null;
+  critical_fields: Record<string, number>;
   alert_count: number;
-  alert_density: number; // 0-1
+  alert_density: number; // registros / campos de integridade avaliados
+}
+
+/** Registro factual relacionado a integridade — sem juízo, sem subscore. */
+export interface IntegrityRecord {
+  field_key: string;
+  field_label: string;
+  /** Status da coleta do campo (available/partial/...), não status jurídico. */
+  collection_status: FieldStatus;
+  /**
+   * Status processual apenas quando a coleta o registra explicitamente
+   * (ex.: monitoramento, investigação, condenação são coisas distintas).
+   * null = não classificado na coleta; nunca inferido por palavra-chave.
+   */
+  procedural_status: string | null;
+  source_name: string | null;
+  source_url: string | null;
+  collected_at: string | null;
+}
+
+/** Indicador de comportamento exibido à parte, nunca somado aos indicadores. */
+export interface BehaviorIndicator {
+  key: "presenca_plenario" | "votacoes" | "gastos";
+  label: string;
+  value: number;
+  unit: string;
+  source_name: string | null;
+  source_url: string | null;
+  /** Período de referência registrado na coleta; null = não informado. */
+  reference_period: string | null;
+  collected_at: string | null;
+}
+
+export interface CollectionPeriod {
+  earliest_collected_at: string | null;
+  latest_collected_at: string | null;
+  note: string;
 }
 
 // ============================================================================
@@ -175,36 +233,45 @@ export interface PenaltiesAndBonus {
 }
 
 export interface ProfileScoreResult {
-  // Scores componentes
-  coverage_score: number; // 0-100
-  source_quality_score: number; // 0-100
-  evidence_score: number; // 0-100
-  integrity_risk_score: number; // 0-100
+  // Indicadores públicos v2 (separados, não somados na interface)
+  completeness_score: number; // 0-100, completude da coleta
+  confirmation_score: number | null; // 0-100 sobre campos com dado; null sem dado
 
-  // Score final
-  score_final_bruto: number; // antes de penalidades, bônus e teto
-  score_final: number; // 0-100, score final real exibido
+  // Componentes legados (compatibilidade de API/banco)
+  coverage_score: number; // = completeness_score
+  source_quality_score: number | null; // metade "melhor fonte" da confirmação
+  evidence_score: number | null; // metade "status" da confirmação
+  /** @deprecated v2: integridade fora da nota; sempre null. */
+  integrity_risk_score: number | null;
 
-  // Confiança da nota
+  // Composto legado de compatibilidade (não é o destaque público):
+  // média completude/confirmação, menos penalidades, teto por cobertura
+  // aplicado por último, sem bônus. bruto = antes de penalidades e teto.
+  score_final_bruto: number;
+  score_final: number; // 0-100
+
+  // Confiança da leitura = menor entre completude e confirmação (0 se sem dado)
   score_confidence: number; // 0-100
 
-  // Bandas/classificações
-  score_band: ScoreBand; // baixa (0-39), media (40-69), alta (70-100)
+  score_band: ScoreBand; // faixa da completude: baixa (0-39), media (40-69), alta (70-100)
   confidence_band: ScoreBand;
   score_label: ScoreLabel;
 
-  // Informações operacionais
   critical_missing_count: number;
   partial_count: number;
   fields_total: number;
   fields_with_data: number;
+  missing_fields: string[];
+  partial_fields: string[];
 
-  // Auditoria detalhada
+  integrity_records: IntegrityRecord[];
+  behavior_indicators: BehaviorIndicator[];
+  collection_period: CollectionPeriod;
+
   cap: ProfileScoreCap;
   penalties_and_bonus: PenaltiesAndBonus;
 
-  // Identificação e timestamp
-  calculation_version: string; // ex: v1.0.0
+  calculation_version: string; // ex: v2.0.0
   calculated_at: string; // ISO timestamp
 }
 
@@ -217,8 +284,12 @@ export interface ScoreCalculationAudit {
 
   // Breakdown completo
   coverage_breakdown: CoverageScoreBreakdown;
+  confirmation_breakdown: ConfirmationBreakdown;
   source_quality_breakdown: SourceQualityBreakdown;
   evidence_breakdown: EvidenceBreakdown;
+  integrity_records: IntegrityRecord[];
+  behavior_indicators: BehaviorIndicator[];
+  /** @deprecated formato legado; score sempre null na v2. */
   integrity_risk_breakdown: IntegrityRiskBreakdown;
 
   // Campos analisados
@@ -259,17 +330,10 @@ export interface ScoreCalculationAudit {
 
 export interface ScoreConfiguration {
   version: string;
+  /** Pesos apenas do composto legado score_final (somam 1). */
   weights: {
-    coverage_score: number; // 0.30
-    source_quality_score: number; // 0.25
-    evidence_score: number; // 0.20
-    integrity_risk_score: number; // 0.25
-  };
-
-  score_confidence_weights: {
-    coverage: number; // 0.45
-    source_quality: number; // 0.30
-    evidence: number; // 0.25
+    completeness_score: number; // 0.5
+    confirmation_score: number; // 0.5
   };
 
   caps: {
@@ -284,11 +348,6 @@ export interface ScoreConfiguration {
     partial_per_field: number; // 0.8
   };
 
-  weak_source_thresholds: {
-    moderate_penalty: number; // 0.40 -> -10
-    severe_penalty: number; // 0.70 -> -18
-  };
-
   custom_field_weights?: Record<string, number>;
   critical_field_list?: string[];
   integrity_field_list?: string[];
@@ -300,6 +359,10 @@ export interface ScoreConfiguration {
 
 export interface ProfileScoreSummary {
   politician_slug: string;
+  completeness_score: number;
+  confirmation_score: number | null;
+  integrity_records: IntegrityRecord[];
+  behavior_indicators: BehaviorIndicator[];
   score_final: number;
   score_band: ScoreBand;
   score_confidence: number;

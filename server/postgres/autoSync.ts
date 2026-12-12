@@ -3,6 +3,7 @@ import { getPgPool } from "./client";
 import { bumpCacheNamespaceVersion } from "../cache/redis";
 import { importFederalPoliticians } from "./importFederalPoliticians";
 import { syncFederalElectedOffices } from "./syncFederalElectedOffices";
+import { importExecutiveOffices } from "./importExecutiveOffices";
 import { importFederalLegislative } from "./importFederalLegislative";
 import { importFederalVotes } from "./importFederalVotes";
 import { importPncpContracts } from "./importPncpData";
@@ -131,9 +132,25 @@ export async function runAutoSyncCycle(
     const steps: StepResult[] = [];
 
     steps.push(await runStep("federal_politicians", () => importFederalPoliticians()));
+    // Executivo em exercício (presidente/vice/ministros do Planalto): leve e
+    // diário. TSE eleitos, ex-presidentes e mesas são importação manual/
+    // semanal documentada em docs/CARGOS_EXECUTIVO.md (mesas do Senado
+    // consultam cargo a cargo; TSE baixa o ZIP completo).
+    steps.push(
+      await runStep("executive_offices_planalto", () =>
+        importExecutiveOffices({ tseYears: [], exPresidentes: false, mesas: false }),
+      ),
+    );
     steps.push(await runStep("elected_offices", () => syncFederalElectedOffices()));
     steps.push(await runStep("federal_legislative", () => importFederalLegislative()));
-    steps.push(await runStep("federal_votes", () => importFederalVotes(config.votesLimit)));
+    // Votações nominais: janela diária com sobreposição de 7 dias (registros
+    // tardios entram na rodada seguinte; a gravação é idempotente).
+    // AUTO_SYNC_VOTES_LIMIT é o teto de votações por casa nesta rodada.
+    steps.push(
+      await runStep("federal_votes", () =>
+        importFederalVotes({ days: 7, maxVotingsPerHouse: Math.max(config.votesLimit, 500) }),
+      ),
+    );
 
     const pncpStart = reason === "bootstrap" ? isoDateSaoPaulo(3) : isoDateSaoPaulo(1);
     const pncpEnd = isoDateSaoPaulo(0);

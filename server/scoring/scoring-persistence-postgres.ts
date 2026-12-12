@@ -1,5 +1,9 @@
 import { getPgPool } from "../postgres/client";
 import { ProfileScoreResult, ScoreCalculationAudit } from "./scoring-types";
+import { DEFAULT_SCORE_CONFIG } from "./scoring-config";
+
+const roundOrNull = (value: number | null | undefined) =>
+  value === null || value === undefined ? null : Math.round(value);
 
 export async function saveProfileScorePg(
   slugPolitician: string,
@@ -63,9 +67,9 @@ export async function saveProfileScorePg(
         Math.round(scoreResult.score_final),
         Math.round(scoreResult.score_final_bruto),
         Math.round(scoreResult.coverage_score),
-        Math.round(scoreResult.source_quality_score),
-        Math.round(scoreResult.evidence_score),
-        Math.round(scoreResult.integrity_risk_score),
+        roundOrNull(scoreResult.source_quality_score),
+        roundOrNull(scoreResult.evidence_score),
+        roundOrNull(scoreResult.integrity_risk_score),
         Math.round(scoreResult.score_confidence),
         scoreResult.score_band,
         scoreResult.confidence_band,
@@ -132,9 +136,9 @@ export async function saveProfileScorePg(
         Math.round(scoreResult.score_final),
         Math.round(scoreResult.score_final_bruto),
         Math.round(scoreResult.coverage_score),
-        Math.round(scoreResult.source_quality_score),
-        Math.round(scoreResult.evidence_score),
-        Math.round(scoreResult.integrity_risk_score),
+        roundOrNull(scoreResult.source_quality_score),
+        roundOrNull(scoreResult.evidence_score),
+        roundOrNull(scoreResult.integrity_risk_score),
         Math.round(scoreResult.score_confidence),
         scoreResult.score_band,
         scoreResult.confidence_band,
@@ -266,14 +270,24 @@ export async function getProfileScorePg(slugPolitician: string) {
     return null;
   }
 
+  // Extras v2 (confirmação, registros, comportamento, teto/penalidades) vivem
+  // no JSON de auditoria do histórico — sem coluna nova, histórico preservado.
+  const audit = await getScoreAuditPg(slugPolitician).catch(() => null);
+  const auditResult =
+    audit && audit.score_result?.calculation_version === (row.score_calculation_version || "v1.0.0")
+      ? audit.score_result
+      : null;
+
   return {
     slug: row.slug,
+    completeness_score: auditResult?.completeness_score ?? Number(row.coverage_score || 0),
+    confirmation_score: auditResult?.confirmation_score ?? null,
     score_final: Number(row.score_final || 0),
     score_final_bruto: Number(row.score_final_bruto || 0),
     coverage_score: Number(row.coverage_score || 0),
-    source_quality_score: Number(row.source_quality_score || 0),
-    evidence_score: Number(row.evidence_score || 0),
-    integrity_risk_score: Number(row.integrity_risk_score || 0),
+    source_quality_score: row.source_quality_score === null ? null : Number(row.source_quality_score),
+    evidence_score: row.evidence_score === null ? null : Number(row.evidence_score),
+    integrity_risk_score: row.integrity_risk_score === null ? null : Number(row.integrity_risk_score),
     score_confidence: Number(row.score_confidence || 0),
     score_band: row.score_band || "media",
     confidence_band: row.confidence_band || "media",
@@ -282,15 +296,24 @@ export async function getProfileScorePg(slugPolitician: string) {
     partial_count: Number(row.partial_count || 0),
     calculation_version: row.score_calculation_version || "v1.0.0",
     calculated_at: row.score_calculated_at || new Date().toISOString(),
-    cap: { cap_applied: false, cap_reason: null, cap_value: 100 },
-    penalties_and_bonus: {
+    cap: auditResult?.cap ?? { cap_applied: false, cap_reason: null, cap_value: 100 },
+    penalties_and_bonus: auditResult?.penalties_and_bonus ?? {
       critical_missing_penalty: 0,
       partial_penalty: 0,
       official_bonus: 0,
       total_adjustments: 0,
     },
-    fields_total: 0,
-    fields_with_data: 0,
+    fields_total: auditResult?.fields_total ?? 0,
+    fields_with_data: auditResult?.fields_with_data ?? 0,
+    missing_fields: auditResult?.missing_fields ?? [],
+    partial_fields: auditResult?.partial_fields ?? [],
+    integrity_records: auditResult?.integrity_records ?? [],
+    behavior_indicators: auditResult?.behavior_indicators ?? [],
+    collection_period: auditResult?.collection_period ?? {
+      earliest_collected_at: null,
+      latest_collected_at: null,
+      note: "Período de coleta não registrado neste cálculo.",
+    },
     last_calculation: row.score_calculated_at || "nunca",
   };
 }
@@ -384,6 +407,22 @@ export async function listPoliticiansWithoutScorePg(limit = 100) {
       LIMIT $1
     `,
     [Math.min(Math.max(limit, 1), 500)],
+  );
+  return result.rows;
+}
+
+/** Perfis com score de versão anterior à atual (recálculo em lote pós-deploy). */
+export async function listPoliticiansWithOutdatedScorePg(limit = 100) {
+  const pool = getPgPool();
+  const result = await pool.query<{ slug: string; display_name: string }>(
+    `
+      SELECT slug, display_name
+      FROM politicians
+      WHERE score_final IS NOT NULL
+        AND COALESCE(score_calculation_version, '') <> $1
+      LIMIT $2
+    `,
+    [DEFAULT_SCORE_CONFIG.version, Math.min(Math.max(limit, 1), 500)],
   );
   return result.rows;
 }

@@ -1,10 +1,12 @@
+import { formatDateTimeBR, formatDateBR, humanizeLabel, labelCasa } from "@/lib/format";
 import OfficialActivityPanel from "@/components/OfficialActivityPanel";
+import GastosPublicos from "@/components/GastosPublicos";
 import ProfileEvidenceReview from "@/components/ProfileEvidenceReview";
 import { maskedCpf, publicSourceUrl } from "@shared/profile-evidence";
 import Header from "@/components/Header";
 import ScoringCard from "@/components/ScoringCard";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { Info, LogOut, CheckCircle, ExternalLink, Calendar, MapPin, Share2, AlertCircle, Network } from "lucide-react";
 import { EngagementPanel } from "@/components/EngagementPanel";
 import { ConnectionGraph } from "@/components/ConnectionGraph";
@@ -74,17 +76,85 @@ function politicianPlaceholder(name: string) {
   )}`;
 }
 
-function isPendingValue(v: string | null | undefined) {
+export function isPendingValue(v: string | null | undefined) {
   if (!v) return true;
-  const normalized = v.toLowerCase().trim();
+  // A API mistura placeholders com e sem acento ("Nao informado na base
+  // integrada", "Não divulgado..."); normalizar antes de comparar para não
+  // exibir placeholder como se fosse dado real.
+  const normalized = v
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
   return (
     normalized === "pendente" ||
     normalized === "vinculado" ||
-    normalized === "nao informado" ||
     normalized === "nao ha" ||
+    normalized.startsWith("nao informad") ||
+    normalized.startsWith("nao divulgad") ||
+    normalized.startsWith("nao integrad") ||
+    normalized.startsWith("dados nao disponiveis") ||
     normalized.startsWith("em triagem") ||
     normalized.startsWith("em coleta")
   );
+}
+
+/** Região fixa por UF (geografia, não inferência): usada só quando a API não traz `regiao`. */
+const REGION_BY_UF: Record<string, string> = {
+  AC: "Norte", AP: "Norte", AM: "Norte", PA: "Norte", RO: "Norte", RR: "Norte", TO: "Norte",
+  AL: "Nordeste", BA: "Nordeste", CE: "Nordeste", MA: "Nordeste", PB: "Nordeste",
+  PE: "Nordeste", PI: "Nordeste", RN: "Nordeste", SE: "Nordeste",
+  DF: "Centro-Oeste", GO: "Centro-Oeste", MT: "Centro-Oeste", MS: "Centro-Oeste",
+  ES: "Sudeste", MG: "Sudeste", RJ: "Sudeste", SP: "Sudeste",
+  PR: "Sul", RS: "Sul", SC: "Sul",
+};
+
+export function regionFromUf(uf: string | null | undefined): string | null {
+  if (!uf) return null;
+  return REGION_BY_UF[uf.trim().toUpperCase()] ?? null;
+}
+
+/** Idade derivada da data de nascimento quando a API não traz `idade`. */
+export function deriveAge(
+  idade: number | null | undefined,
+  dataNascimento: string | null | undefined,
+  hoje = new Date(),
+): number | null {
+  if (typeof idade === "number" && Number.isFinite(idade)) return idade;
+  if (!dataNascimento) return null;
+  const nascimento = new Date(`${String(dataNascimento).slice(0, 10)}T12:00:00`);
+  if (Number.isNaN(nascimento.getTime())) return null;
+  let anos = hoje.getFullYear() - nascimento.getFullYear();
+  const aniversarioPassou =
+    hoje.getMonth() > nascimento.getMonth() ||
+    (hoje.getMonth() === nascimento.getMonth() && hoje.getDate() >= nascimento.getDate());
+  if (!aniversarioPassou) anos -= 1;
+  return anos >= 0 && anos <= 130 ? anos : null;
+}
+
+/**
+ * A API preenche `redesSociais` com e-mail (mailto:) e ficha oficial
+ * (dados abertos da Câmara/Senado), que não são redes sociais. Só URL
+ * http(s) fora dos domínios oficiais conta como rede social.
+ */
+export function isSocialProfileUrl(url: string | null | undefined): boolean {
+  if (!url || !/^https?:\/\//i.test(url)) return false;
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    return !(
+      host.endsWith("camara.leg.br") ||
+      host.endsWith("senado.leg.br") ||
+      host.endsWith("tse.jus.br") ||
+      host.endsWith("gov.br")
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** Valor de item de seção para exibição: códigos crus viram rótulo legível. */
+export function displaySectionValue(value: string): string {
+  return /^[a-z]+(_[a-z]+)+$/.test(value.trim()) ? humanizeLabel(value) : value;
 }
 
 function confiabilidadeColor(level: string | null | undefined) {
@@ -107,7 +177,10 @@ function renderSectionItem(item: SectionItem, key: string, dense = false) {
     item.value !== null &&
     item.value !== undefined &&
     !isPendingValue(String(item.value));
-  const isPending = !hasRealValue;
+  // Item só com descrição real (ex.: filiação, histórico) é dado coletado,
+  // não pendência — antes ele era escondido como "em triagem".
+  const hasRealDescription = Boolean(item.descricao) && !isPendingValue(item.descricao);
+  const isPending = !hasRealValue && !hasRealDescription;
 
   const inner = (
     <div
@@ -122,7 +195,7 @@ function renderSectionItem(item: SectionItem, key: string, dense = false) {
       </p>
 
       {hasRealValue ? (
-        <p className="mt-1.5 text-xl font-semibold text-foreground">{String(item.value)}</p>
+        <p className="mt-1.5 text-xl font-semibold text-foreground">{displaySectionValue(String(item.value))}</p>
       ) : null}
 
       {item.descricao ? (
@@ -152,11 +225,13 @@ function renderSectionItem(item: SectionItem, key: string, dense = false) {
   return <div key={key}>{inner}</div>;
 }
 
-function isSectionInTriagem(data: PoliticianSection) {
+export function isSectionInTriagem(data: PoliticianSection) {
   if (!Array.isArray(data?.itens) || data.itens.length === 0) return false;
   return data.itens.every((item) => {
-    if (typeof item === "string") return false;
-    return isPendingValue(String(item.value ?? ""));
+    if (typeof item === "string") return isPendingValue(item);
+    const hasValue = item.value !== null && item.value !== undefined && !isPendingValue(String(item.value));
+    const hasDescription = Boolean(item.descricao) && !isPendingValue(item.descricao);
+    return !hasValue && !hasDescription;
   });
 }
 
@@ -358,7 +433,7 @@ function FieldAttemptCard({ entry }: { entry: AttemptEntry }) {
                 <p className="mt-1 text-sm text-muted-foreground">{attempt.consulta}</p>
                 <p className="mt-2 text-sm leading-6 text-muted-foreground">{attempt.detalhe}</p>
                 <p className="mt-2 text-xs text-muted-foreground">
-                  Coletado em {new Date(attempt.coletadoEm).toLocaleString("pt-BR")}
+                  Coletado em {formatDateTimeBR(attempt.coletadoEm)}
                 </p>
                 {attempt.fonteUrl ? (
                   <a
@@ -395,6 +470,8 @@ export default function PoliticoProfile() {
   const [alerts, setAlerts] = useState<any[]>([]);
   const [loadingAlerts, setLoadingAlerts] = useState(false);
   const [votesError, setVotesError] = useState(false);
+  const [voteChoiceFilter, setVoteChoiceFilter] = useState("");
+  const [voteSearch, setVoteSearch] = useState("");
   const [alertsError, setAlertsError] = useState(false);
 
   useEffect(() => {
@@ -643,15 +720,24 @@ export default function PoliticoProfile() {
                     </div>
                   )}
                   <p className="mb-2 text-xs uppercase tracking-widest text-muted-foreground">
-                    Dossie ativo
+                    {politician.statusAtual ? humanizeLabel(politician.statusAtual) : "Situação não informada"}
                   </p>
                   <h1 className="mb-2 text-center text-3xl font-bold md:text-left md:text-4xl">
                     {politician.nome}
                   </h1>
                   <p className="mb-4 text-center text-muted-foreground md:text-left">
                     {politician.cargo} • {politician.partido ?? "Sem partido identificado"} •{" "}
-                    {politician.casa}
+                    {labelCasa(politician.casa)}
                   </p>
+                  {politician.cargosAtuais && politician.cargosAtuais.length > 0 ? (
+                    <div className="mb-4 flex flex-wrap justify-center gap-2 md:justify-start">
+                      {politician.cargosAtuais.map((cargoAtual) => (
+                        <Badge key={cargoAtual} variant="secondary">
+                          Atual: {cargoAtual}
+                        </Badge>
+                      ))}
+                    </div>
+                  ) : null}
 
                   <div className="flex flex-wrap gap-3">
                     <Button variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(window.location.href); } catch { window.prompt("Copie o link do perfil", window.location.href); } }} className="flex items-center gap-2">
@@ -811,7 +897,7 @@ export default function PoliticoProfile() {
                       <p className="mb-2 text-xs uppercase tracking-wide text-muted-foreground">
                         Idade
                       </p>
-                      <p className="text-2xl font-bold">{politician.detalhe.idade ?? "N/D"}</p>
+                      <p className="text-2xl font-bold">{deriveAge(politician.detalhe.idade, politician.detalhe.dataNascimento) ?? "N/D"}</p>
                     </Card>
                     <Card className="p-4">
                       <p className="mb-2 text-xs uppercase tracking-wide text-muted-foreground">
@@ -869,7 +955,7 @@ export default function PoliticoProfile() {
                       <Card className="border border-blue-500/30 bg-blue-900/20 p-6">
                         <h3 className="mb-4 text-lg font-bold">Resumo automatizado · exige conferência</h3>
                         <p className="leading-7 text-muted-foreground">
-                          {`Síntese do cadastro: ${politician.nome}. Cargo informado: ${politician.cargo}. Origem: ${politician.casa}. Partido no cadastro: ${politician.partido || "não informado"}. UF no cadastro: ${politician.estado || "não informada"}. Dados históricos e eleitorais não comprovam exercício atual.`}
+                          {`Síntese do cadastro: ${politician.nome}. Cargo informado: ${politician.cargo}. Origem: ${labelCasa(politician.casa)}. Partido no cadastro: ${politician.partido || "não informado"}. UF no cadastro: ${politician.estado || "não informada"}. Dados históricos e eleitorais não comprovam exercício atual.`}
                           <span className="mt-3 block text-sm">Esta síntese não é uma fonte independente e pode conter inferências. Confira os documentos e a auditoria por tópico antes de usá-la.</span>
                         </p>
                       </Card>
@@ -884,11 +970,13 @@ export default function PoliticoProfile() {
                         <div className="grid gap-4 md:grid-cols-2">
                           <p>
                             <strong>Nome completo:</strong>{" "}
-                            {politician.nomeCompleto ?? politician.nome}
+                            {politician.nomeCompleto && politician.nomeCompleto !== politician.nome
+                              ? politician.nomeCompleto
+                              : `${politician.nome} (nome parlamentar; nome civil não integrado)`}
                           </p>
                           <p>
                             <strong>Data de nascimento:</strong>{" "}
-                            {politician.detalhe.dataNascimento ?? "N/D"}
+                            {politician.detalhe.dataNascimento ? formatDateBR(politician.detalhe.dataNascimento) : "N/D"}
                           </p>
                           <p>
                             <strong>Estado de nascimento:</strong>{" "}
@@ -911,21 +999,21 @@ export default function PoliticoProfile() {
                           </p>
                           <p>
                             <strong>Situacao eleitoral:</strong>{" "}
-                            {publicIdentifiers.situacaoEleitoral ?? "N/D"}
+                            {publicIdentifiers.situacaoEleitoral ? humanizeLabel(publicIdentifiers.situacaoEleitoral) : "N/D"}
                           </p>
                           <p>
                             <strong>ID publico:</strong>{" "}
                             {publicIdentifiers.idPublico ?? "N/D"}
                           </p>
                           <p>
-                            <strong>Regiao:</strong> {politician.regiao ?? "N/D"}
+                            <strong>Região:</strong> {politician.regiao ?? politician.detalhe.regiao ?? regionFromUf(politician.estado) ?? "N/D"}
                           </p>
                           <p>
                             <strong>Base eleitoral:</strong> {politician.detalhe.baseEleitoral}
                           </p>
                           <p>
                             <strong>Atualizado em:</strong>{" "}
-                            {new Date(politician.atualizadoEm).toLocaleString("pt-BR")}
+                            {formatDateTimeBR(politician.atualizadoEm)}
                           </p>
                         </div>
 
@@ -947,12 +1035,25 @@ export default function PoliticoProfile() {
                             >
                               <p className="font-semibold">{mandato.titulo}</p>
                               <p className="text-sm text-muted-foreground">
-                                {mandato.casa} {mandato.estado ? `• ${mandato.estado}` : ""}
+                                {labelCasa(mandato.casa)} {mandato.estado ? `• ${mandato.estado}` : ""}
                               </p>
                               <p className="text-sm text-muted-foreground">
-                                {mandato.inicio ?? "N/D"} ate {mandato.fim ?? "atual"} •{" "}
-                                {mandato.status}
+                                {mandato.inicio || mandato.fim
+                                  ? `${mandato.inicio ? formatDateBR(mandato.inicio) : "início não informado"} até ${mandato.fim ? formatDateBR(mandato.fim) : "atual"}`
+                                  : "Período não informado"}{" "}
+                                • {humanizeLabel(mandato.status)}
                               </p>
+                              {mandato.observacao ? (
+                                <p className="mt-1 text-sm text-muted-foreground">{mandato.observacao}</p>
+                              ) : null}
+                              {mandato.fonteUrl ? (
+                                <p className="mt-1 text-sm">
+                                  <a className="underline" href={mandato.fonteUrl} target="_blank" rel="noreferrer">
+                                    Fonte: {mandato.fonteNome || "fonte oficial"}
+                                  </a>
+                                  {mandato.coletadoEm ? ` · coletado em ${formatDateBR(mandato.coletadoEm)}` : ""}
+                                </p>
+                              ) : null}
                             </div>
                           ))}
                         </div>
@@ -983,6 +1084,11 @@ export default function PoliticoProfile() {
                       
                       <OfficialActivityPanel slug={politician.slug} />
 
+                      {/* Camada oficial por categoria (sem total somado) + imprensa
+                          separada depois. "Uso de verba publica" continua na aba
+                          Integridade; esta seção não a substitui. */}
+                      <GastosPublicos slug={politician.slug} />
+
                       <EngagementPanel targetType="politician" targetId={politician.slug} />
                       
                     </div>
@@ -996,7 +1102,7 @@ export default function PoliticoProfile() {
                         <div className="space-y-3 text-sm">
                           <p>
                             <strong>Carreira politica:</strong>{" "}
-                            {politician.detalhe.carreiraPolitica}
+                            {politician.detalhe.carreiraPolitica.replace(/em_exercicio/g, "em exercício").replace(/fora_de_exercicio/g, "fora de exercício")}
                           </p>
                           <p>
                             <strong>Ideologia · interpretação:</strong>{" "}
@@ -1019,9 +1125,9 @@ export default function PoliticoProfile() {
 
                       <Card className="p-6">
                         <h4 className="mb-4 text-lg font-bold">Redes sociais</h4>
-                        {politician.detalhe.redesSociais.length > 0 ? (
+                        {politician.detalhe.redesSociais.some((profile) => isSocialProfileUrl(profile.url)) ? (
                           <div className="space-y-3">
-                            {politician.detalhe.redesSociais.map((profile) => {
+                            {politician.detalhe.redesSociais.filter((profile) => isSocialProfileUrl(profile.url)).map((profile) => {
                               const handle = profile.url
                                 ? profile.url.replace(/\/$/, "").split("/").pop() ?? profile.url
                                 : null;
@@ -1029,9 +1135,12 @@ export default function PoliticoProfile() {
                                 ? (() => { try { return new URL(profile.url).hostname.replace("www.", ""); } catch { return null; } })()
                                 : null;
                               return (
-                                <div
+                                <a
                                   key={profile.url ?? profile.label}
-                                  className="rounded-lg border border-border/40 p-3"
+                                  href={profile.url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="block rounded-lg border border-border/40 p-3 transition hover:border-primary/40"
                                 >
                                   <p className="font-medium text-foreground">{profile.label}</p>
                                   {handle && handle !== profile.url ? (
@@ -1040,7 +1149,7 @@ export default function PoliticoProfile() {
                                   {domain ? (
                                     <p className="mt-1 text-xs text-muted-foreground/60">{domain}</p>
                                   ) : null}
-                                </div>
+                                </a>
                               );
                             })}
                           </div>
@@ -1153,10 +1262,10 @@ export default function PoliticoProfile() {
                                 <Badge variant="outline" className="uppercase">{alert.status}</Badge>
                               </div>
                               <div>
-                                <p className="font-semibold">{alert.tipo.replace(/_/g, ' ')}</p>
+                                <p className="font-semibold">{humanizeLabel(alert.tipo, 'Registro')}</p>
                                 <p className="mt-1 text-sm leading-6 text-muted-foreground">{alert.resumo}</p>
                                 <div className="mt-2 flex items-center gap-3">
-                                  <span className="text-xs text-muted-foreground">{new Date(alert.data).toLocaleDateString('pt-BR')}</span>
+                                  <span className="text-xs text-muted-foreground">{formatDateBR(alert.data)}</span>
                                   {publicSourceUrl(alert.url) && (
                                     <a href={alert.url} target="_blank" rel="noreferrer" className="text-xs text-primary flex items-center gap-1">
                                       <ExternalLink className="h-3 w-3" /> Ver fonte
@@ -1179,31 +1288,68 @@ export default function PoliticoProfile() {
                 {activeTab === "votacoes" ? (
                   <div className="space-y-6">
                     <Card className="p-6">
-                      <h3 className="mb-4 text-lg font-bold">Registro de Votos em Plenário</h3>
-                      <p className="mb-4 text-sm text-muted-foreground">Até 100 votos individuais integrados. A cobertura pode ser parcial; ausência e abstenção são situações diferentes de voto contrário.</p>
+                      <h3 className="mb-4 text-lg font-bold">Como votou em plenário</h3>
+                      <p className="mb-4 text-sm text-muted-foreground">
+                        Votos nominais importados da fonte oficial da casa (até 100 mais recentes).
+                        A cobertura pode ser parcial: matéria fora desta lista não prova ausência,
+                        e ausência/abstenção só aparecem quando a fonte as registra.
+                        {votes.length > 0 ? (
+                          <> Período importado neste perfil: {formatDateBR(votes[votes.length - 1]?.data)} a {formatDateBR(votes[0]?.data)}.</>
+                        ) : null}
+                      </p>
+                      {votes.length > 0 ? (
+                        <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_220px]">
+                          <input value={voteSearch} onChange={(e) => setVoteSearch(e.target.value)} placeholder="Buscar por matéria ou ementa" aria-label="Buscar votação" className="h-10 rounded-md border border-input bg-background px-3 text-sm" />
+                          <select value={voteChoiceFilter} onChange={(e) => setVoteChoiceFilter(e.target.value)} className="h-10 rounded-md border border-input bg-background px-3 text-sm" aria-label="Filtrar por voto">
+                            <option value="">Todos os votos</option>
+                            <option value="SIM">Sim</option>
+                            <option value="NAO">Não</option>
+                            <option value="ABSTENCAO">Abstenção</option>
+                            <option value="OBSTRUCAO">Obstrução</option>
+                            <option value="AUSENTE">Ausente (declarado pela fonte)</option>
+                            <option value="PRESIDENTE">Presidindo a sessão</option>
+                          </select>
+                        </div>
+                      ) : null}
                       {loadingVotes ? (
                          <div className="py-8 text-center text-sm text-muted-foreground">Carregando votações...</div>
                       ) : votesError ? <p role="alert">A consulta de votos falhou. Recarregue o perfil para tentar novamente.</p> : votes.length > 0 ? (
                         <div className="space-y-4">
-                          {votes.map((v, i) => (
-                            <div key={i} className="flex flex-col md:flex-row gap-4 p-4 rounded-lg border border-border/40 hover:bg-secondary/10 transition">
-                              <div className="flex-shrink-0 w-24">
-                                <Badge variant={v.escolha.toLowerCase().includes('sim') ? 'default' : v.escolha.toLowerCase().includes('não') ? 'destructive' : 'secondary'} className="w-full justify-center">
+                          {votes
+                            .filter((v) => (!voteChoiceFilter || v.escolhaCodigo === voteChoiceFilter) &&
+                              (!voteSearch.trim() || `${v.materia} ${v.ementa ?? ""} ${v.descricaoVotacao ?? ""}`.toLowerCase().includes(voteSearch.trim().toLowerCase())))
+                            .map((v, i) => (
+                            <div key={`${v.votacaoId ?? i}-${i}`} className="flex flex-col md:flex-row gap-4 p-4 rounded-lg border border-border/40 hover:bg-secondary/10 transition">
+                              <div className="flex-shrink-0 w-28">
+                                <Badge variant={v.escolhaCodigo === "SIM" ? "default" : v.escolhaCodigo === "NAO" ? "destructive" : "secondary"} className="w-full justify-center">
                                   {v.escolha}
                                 </Badge>
-                                <p className="mt-2 text-xs text-center text-muted-foreground">{new Date(v.data).toLocaleDateString('pt-BR')}</p>
+                                <p className="mt-2 text-xs text-center text-muted-foreground">{formatDateTimeBR(v.data)}</p>
+                                {v.partido || v.uf ? (
+                                  <p className="mt-1 text-xs text-center text-muted-foreground">{v.partido ?? ""}{v.uf ? `/${v.uf}` : ""} na data</p>
+                                ) : null}
                               </div>
                               <div className="flex-grow">
-                                <a href={publicSourceUrl(v.link) || undefined} target="_blank" rel="noreferrer" className="font-semibold text-primary hover:underline">{v.materia}</a>
+                                <Link to={`/votacoes/${v.materiaId}`} className="font-semibold text-primary hover:underline">{v.materia}</Link>
                                 <p className="mt-1 text-sm leading-6 text-muted-foreground">
                                   {v.ementa || "Sem ementa disponível."}
+                                </p>
+                                {v.descricaoVotacao ? (
+                                  <p className="mt-1 text-sm leading-6 text-muted-foreground">{v.descricaoVotacao}</p>
+                                ) : null}
+                                <p className="mt-2 text-xs text-muted-foreground">
+                                  Resultado: {v.resultado || "não informado pela fonte"}
+                                  {publicSourceUrl(v.fonteUrl) ? (
+                                    <> • <a href={v.fonteUrl} target="_blank" rel="noreferrer" className="text-primary hover:underline">fonte oficial</a></>
+                                  ) : null}
+                                  {v.coletadoEm ? <> • coletado em {formatDateBR(v.coletadoEm)}</> : null}
                                 </p>
                               </div>
                             </div>
                           ))}
                         </div>
                       ) : (
-                         <div className="py-8 text-center text-sm text-muted-foreground border rounded-lg border-dashed">Nenhuma votação documentada ou vinculada a este parlamentar até o momento.</div>
+                         <div className="py-8 text-center text-sm text-muted-foreground border rounded-lg border-dashed">Nenhum voto nominal importado e vinculado a este parlamentar ainda. Isso pode ser cobertura parcial da coleta, não prova de que ele não votou.</div>
                       )}
                     </Card>
                   </div>
@@ -1231,7 +1377,7 @@ export default function PoliticoProfile() {
                               <p className="mt-1 text-sm text-muted-foreground">
                                 {news.source}
                                 {news.publishedAt
-                                  ? ` • ${new Date(news.publishedAt).toLocaleString("pt-BR")}`
+                                  ? ` • ${formatDateTimeBR(news.publishedAt)}`
                                   : ""}
                               </p>
                             </a>

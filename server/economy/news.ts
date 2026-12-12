@@ -6,7 +6,18 @@ export type EconomyNewsItem = {
   sourceType: "contexto jornalístico";
 };
 
+let cache: { at: number; items: EconomyNewsItem[] } | null = null;
+const CACHE_MS = 15 * 60 * 1000;
+
+/** Contexto jornalístico com cache curto; falha de fonte vira lista vazia honesta, nunca notícia inventada. */
 export async function readEconomyNews(): Promise<EconomyNewsItem[]> {
+  if (cache && Date.now() - cache.at < CACHE_MS) return cache.items;
+  const items = await fetchEconomyNews().catch(() => []);
+  cache = { at: Date.now(), items };
+  return items;
+}
+
+async function fetchEconomyNews(): Promise<EconomyNewsItem[]> {
   const endpoint =
     "https://api.gdeltproject.org/api/v2/doc/doc?query=(Brazil%20OR%20Brasil)%20economy&mode=artlist&format=json&maxrecords=8&sort=HybridRel";
   let articles: Array<Record<string, unknown>> = [];
@@ -21,7 +32,8 @@ export async function readEconomyNews(): Promise<EconomyNewsItem[]> {
       articles = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].map((match) => {
         const block = match[1];
         const get = (tag: string) => block.match(new RegExp(`<${tag}>(?:<!\\[CDATA\\[)?([\\s\\S]*?)(?:\\]\\]>)?</${tag}>`))?.[1]?.trim() || "";
-        return { title: get("title"), url: get("link"), domain: "Google Notícias", seendate: get("pubDate") };
+        const source = block.match(/<source[^>]*>([\s\S]*?)<\/source>/)?.[1]?.trim();
+        return { title: get("title"), url: get("link"), domain: source || "Google Notícias", seendate: get("pubDate") };
       });
     }
   }
@@ -33,7 +45,11 @@ export async function readEconomyNews(): Promise<EconomyNewsItem[]> {
       title: title.slice(0, 240),
       url,
       domain: typeof article.domain === "string" ? article.domain : new URL(url).hostname,
-      publishedAt: typeof article.seendate === "string" ? article.seendate : null,
+      publishedAt: (() => {
+        if (typeof article.seendate !== "string") return null;
+        const parsed = new Date(article.seendate);
+        return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
+      })(),
       sourceType: "contexto jornalístico" as const,
     }];
   });

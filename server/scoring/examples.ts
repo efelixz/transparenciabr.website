@@ -131,9 +131,9 @@ export function calculateSingleProfileScore(db: Database, slug: string) {
   console.log(`   Score: ${scoreResult.score_result.score_final} (${band})`);
   console.log(`   Confiança: ${confidence}%`);
   console.log(`   Cobertura: ${scoreResult.coverage_breakdown.raw_coverage.toFixed(1)}%`);
-  console.log(`   Qualidade: ${scoreResult.source_quality_breakdown.score.toFixed(0)}`);
-  console.log(`   Evidência: ${scoreResult.evidence_breakdown.score.toFixed(0)}`);
-  console.log(`   Risco: ${scoreResult.integrity_risk_breakdown.score.toFixed(0)}`);
+  console.log(`   Confirmação: ${scoreResult.score_result.confirmation_score ?? "sem dado"}`);
+  console.log(`   Completude: ${scoreResult.score_result.completeness_score}`);
+  console.log(`   Registros de integridade (lista factual): ${scoreResult.integrity_records.length}`);
 
   return scoreResult;
 }
@@ -222,9 +222,8 @@ export function displayProfileScore(db: Database, slug: string) {
 │ Confiança: ${score.score_confidence.toFixed(1)}%${" ".repeat(24)} │
 ├─────────────────────────────────────┤
 │ Cobertura: ${score.coverage_score.toString().padStart(3)}% (${score.fields_with_data}/${score.fields_total} campos) │
-│ Qualidade: ${score.source_quality_score.toString().padStart(3)} (credibilidade)      │
-│ Evidência: ${score.evidence_score.toString().padStart(3)} (confirmações) │
-│ Integridade: ${score.integrity_risk_score.toString().padStart(2)} (anomalias)        │
+│ Completude: ${score.completeness_score} / 100                      │
+│ Confirmação: ${score.confirmation_score ?? "sem dado"}                     │
 ├─────────────────────────────────────┤
 │ Campos Críticos Faltando: ${score.critical_missing_count}        │
 │ Campos Parciais: ${score.partial_count}                 │
@@ -285,20 +284,18 @@ export function displayScoreAudit(db: Database, slug: string) {
 │   Peso Total: ${audit.coverage_breakdown.total_weight.toFixed(2)}            │
 │   Peso Preenchido: ${audit.coverage_breakdown.filled_weight.toFixed(2)}         │
 ├──────────────────────────────────────┤
-│ QUALIDADE DE FONTE                   │
-│   Score: ${audit.source_quality_breakdown.score.toFixed(0)}                    │
+│ CONFIRMAÇÃO                          │
+│   Score: ${audit.confirmation_breakdown.score ?? "sem dado"}                    │
 │   Taxa Fontes Fracas: ${(audit.source_quality_breakdown.weak_source_ratio * 100).toFixed(1)}%      │
 │   Penalidade Aplicada: ${audit.source_quality_breakdown.penalty_applied.toFixed(1)}          │
 ├──────────────────────────────────────┤
-│ EVIDÊNCIA                            │
-│   Score: ${audit.evidence_breakdown.score.toFixed(0)}                    │
+│ EVIDÊNCIA (metade da confirmação)    │
+│   Score: ${audit.evidence_breakdown.score ?? "sem dado"}                    │
 │   Confirmações Cruzadas: ${audit.evidence_breakdown.cross_confirmed_count}            │
 │   Confirmações Oficiais: ${audit.evidence_breakdown.official_confirmed_count}           │
 ├──────────────────────────────────────┤
-│ RISCO DE INTEGRIDADE                 │
-│   Score: ${audit.integrity_risk_breakdown.score.toFixed(0)}                    │
-│   Alertas: ${audit.integrity_risk_breakdown.alert_count}                    │
-│   Densidade: ${(audit.integrity_risk_breakdown.alert_density * 100).toFixed(1)}%                │
+│ INTEGRIDADE (lista factual)          │
+│   Registros: ${audit.integrity_records.length} (sem subscore, fora da nota)   │
 ├──────────────────────────────────────┤
 │ RESULTADO FINAL                      │
 │   Score: ${audit.score_result.score_final.toFixed(0)}                   │

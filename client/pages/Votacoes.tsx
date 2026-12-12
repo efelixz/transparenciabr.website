@@ -1,3 +1,4 @@
+import {formatDateBR, formatDateTimeBR, labelCasa } from "@/lib/format";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
@@ -62,7 +63,7 @@ function MatterCard({ item }: { item: LegislativeMatterListItem }) {
             {item.situacaoAtual || "indisponível"}
           </Badge>
           <Badge variant="outline">
-            {item.casa === "camara" ? "Câmara" : "Senado"}
+            {labelCasa(item.casa)}
           </Badge>
           {item.completude !== "completo" ? (
             <Badge variant="outline" className="border-amber-500/30 bg-amber-500/10 text-amber-100">
@@ -80,15 +81,15 @@ function MatterCard({ item }: { item: LegislativeMatterListItem }) {
 
         <div className="grid gap-2 text-sm text-muted-foreground">
           <div>Órgão atual: {item.orgaoAtual || "indisponível"}</div>
-          <div>Última movimentação: {item.dataUltimaMovimentacao ? new Date(item.dataUltimaMovimentacao).toLocaleString("pt-BR") : "indisponível"}</div>
+          <div>Última movimentação: {item.dataUltimaMovimentacao ? formatDateTimeBR(item.dataUltimaMovimentacao) : "indisponível"}</div>
           <div>Autores: {item.autores.length ? item.autores.map((a) => a.nome).join(", ") : "indisponível"}</div>
-          <div>Resultado: {item.resultadoVotacao || "indisponível"}</div>
+          <div>Resultado da última votação importada: {item.resultadoVotacao || "não informado ou ainda não coletado"}</div>
         </div>
       </div>
 
       <div className="mt-5 flex items-center justify-between gap-3">
         <span className="text-xs text-muted-foreground">
-          Fonte: {item.fonte.nome} • coleta {new Date(item.coletadoEm).toLocaleString("pt-BR")}
+          Fonte: {item.fonte.nome} • coleta {formatDateTimeBR(item.coletadoEm)}
         </span>
         <Button asChild size="sm">
           <Link to={`/votacoes/${item.id}`}>Ver detalhes</Link>
@@ -184,7 +185,7 @@ export default function Votacoes() {
                   Última atualização:{" "}
                   <strong className="text-foreground">
                     {listData?.syncStatus.ultimaAtualizacao
-                      ? new Date(listData.syncStatus.ultimaAtualizacao).toLocaleString("pt-BR")
+                      ? formatDateTimeBR(listData.syncStatus.ultimaAtualizacao)
                       : "indisponível"}
                   </strong>
                 </span>
@@ -258,7 +259,33 @@ export default function Votacoes() {
               ].map((pill) => (
                 <Badge key={pill.label} variant="secondary" className="px-3 py-1.5 text-xs">{pill.label}: {pill.value}</Badge>
               ))}
+              <Button size="sm" variant={searchParams.get("comVotacao") === "true" ? "default" : "outline"}
+                onClick={() => applyParam("comVotacao", searchParams.get("comVotacao") === "true" ? "" : "true")}>
+                Só com voto nominal importado
+              </Button>
+              <Button size="sm" variant={searchParams.get("approved") === "true" ? "default" : "outline"}
+                onClick={() => applyParam("approved", searchParams.get("approved") === "true" ? "" : "true")}>
+                Aprovadas (resultado importado)
+              </Button>
+              <Button size="sm" variant={searchParams.get("rejected") === "true" ? "default" : "outline"}
+                onClick={() => applyParam("rejected", searchParams.get("rejected") === "true" ? "" : "true")}>
+                Rejeitadas (resultado importado)
+              </Button>
             </div>
+            {listData?.aggregates.coberturaVotosNominais ? (
+              <p className="mt-3 text-xs leading-5 text-muted-foreground">
+                Cobertura de votos nominais: {listData.aggregates.coberturaVotosNominais.totalVotos} votos em{" "}
+                {listData.aggregates.coberturaVotosNominais.totalVotacoes} votações de{" "}
+                {listData.aggregates.coberturaVotosNominais.materiasComVotos} matérias
+                {listData.aggregates.coberturaVotosNominais.periodoInicio
+                  ? `, de ${formatDateBR(listData.aggregates.coberturaVotosNominais.periodoInicio)} a ${formatDateBR(listData.aggregates.coberturaVotosNominais.periodoFim)}`
+                  : ""}
+                {listData.aggregates.coberturaVotosNominais.ultimaColeta
+                  ? ` • última coleta ${formatDateTimeBR(listData.aggregates.coberturaVotosNominais.ultimaColeta)}`
+                  : ""}
+                . {listData.aggregates.coberturaVotosNominais.observacao}
+              </p>
+            ) : null}
           </div>
         </section>
 
@@ -358,10 +385,10 @@ export default function Votacoes() {
                     {agendaPageItems.map((event) => (
                       <Card key={event.id} className="border-border/60 bg-background/60 p-4">
                         <div className="flex items-center justify-between gap-3">
-                          <Badge variant="outline">{event.casa === "camara" ? "Câmara" : "Senado"}</Badge>
+                          <Badge variant="outline">{labelCasa(event.casa)}</Badge>
                           <span className="text-xs text-muted-foreground">
                             {event.dataHoraInicio
-                              ? new Date(event.dataHoraInicio).toLocaleString("pt-BR")
+                              ? formatDateTimeBR(event.dataHoraInicio)
                               : "indisponível"}
                           </span>
                         </div>
@@ -437,7 +464,7 @@ export default function Votacoes() {
                       </Link>
                       <div className="mt-1 text-sm text-muted-foreground">
                         {item.dataUltimaMovimentacao
-                          ? new Date(item.dataUltimaMovimentacao).toLocaleString("pt-BR")
+                          ? formatDateTimeBR(item.dataUltimaMovimentacao)
                           : "indisponível"}
                       </div>
                     </div>

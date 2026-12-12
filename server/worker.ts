@@ -1,9 +1,17 @@
 import "dotenv/config";
 import { closePgPool } from "./postgres/client";
-import { closeRedisClient } from "./cache/redis";
+import { assertRedisReadyForProduction, closeRedisClient } from "./cache/redis";
 import { scheduleEconomicWorker } from "./economy/worker";
 import { processQueuedEnrichmentJobs } from "./postgres/enrichment";
 import { startAutoSyncScheduler } from "./postgres/autoSync";
+import { agendarImportacaoCombustivelAnp } from "./local/combustivelImportador";
+
+try {
+  await assertRedisReadyForProduction();
+} catch (error) {
+  console.error(`[worker] startup recusado: ${error instanceof Error ? error.message : "Redis obrigatório indisponível."}`);
+  process.exit(1);
+}
 
 const economyEnabled = process.env.ECONOMY_WORKER_ENABLED !== "false";
 const enrichmentEnabled = (process.env.ENRICHMENT_WORKER_ENABLED || "false") === "true";
@@ -19,6 +27,7 @@ if (economyEnabled) {
 }
 
 const autoSyncHandle = startAutoSyncScheduler();
+const anpHandle = agendarImportacaoCombustivelAnp();
 
 if (enrichmentEnabled) {
   enrichmentTimer = setInterval(() => {
@@ -49,6 +58,7 @@ async function shutdown(signal: string) {
   shuttingDown = true;
   console.log(`[worker] recebendo ${signal}, encerrando...`);
   autoSyncHandle.stop();
+  anpHandle.stop();
   if (enrichmentTimer) {
     clearInterval(enrichmentTimer);
     enrichmentTimer = null;

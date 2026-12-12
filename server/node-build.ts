@@ -2,7 +2,7 @@ import path from "node:path";
 import { createServer } from "./index";
 import * as express from "express";
 import { closePgPool } from "./postgres/client";
-import { closeRedisClient } from "./cache/redis";
+import { assertRedisReadyForProduction, closeRedisClient } from "./cache/redis";
 
 const app = createServer();
 const port = Number(process.env.PORT || 3000);
@@ -24,7 +24,15 @@ app.get("/{*path}", (req, res) => {
   res.sendFile(path.join(distPath, "index.html"));
 });
 
-const server = app.listen(port, () => {
+let server: ReturnType<typeof app.listen>;
+try {
+  // Em produção, não escuta porta sem Redis configurado, autenticado e respondendo.
+  await assertRedisReadyForProduction();
+} catch (error) {
+  console.error(`[transparencia-br] startup recusado: ${error instanceof Error ? error.message : "Redis obrigatório indisponível."}`);
+  process.exit(1);
+}
+server = app.listen(port, () => {
   console.log(`[transparencia-br] servidor em produção escutando na porta ${port}`);
 });
 server.requestTimeout = 120_000;

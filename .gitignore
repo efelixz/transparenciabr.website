@@ -33,3 +33,6 @@ package-lock.json
 
 .cache/
 .planning/
+
+# Screenshots/relatórios de testes responsivos (artefatos locais)
+reports/responsive/

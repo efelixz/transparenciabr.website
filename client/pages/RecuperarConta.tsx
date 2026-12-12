@@ -322,12 +322,6 @@ export default function RecuperarConta() {
           </Card>
         </section>
       </main>
-
-      <footer className="border-t border-border/30 bg-secondary/20 py-8 text-center text-xs text-muted-foreground">
-        <div className="mx-auto max-w-7xl px-4 md:px-6">
-          <p>© {new Date().getFullYear()} TRANSPARÊNCIABR — O PODER DO CONTROLE SOCIAL.</p>
-        </div>
-      </footer>
     </div>
   );
 }

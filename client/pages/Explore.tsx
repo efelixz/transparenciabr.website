@@ -1,3 +1,4 @@
+import { formatDateTimeBR } from "@/lib/format";
 import Header from "@/components/Header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -332,7 +333,7 @@ export default function Explore() {
                   <Card className="border-border/70 bg-card/80 p-4">
                     <div className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Última atualização</div>
                     <div className="mt-2 text-sm font-medium">
-                      {data?.sync.updatedAt ? new Date(data.sync.updatedAt).toLocaleString("pt-BR") : "indisponível"}
+                      {data?.sync.updatedAt ? formatDateTimeBR(data.sync.updatedAt) : "indisponível"}
                     </div>
                   </Card>
                 </div>

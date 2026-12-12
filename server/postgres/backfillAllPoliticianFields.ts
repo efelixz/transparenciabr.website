@@ -57,11 +57,10 @@ interface TseBioRecord {
   birthState: string | null;
   birthDate: string | null;
   occupation: string | null;
-  nationality: string | null;
+  birthCity: string | null;
   maritalStatus: string | null;
   education: string | null;
   gender: string | null;
-  cpf: string | null;
   assets: string | null;
 }
 
@@ -201,11 +200,11 @@ async function loadTseData(): Promise<Map<string, TseBioRecord>> {
         birthState: normalizeNullable(cols[idx.SG_UF_NASCIMENTO]),
         birthDate: normalizeNullable(cols[idx.DT_NASCIMENTO]),
         occupation: normalizeNullable(cols[idx.DS_OCUPACAO]),
-        nationality: normalizeNullable(cols[idx["NM_MUNICIPIO_NASCIMENTO"]] ?? ""),
+        birthCity: normalizeNullable(cols[idx["NM_MUNICIPIO_NASCIMENTO"]] ?? ""),
         maritalStatus: normalizeNullable(cols[idx["DS_ESTADO_CIVIL"]] ?? ""),
         education: normalizeNullable(cols[idx["DS_GRAU_INSTRUCAO"]] ?? ""),
         gender: normalizeNullable(cols[idx["DS_GENERO"]] ?? ""),
-        cpf: normalizeNullable(cols[idx["NR_CPF_CANDIDATO"]] ?? ""),
+        // CPF do candidato não é lido nem gravado: identificador sensível fora da ficha.
         assets: normalizeNullable(cols[idx["VR_BEM_CANDIDATO"]] ?? ""),
       });
     }
@@ -535,10 +534,10 @@ async function resolveFieldsForPolitician(row: PoliticianRow): Promise<FieldResu
       results.push({ fieldKey: "genero", value: generoNorm, sourceKey: "tse", sourceUrl: row.source_url, confidence: 0.95 });
     }
 
-    if (tseBio.nationality && !detail.naturalidade) {
+    if (tseBio.birthCity && !detail.naturalidade) {
       const naturalNorm = tseBio.birthState
-        ? `${tseBio.nationality} - ${tseBio.birthState}`
-        : tseBio.nationality;
+        ? `${tseBio.birthCity} - ${tseBio.birthState}`
+        : tseBio.birthCity;
       results.push({ fieldKey: "naturalidade", value: naturalNorm, sourceKey: "tse", sourceUrl: row.source_url, confidence: 0.90 });
     }
   }

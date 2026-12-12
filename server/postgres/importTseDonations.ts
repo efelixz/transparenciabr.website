@@ -4,15 +4,28 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { closePgPool, getPgPool } from "./client";
 import { openRemoteZip } from "./remoteZip";
 import { aggregateDonationStreams, selectReceiptFiles } from "./tseDonations";
+import type { TseImportOptions } from "./importTseAssets";
+import {
+  assertElectionYear,
+  assertKnownFlags,
+  flagNumber,
+  parseBackfillCliArgs,
+  tseYearSources,
+  writeJsonReport,
+} from "./backfillPlan";
 import { bumpCacheNamespaceVersion, closeRedisClient } from "../cache/redis";
 
-export async function importDonations(year: number) {
-  if (!Number.isInteger(year) || year < 2002 || year > new Date().getFullYear() || year % 2 !== 0) throw new Error("Informe um ano eleitoral válido");
+export async function importDonations(year: number, options: TseImportOptions = {}) {
+  assertElectionYear(year);
+  const started = Date.now();
   const pool = getPgPool();
   const source = `tse_consulta_cand_${year}`;
-  const politicians = await pool.query<{ id: string; external_id: string }>("SELECT id, external_id FROM politicians WHERE source = $1 AND external_id IS NOT NULL", [source]);
-  if (!politicians.rows.length) throw new Error(`Importe os candidatos TSE de ${year} antes das receitas`);
-  const sourceUrl = `https://cdn.tse.jus.br/estatistica/sead/odsele/prestacao_contas/prestacao_de_contas_eleitorais_candidatos_${year}.zip`;
+  const useDb = !options.dryRun || options.matchWithDb;
+  const politicians = useDb
+    ? await pool.query<{ id: string; external_id: string }>("SELECT id, external_id FROM politicians WHERE source = $1 AND external_id IS NOT NULL", [source])
+    : { rows: [] as Array<{ id: string; external_id: string }> };
+  if (useDb && !politicians.rows.length) throw new Error(`Importe os candidatos TSE de ${year} antes das receitas`);
+  const sourceUrl = tseYearSources(year).prestacaoUrl;
   const zip = await openRemoteZip(sourceUrl);
   const files = selectReceiptFiles(zip.files, year);
   console.log(`[TSE] ${year}: processando ${files.length} partição(ões) de receitas em fluxo`);
@@ -22,8 +35,30 @@ export async function importDonations(year: number) {
       yield file.stream();
     }
   }
-  const { summaries, rowsRead, duplicates } = await aggregateDonationStreams(inputs(), year, new Set(politicians.rows.map((row) => row.external_id)));
+  const { summaries, rowsRead, duplicates, coverage } = await aggregateDonationStreams(
+    inputs(), year,
+    useDb ? new Set(politicians.rows.map((row) => row.external_id)) : null,
+    { maxRows: options.maxRows },
+  );
   if (!summaries.size) throw new Error("Nenhum candidato correspondente nas receitas; dados anteriores preservados");
+  if (options.dryRun) {
+    const report = {
+      kind: "tse-doacoes", year, dryRun: true, truncated: coverage.truncated,
+      collectedAt: new Date().toISOString(), sourceUrl,
+      partitions: files.map((file) => file.path),
+      rowsRead, repeatedReceiptItemIds: duplicates, coverage,
+      candidatesInDatabase: useDb ? politicians.rows.length : null,
+      candidatesWithReceipts: useDb ? politicians.rows.filter((row) => summaries.has(row.external_id)).length : summaries.size,
+      candidatesWithoutMatchedReceipts: useDb
+        ? politicians.rows.filter((row) => !summaries.has(row.external_id)).length
+        : null,
+      durationMs: Date.now() - started,
+    };
+    if (options.reportPath) await writeJsonReport(options.reportPath, report);
+    console.log(JSON.stringify(report, null, 2));
+    return report;
+  }
+  if (coverage.truncated) throw new Error("Amostra truncada (--max-rows) não pode ser gravada como snapshot");
   const client = await pool.connect();
   const collectedAt = new Date().toISOString();
   let saved = 0;
@@ -52,15 +87,22 @@ export async function importDonations(year: number) {
   } catch (error) { await client.query("ROLLBACK"); throw error; }
   finally { client.release(); }
   await bumpCacheNamespaceVersion("politicians");
-  const report = { year, collectedAt, sourceUrl, partitions: files.map((file) => file.path), rowsRead, repeatedReceiptItemIds: duplicates, candidatesInDatabase: politicians.rows.length, candidatesWithReceipts: saved, candidatesWithoutMatchedReceipts: politicians.rows.length - saved };
+  const report = { kind: "tse-doacoes", year, dryRun: false, truncated: false, collectedAt, sourceUrl, partitions: files.map((file) => file.path), rowsRead, repeatedReceiptItemIds: duplicates, coverage, candidatesInDatabase: politicians.rows.length, candidatesWithReceipts: saved, candidatesWithoutMatchedReceipts: politicians.rows.length - saved, durationMs: Date.now() - started };
   await mkdir("reports", { recursive: true });
-  await writeFile(`reports/tse-donations-${year}.json`, JSON.stringify(report, null, 2));
+  await writeFile(options.reportPath ?? `reports/tse-donations-${year}.json`, JSON.stringify(report, null, 2));
   console.log(JSON.stringify(report, null, 2));
   return report;
 }
 
 if (process.argv[1]?.endsWith("importTseDonations.ts") && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  importDonations(Number(process.argv[2] || "2026"))
+  const cli = parseBackfillCliArgs(process.argv.slice(2));
+  assertKnownFlags(cli, ["ano"], "importTseDonations.ts [ano|--ano=AAAA] [--dry-run] [--casar-com-banco] [--max-rows=N] [--report=path]");
+  importDonations(flagNumber(cli, "ano") ?? Number(cli.positional[0] || "2026"), {
+    dryRun: cli.dryRun,
+    matchWithDb: cli.flags["casar-com-banco"] === true,
+    maxRows: cli.maxRows,
+    reportPath: cli.reportPath,
+  })
     .catch((error) => { console.error("[TSE receitas]", error.message); process.exitCode = 1; })
     .finally(async () => { await closePgPool(); await closeRedisClient(); });
 }

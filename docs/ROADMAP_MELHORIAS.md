@@ -29,7 +29,7 @@ Transformar o Transparência BR em uma plataforma pública auditável, acessíve
 - [ ] Implementar alteração de senha.
 - [ ] Revogar sessões ao trocar senha ou desativar conta.
 - [ ] Adicionar autenticação em dois fatores para administradores.
-- [ ] Tornar Redis obrigatório em produção para rate limit, bloqueio de login e sessões.
+- [x] Tornar Redis obrigatório em produção para rate limit e bloqueio de login. Sessões seguem no PostgreSQL.
 - [ ] Registrar login, logout, falhas, bloqueios e alterações de permissão.
 
 ### Dados pessoais e LGPD
@@ -391,7 +391,7 @@ Categorias iniciais:
 ### Fase 1 — obrigatório
 
 1. Remover fallback administrativo por token.
-2. Tornar Redis obrigatório em produção.
+2. ~~Tornar Redis obrigatório em produção.~~ Concluído em 2026-12-12, aguardando configuração do ambiente de produção.
 3. Criar auditoria administrativa.
 4. Configurar backup e restauração do PostgreSQL.
 5. Criar sitemap, robots, canonical e metadados por rota.

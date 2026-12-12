@@ -1,6 +1,6 @@
 /**
  * Configuração central: pesos dos campos, tetos, penalidades e bônus
- * Versão v1.0.0
+ * Versão v2.0.0
  */
 
 import {
@@ -245,66 +245,19 @@ export const INTEGRITY_FIELDS = [
   "noticias_negativas",
 ];
 
-// ============================================================================
-// PESOS DOS CAMPOS DE INTEGRIDADE (para cálculo de risco)
-// ============================================================================
-
-export const INTEGRITY_FIELD_WEIGHTS: Record<string, number> = {
-  movimentacoes_financeiras_suspeitas: 5,
-  historico_investigacoes: 5,
-  processos: 5,
-  empresas_ligadas: 4,
-  contratos_publicos: 4,
-  licitacoes: 4,
-  uso_verba_publica: 5,
-  privilegios_regalias: 3,
-  doacoes_recebidas: 3,
-  familiares_ligados: 2,
-  noticias_veiculos_confiaveis: 3,
-};
-
-// ============================================================================
-// ESCALA DE SUBSCORE PARA CADA CAMPO CRÍTICO DE INTEGRIDADE
-// ============================================================================
-
-/**
- * Para cada campo crítico de integridade, define um subscore:
- * - 85 = sem alerta
- * - 50 = informação insuficiente
- * - 40 = alerta leve documentado
- * - 25 = alerta moderado documentado
- * - 10 = alerta relevante e recorrente
- * - 0 = múltiplos alertas robustamente confirmados
- */
-export const INTEGRITY_SUBSCORES = {
-  sem_alerta: 85,
-  informacao_insuficiente: 50,
-  alerta_leve: 40,
-  alerta_moderado: 25,
-  alerta_relevante: 10,
-  alertas_multiplos: 0,
-};
-
-// ============================================================================
+// =============================================================================
 // CONFIGURAÇÃO GLOBAL PADRÃO
 // ============================================================================
 
 export const DEFAULT_SCORE_CONFIG: ScoreConfiguration = {
-  version: "v1.0.0",
+  version: "v2.0.0",
 
-  // Pesos do score final
+  // v2: dois indicadores públicos separados. Os pesos abaixo valem apenas
+  // para o composto legado `score_final` (compatibilidade de API/banco),
+  // que não é o destaque da interface. Integridade não entra em nenhum dos dois.
   weights: {
-    coverage_score: 0.3,
-    source_quality_score: 0.25,
-    evidence_score: 0.2,
-    integrity_risk_score: 0.25,
-  },
-
-  // Pesos da confiança da nota
-  score_confidence_weights: {
-    coverage: 0.45,
-    source_quality: 0.3,
-    evidence: 0.25,
+    completeness_score: 0.5,
+    confirmation_score: 0.5,
   },
 
   // Tetos por cobertura
@@ -321,12 +274,6 @@ export const DEFAULT_SCORE_CONFIG: ScoreConfiguration = {
     partial_per_field: 0.8,
   },
 
-  // Limiares de fonte fraca
-  weak_source_thresholds: {
-    moderate_penalty: 0.4, // 40% -> -10
-    severe_penalty: 0.7, // 70% -> -18
-  },
-
   // Campos customizados
   custom_field_weights: FIELD_WEIGHTS,
   critical_field_list: CRITICAL_FIELDS,
@@ -339,7 +286,11 @@ export const DEFAULT_SCORE_CONFIG: ScoreConfiguration = {
 
 export function getFieldWeight(fieldKey: string, config?: ScoreConfiguration): number {
   const cfg = config || DEFAULT_SCORE_CONFIG;
-  return (cfg.custom_field_weights?.[fieldKey] ?? 1) || 1;
+  const configured = cfg.custom_field_weights?.[fieldKey];
+  // Peso 0 é configuração válida (campo fora da conta) e deve ser respeitado;
+  // só ausência de configuração cai no padrão 1. Peso inválido/negativo vira 0.
+  if (configured === undefined) return 1;
+  return Number.isFinite(configured) && configured > 0 ? configured : 0;
 }
 
 export function isCriticalField(fieldKey: string, config?: ScoreConfiguration): boolean {
@@ -368,7 +319,7 @@ export function getSourceTypeWeight(sourceType: string): number {
 // DISCLAIMER OBRIGATÓRIO
 // ============================================================================
 
-export const SCORE_DISCLAIMER = `Esta nota é uma leitura técnica baseada em dados públicos, qualidade de fontes, confirmação cruzada e completude do perfil. Ela não substitui decisão judicial, não representa prova isolada de irregularidade e não pode ser interpretada como condenação, absolvição, culpa ou inocência. Perfis com baixa cobertura ou baixa confiança na nota devem ser lidos com cautela.`;
+export const SCORE_DISCLAIMER = `Estes indicadores medem quanto do perfil foi coletado (completude) e quão bem o que foi coletado está confirmado em fontes (confirmação). Não medem caráter, legitimidade, culpa ou inocência, não são recomendação de voto e não substituem decisão judicial. Registros de integridade são listados de forma factual, com fonte e data quando registradas: monitoramento, investigação e condenação são situações distintas, e ausência de registro não prova integridade. Campo não coletado não significa que o fato não exista.`;
 
 // ============================================================================
 // MAPEAMENTO DE RÓTULOS

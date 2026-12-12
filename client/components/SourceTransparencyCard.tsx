@@ -1,3 +1,4 @@
+import { formatDateTimeBR } from "@/lib/format";
 import { LegislativeSourceReference } from "@shared/api";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -27,10 +28,10 @@ export default function SourceTransparencyCard({
 
       <div className="space-y-2 text-sm text-muted-foreground">
         <div>Endpoint: {source.endpoint}</div>
-        <div>Coletado em: {new Date(source.coletadoEm).toLocaleString("pt-BR")}</div>
+        <div>Coletado em: {formatDateTimeBR(source.coletadoEm)}</div>
         <div>
           Última atualização na origem:{" "}
-          {source.atualizadoEm ? new Date(source.atualizadoEm).toLocaleString("pt-BR") : "indisponível"}
+          {source.atualizadoEm ? formatDateTimeBR(source.atualizadoEm) : "indisponível"}
         </div>
       </div>
 

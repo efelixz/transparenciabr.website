@@ -50,6 +50,7 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
+import { dedupeEditorialItems, PRESUNCAO_INOCENCIA } from "@/lib/editorial";
 
 type ScandalStatus = "investigacao" | "denunciado" | "julgamento" | "condenado" | "anulado" | "encerrado" | "arquivado" | string;
 
@@ -201,7 +202,7 @@ const SORT_OPTIONS: Array<{ value: SortMode; label: string }> = [
   { value: "documentos", label: "Mais documentos" },
   { value: "eventos", label: "Mais eventos" },
   { value: "complexidade", label: "Maior complexidade" },
-  { value: "temperatura", label: "Mais críticos" },
+  { value: "temperatura", label: "Mais sinais recentes" },
 ];
 
 function cleanText(value: string | null | undefined) {
@@ -308,12 +309,12 @@ function getTemperature(caseItem: ScandalItem) {
   const totalSignals = caseItem.timeline.length + caseItem.documentos.length + caseItem.mudancasHoje.length;
 
   if (caseItem.status === "condenado" || caseItem.status === "julgamento" || value >= 1_000_000_000 || totalSignals >= 8) {
-    return { label: "Crítico", color: "text-rose-300 bg-rose-500/10 border-rose-500/30" };
+    return { label: "Muitos sinais", color: "text-rose-300 bg-rose-500/10 border-rose-500/30" };
   }
   if (caseItem.status === "investigacao" || totalSignals >= 4 || value >= 10_000_000) {
-    return { label: "Ativo", color: "text-amber-300 bg-amber-500/10 border-amber-500/30" };
+    return { label: "Em movimento", color: "text-amber-300 bg-amber-500/10 border-amber-500/30" };
   }
-  return { label: "Morno", color: "text-sky-300 bg-sky-500/10 border-sky-500/30" };
+  return { label: "Poucos sinais", color: "text-sky-300 bg-sky-500/10 border-sky-500/30" };
 }
 
 function getStatusMeta(status: string) {
@@ -440,7 +441,7 @@ function CaseCard({
             Complexidade {getComplexityLabel(complexity)}
           </Badge>
         </div>
-        <span className="text-sm text-muted-foreground">{caseItem.ultimaAtualizacao}</span>
+        <span className="text-sm text-muted-foreground">Atualizado em {caseItem.ultimaAtualizacao || "data não informada"}</span>
       </div>
 
       <div className="mb-4 space-y-2">
@@ -587,6 +588,8 @@ function FilterField({
 export default function ScandalHomeExplorer() {
   const [scandals, setScandals] = useState<ScandalItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const pageSize = 6;
@@ -618,15 +621,20 @@ export default function ScandalHomeExplorer() {
 
   useEffect(() => {
     let active = true;
+    setLoading(true);
+    setLoadError(false);
     fetch("/api/scandals")
-      .then((response) => response.json())
+      .then((response) => {
+        if (response.ok === false) throw new Error(`HTTP ${response.status}`);
+        return response.json();
+      })
       .then((data) => {
         if (!active) return;
-        setScandals(Array.isArray(data) ? data : []);
+        setScandals(dedupeEditorialItems(Array.isArray(data) ? data : [], (item: ScandalItem) => ({ id: item.id, title: item.titulo })));
       })
       .catch((error) => {
         console.error("Falha ao carregar escândalos da home:", error);
-        if (active) setScandals([]);
+        if (active) { setScandals([]); setLoadError(true); }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -635,7 +643,7 @@ export default function ScandalHomeExplorer() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [reloadKey]);
 
   const allOrgans = Array.from(new Set(scandals.flatMap((item) => item.orgaosEnvolvidos))).sort((left, right) => left.localeCompare(right, "pt-BR"));
   const allThemes = Array.from(new Set([...REQUIRED_THEME_OPTIONS, ...scandals.map((item) => inferTheme(item))])).sort((left, right) => left.localeCompare(right, "pt-BR"));
@@ -655,6 +663,10 @@ export default function ScandalHomeExplorer() {
     companies: scandals.reduce((sum, item) => sum + item.envolvidos.filter((entity) => cleanText(entity.tipo) === "empresa").length, 0),
     organs: scandals.reduce((sum, item) => sum + item.envolvidos.filter((entity) => cleanText(entity.tipo) === "orgao").length, 0),
   };
+
+  // Contador só mostra número quando a coleta respondeu; carregando ou erro
+  // nunca viram "0" como se fosse dado real.
+  const metric = (value: number) => loading ? "…" : loadError ? "Indisponível" : value.toLocaleString("pt-BR");
 
   const queryTokens = tokenizeQuery(query);
 
@@ -703,7 +715,7 @@ export default function ScandalHomeExplorer() {
     if (sortMode === "documentos") return right.documentos.length - left.documentos.length;
     if (sortMode === "eventos") return right.timeline.length - left.timeline.length;
     if (sortMode === "complexidade") return rightComplexity - leftComplexity;
-    if (sortMode === "temperatura") return (getTemperature(right).label === "Crítico" ? 2 : getTemperature(right).label === "Ativo" ? 1 : 0) - (getTemperature(left).label === "Crítico" ? 2 : getTemperature(left).label === "Ativo" ? 1 : 0);
+    if (sortMode === "temperatura") return (getTemperature(right).label === "Muitos sinais" ? 2 : getTemperature(right).label === "Em movimento" ? 1 : 0) - (getTemperature(left).label === "Muitos sinais" ? 2 : getTemperature(left).label === "Em movimento" ? 1 : 0);
     return new Date(right.ultimaAtualizacao.split("/").reverse().join("-")).getTime() - new Date(left.ultimaAtualizacao.split("/").reverse().join("-")).getTime();
   });
 
@@ -770,9 +782,10 @@ export default function ScandalHomeExplorer() {
                 <button
                   key={option.value}
                   type="button"
+                  aria-pressed={filters.status === option.value}
                   onClick={() => updateFilter("status", option.value)}
                   className={cn(
-                    "flex items-center justify-between rounded-xl border px-3 py-2 text-left text-sm transition",
+                    "flex min-h-11 items-center justify-between rounded-xl border px-3 py-2 text-left text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                     filters.status === option.value
                       ? "border-primary/40 bg-primary/10 text-primary"
                       : "border-border/70 bg-background/50 text-muted-foreground hover:border-primary/20 hover:text-foreground",
@@ -810,7 +823,7 @@ export default function ScandalHomeExplorer() {
               key={term}
               type="button"
               onClick={() => setQuery(term)}
-              className="rounded-full border border-border/60 bg-secondary/20 px-3 py-1.5 text-xs text-muted-foreground transition hover:border-primary/40 hover:text-primary"
+              className="inline-flex min-h-11 items-center rounded-full border border-border/60 bg-secondary/20 px-4 py-2 text-sm text-muted-foreground transition hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               {term}
             </button>
@@ -826,14 +839,14 @@ export default function ScandalHomeExplorer() {
         <div className="absolute -left-24 top-0 h-72 w-72 rounded-full bg-primary/5 blur-3xl" />
         <div className="absolute -right-20 top-24 h-72 w-72 rounded-full bg-primary/10 blur-3xl" />
 
-        <div className="relative mx-auto grid max-w-[1536px] gap-10 px-4 md:px-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(320px,0.8fr)] lg:items-start">
-          <div className="space-y-6">
+        <div className="relative mx-auto grid min-w-0 max-w-[1536px] gap-10 px-4 md:px-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(320px,0.8fr)] lg:items-start">
+          <div className="min-w-0 space-y-6">
             <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-4 py-2 text-xs font-semibold uppercase tracking-[0.22em] text-primary">
               <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-hidden />
               Acompanhamento de fontes públicas
             </div>
             <div className="space-y-4">
-              <h1 id="home-scandals-heading" className="max-w-4xl text-4xl font-extrabold tracking-tight text-foreground sm:text-5xl lg:text-6xl">
+              <h1 id="home-scandals-heading" className="max-w-4xl break-words text-[2rem] font-extrabold leading-tight tracking-tight text-foreground sm:text-5xl lg:text-6xl">
                 Entenda os dados.<br /><span className="text-primary">Acompanhe o poder público.</span>
               </h1>
               <p className="max-w-3xl text-base leading-7 text-muted-foreground sm:text-lg lg:text-xl">
@@ -847,22 +860,28 @@ export default function ScandalHomeExplorer() {
               <input id="home-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Busque um tema, órgão ou operação…" className="min-w-0 flex-1 bg-transparent py-3 text-sm outline-none placeholder:text-muted-foreground" />
               <Button type="submit" className="rounded-xl px-4 sm:px-6">Buscar <ArrowRight className="ml-2 hidden h-4 w-4 sm:block" aria-hidden /></Button>
             </form>
-            <p className="max-w-2xl text-xs leading-5 text-muted-foreground">Coleta automática sujeita a revisão. Uma citação não comprova irregularidade ou responsabilidade.</p>
+            <p className="max-w-2xl text-sm leading-6 text-muted-foreground">Coleta automática sujeita a revisão editorial. Uma citação não comprova irregularidade ou responsabilidade. {PRESUNCAO_INOCENCIA}</p>
+            {loadError ? (
+              <div role="alert" className="flex max-w-2xl flex-wrap items-center gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-100">
+                <span>Não foi possível carregar os registros agora. Os contadores estão indisponíveis — isso não significa que não existam casos.</span>
+                <Button type="button" variant="outline" onClick={() => setReloadKey((key) => key + 1)}>Tentar novamente</Button>
+              </div>
+            ) : null}
 
             <div className="home-metrics grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
               <div className="rounded-2xl border border-border/60 bg-card/70 p-4">
                 <div className="text-sm uppercase tracking-[0.22em] text-muted-foreground">Registros coletados</div>
-                <div className="mt-2 text-2xl font-black">{totals.cases}</div>
+                <div className="mt-2 text-2xl font-black">{metric(totals.cases)}</div>
                 <div className="mt-1 text-xs text-muted-foreground">Publicações sujeitas a revisão e agrupamento</div>
               </div>
               <div className="rounded-2xl border border-border/60 bg-card/70 p-4">
                 <div className="text-sm uppercase tracking-[0.22em] text-muted-foreground">Fontes referenciadas</div>
-                <div className="mt-2 text-2xl font-black">{totals.docs}</div>
+                <div className="mt-2 text-2xl font-black">{metric(totals.docs)}</div>
                 <div className="mt-1 text-xs text-muted-foreground">Links distintos nas referências coletadas</div>
               </div>
               <div className="rounded-2xl border border-border/60 bg-card/70 p-4">
                 <div className="text-sm uppercase tracking-[0.22em] text-muted-foreground">Menções a pessoas</div>
-                <div className="mt-2 text-2xl font-black">{totals.people || "Não consolidado"}</div>
+                <div className="mt-2 text-2xl font-black">{loading || loadError ? metric(totals.people) : totals.people ? totals.people.toLocaleString("pt-BR") : "Não consolidado"}</div>
                 <div className="mt-1 text-xs text-muted-foreground">Menções cadastradas; podem repetir pessoas</div>
               </div>
               <div className="rounded-2xl border border-border/60 bg-card/70 p-4">
@@ -895,7 +914,7 @@ export default function ScandalHomeExplorer() {
                   key={term}
                   type="button"
                   onClick={() => setQuery(term)}
-                  className="rounded-full border border-border/60 bg-secondary/20 px-3 py-1.5 text-xs text-muted-foreground transition hover:border-primary/40 hover:text-primary"
+                  className="inline-flex min-h-11 items-center rounded-full border border-border/60 bg-secondary/20 px-4 py-2 text-sm text-muted-foreground transition hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
                   {term}
                 </button>
@@ -915,6 +934,11 @@ export default function ScandalHomeExplorer() {
             </div>
 
             <div className="mt-5 space-y-3">
+              {!loading && topFeed.length === 0 ? (
+                <p role="status" className="rounded-2xl border border-border/60 bg-background/60 p-4 text-sm text-muted-foreground">
+                  {loadError ? "Destaques indisponíveis no momento." : "Nenhum registro retornado nesta consulta."}
+                </p>
+              ) : null}
               {topFeed.map((item) => {
                 const temperature = getTemperature(item);
                 const statusMeta = getStatusMeta(item.status);
@@ -940,7 +964,7 @@ export default function ScandalHomeExplorer() {
                     </div>
                     <p className="mt-3 text-sm leading-6 text-muted-foreground line-clamp-2">{latestChange}</p>
                     <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
-                      <span>{item.ultimaAtualizacao}</span>
+                      <span>Atualizado em {item.ultimaAtualizacao || "data não informada"}</span>
                       <span className="inline-flex items-center gap-1 text-primary">
                         Ver dossiê <ChevronRight className="h-3 w-3" aria-hidden />
                       </span>
@@ -966,7 +990,7 @@ export default function ScandalHomeExplorer() {
           <div className="flex flex-wrap items-center gap-3">
             <div className="inline-flex items-center gap-2 rounded-full border border-border/60 bg-secondary/30 px-3 py-2 text-xs text-muted-foreground">
               <ShieldAlert className="h-4 w-4 text-amber-400" aria-hidden />
-              {Object.entries(statusCounts).map(([status, count]) => `${getStatusMeta(status).label}: ${count}`).join(" · ") || "Sem casos carregados"}
+              {loading ? "Carregando status…" : loadError ? "Status indisponível" : Object.entries(statusCounts).map(([status, count]) => `${getStatusMeta(status).label}: ${count}`).join(" · ") || "Nenhum caso retornado"}
             </div>
             <Button variant="outline" size="sm" onClick={clearFilters} className="gap-2">
               <RefreshCw className="h-4 w-4" aria-hidden />
@@ -1014,22 +1038,22 @@ export default function ScandalHomeExplorer() {
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
               <Card className="border-border/60 bg-card/80 p-4">
                 <div className="text-sm uppercase tracking-[0.22em] text-muted-foreground">Resultados</div>
-                <div className="mt-2 text-2xl font-black">{sorted.length}</div>
+                <div className="mt-2 text-2xl font-black">{metric(sorted.length)}</div>
                 <div className="mt-1 text-xs text-muted-foreground">Casos que atendem aos critérios</div>
               </Card>
               <Card className="border-border/60 bg-card/80 p-4">
                 <div className="text-sm uppercase tracking-[0.22em] text-muted-foreground">Órgãos cobertos</div>
-                <div className="mt-2 text-2xl font-black">{allOrgans.length}</div>
+                <div className="mt-2 text-2xl font-black">{metric(allOrgans.length)}</div>
                 <div className="mt-1 text-xs text-muted-foreground">PF, MPF, STF, COAF e mais</div>
               </Card>
               <Card className="border-border/60 bg-card/80 p-4">
                 <div className="text-sm uppercase tracking-[0.22em] text-muted-foreground">Pontos de conexão</div>
-                <div className="mt-2 text-2xl font-black">{totals.people + totals.companies + totals.organs}</div>
+                <div className="mt-2 text-2xl font-black">{metric(totals.people + totals.companies + totals.organs)}</div>
                 <div className="mt-1 text-xs text-muted-foreground">Entidades para grafo e rede</div>
               </Card>
               <Card className="border-border/60 bg-card/80 p-4">
                 <div className="text-sm uppercase tracking-[0.22em] text-muted-foreground">Status dominantes</div>
-                <div className="mt-2 text-2xl font-black">{Object.keys(statusCounts).length}</div>
+                <div className="mt-2 text-2xl font-black">{metric(Object.keys(statusCounts).length)}</div>
                 <div className="mt-1 text-xs text-muted-foreground">Ciclo processual e investigativo</div>
               </Card>
             </div>
@@ -1053,7 +1077,7 @@ export default function ScandalHomeExplorer() {
                   ))
                 ) : (
                   <Card className="border-dashed border-border/60 bg-card/70 p-8 text-center text-sm text-muted-foreground xl:col-span-2">
-                    Nenhum caso encontrado com os filtros atuais.
+                    {loadError ? "Registros indisponíveis no momento. Tente novamente." : "Nenhum caso encontrado com os filtros atuais."}
                   </Card>
                 )}
               </div>
@@ -1125,7 +1149,7 @@ export default function ScandalHomeExplorer() {
                     ) : (
                       <TableRow>
                         <TableCell colSpan={8} className="py-12 text-center text-muted-foreground">
-                          Nenhum caso encontrado com os filtros atuais.
+                          {loadError ? "Registros indisponíveis no momento. Tente novamente." : "Nenhum caso encontrado com os filtros atuais."}
                         </TableCell>
                       </TableRow>
                     )}
@@ -1214,7 +1238,7 @@ export default function ScandalHomeExplorer() {
                     <div className="flex items-center justify-between gap-3">
                       <div className="text-sm font-semibold">{item.titulo}</div>
                       <Badge variant="outline" className="text-sm">
-                        {item.ultimaAtualizacao}
+                        Atualizado em {item.ultimaAtualizacao || "data não informada"}
                       </Badge>
                     </div>
                     <p className="mt-3 line-clamp-2 text-sm text-muted-foreground">
@@ -1222,7 +1246,7 @@ export default function ScandalHomeExplorer() {
                     </p>
                     <div className="mt-4 flex items-center justify-between text-xs text-muted-foreground">
                       <span>{item.orgaosEnvolvidos.slice(0, 2).join(" · ")}</span>
-                      <Link className="inline-flex items-center gap-1 text-primary" to={`/escandalos/${item.id}`}>
+                      <Link className="inline-flex min-h-11 items-center gap-1 rounded-md px-2 text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" to={`/escandalos/${item.id}`}>
                         Abrir dossiê <ChevronRight className="h-3 w-3" aria-hidden />
                       </Link>
                     </div>

@@ -1,3 +1,4 @@
+import { formatDateTimeBR } from "@/lib/format";
 import { useState, useEffect } from "react";
 import {
   LayoutDashboard,
@@ -322,7 +323,7 @@ export default function AdminDashboard() {
             <div>
               <div className="flex items-center gap-2 mb-3">
                 <Badge variant="outline" className="rounded-full border-blue-500/30 bg-blue-500/10 text-blue-400 px-3">
-                  <Activity className="w-3 h-3 mr-1.5" /> Administração TransBrasil
+                  <Activity className="w-3 h-3 mr-1.5" /> Administração TransparênciaBR
                 </Badge>
                 {infraStatus?.postgres?.ok && (
                   <Badge variant="outline" className="rounded-full border-emerald-500/30 bg-emerald-500/10 text-emerald-400 px-3">
@@ -742,7 +743,7 @@ export default function AdminDashboard() {
                         <div><p className="font-medium">{item.payload_json?.title || item.slug}</p><p className="mt-1 text-xs text-slate-500">{item.payload_json?.source || "Fonte jornalística"} · {item.payload_json?.politicianLinks?.length || 0} político(s) relacionado(s)</p></div>
                         <Badge variant="outline">{item.payload_json?.status || "pending"}</Badge>
                       </div>
-                      {item.payload_json?.reviewHistory?.length > 0 && <p className="mt-2 text-xs text-slate-500">Última decisão: {item.payload_json.reviewHistory[item.payload_json.reviewHistory.length - 1].from} → {item.payload_json.reviewHistory[item.payload_json.reviewHistory.length - 1].to} em {new Date(item.payload_json.reviewHistory[item.payload_json.reviewHistory.length - 1].at).toLocaleString("pt-BR")}</p>}
+                      {item.payload_json?.reviewHistory?.length > 0 && <p className="mt-2 text-xs text-slate-500">Última decisão: {item.payload_json.reviewHistory[item.payload_json.reviewHistory.length - 1].from} → {item.payload_json.reviewHistory[item.payload_json.reviewHistory.length - 1].to} em {formatDateTimeBR(item.payload_json.reviewHistory[item.payload_json.reviewHistory.length - 1].at)}</p>}
                       {item.payload_json?.link && <a className="mt-3 inline-block text-xs text-blue-300 underline" href={item.payload_json.link} target="_blank" rel="noreferrer">Abrir matéria original ↗</a>}
                       <input aria-label="URLs de investigações e documentos" value={reviewLinks[item.id] || ""} onChange={(event) => setReviewLinks((current) => ({ ...current, [item.id]: event.target.value }))} placeholder="Cole URLs de processos ou documentos (separadas por espaço)" className="mt-3 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200" />
                       <div className="mt-4 flex flex-wrap gap-2">

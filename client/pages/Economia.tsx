@@ -1,3 +1,4 @@
+import { formatDateTimeBR } from "@/lib/format";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -403,7 +404,7 @@ export default function Economia() {
     queryFn: async () => {
       const response = await fetch("/api/economia/noticias");
       if (!response.ok) throw new Error("Notícias indisponíveis");
-      return response.json() as Promise<{ items: Array<{ title: string; url: string; domain: string }> }>;
+      return response.json() as Promise<{ items: Array<{ title: string; url: string; domain: string; publishedAt: string | null }> }>;
     },
     staleTime: 15 * 60 * 1000,
     retry: false,
@@ -498,7 +499,7 @@ export default function Economia() {
                 <p className="text-sm font-semibold uppercase tracking-[0.18em] text-primary">Mercado agora · indicativo</p>
                 <p className="mt-2 text-3xl font-bold">US$ 1 = R$ {marketQuery.data.quote.value.toFixed(4).replace(".", ",")}</p>
               </div>
-              <span className="text-sm text-muted-foreground">{marketQuery.data.quote.source} · {new Date(marketQuery.data.quote.observedAt).toLocaleString("pt-BR")}</span>
+              <span className="text-sm text-muted-foreground">{marketQuery.data.quote.source} · {formatDateTimeBR(marketQuery.data.quote.observedAt)}</span>
             </div>
             <p className="mt-3 text-sm leading-6 text-muted-foreground">{marketQuery.data.disclaimer}</p>
           </section>
@@ -684,6 +685,12 @@ export default function Economia() {
                 </Badge>
               </div>
               <p className="text-lg leading-8">{report.summary}</p>
+              <p className="text-sm text-muted-foreground">
+                O resumo acima é calculado por regras a partir dos indicadores
+                {report.mode === "generative"
+                  ? "; só o texto das propostas abaixo foi redigido por IA e validado estruturalmente."
+                  : ", assim como as propostas abaixo."}
+              </p>
               {report.mode === "rules" && (
                 <p className="rounded-xl border border-border bg-secondary/30 p-4 text-base leading-7 text-muted-foreground">
                   {report.providerStatus.includes("credencial recusada") ? (
@@ -697,10 +704,26 @@ export default function Economia() {
                       </code>
                       .
                     </>
+                  ) : report.providerStatus.includes("não configurada") ? (
+                    <>
+                      A IA generativa não está configurada no servidor nesta
+                      edição. As propostas abaixo vêm de regras e critérios
+                      explícitos, sem simular uma resposta de modelo. Para
+                      ativar, a equipe define{" "}
+                      <code className="rounded bg-background px-1.5 py-0.5 text-sm">
+                        OPENROUTER_API_KEY
+                      </code>{" "}
+                      ou{" "}
+                      <code className="rounded bg-background px-1.5 py-0.5 text-sm">
+                        GOOGLE_GEMINI_API_KEY
+                      </code>{" "}
+                      nas variáveis de ambiente do servidor e regenera a edição.
+                    </>
                   ) : (
                     <>
-                      A IA generativa não está disponível nesta edição. As
-                      propostas abaixo vêm de regras e critérios explícitos,
+                      A IA generativa não respondeu nesta edição
+                      {report.providerStatus ? ` (${report.providerStatus})` : ""}.
+                      As propostas abaixo vêm de regras e critérios explícitos,
                       sem simular uma resposta de modelo.
                     </>
                   )}
@@ -798,13 +821,24 @@ export default function Economia() {
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
               {newsQuery.data.items.map((item) => (
                 <a key={item.url} href={item.url} target="_blank" rel="noreferrer" className="group rounded-2xl border border-border bg-card p-5 transition hover:border-primary">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{item.domain}</p>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    {item.domain}
+                    {item.publishedAt ? ` · ${formatDateTimeBR(item.publishedAt)}` : " · data não informada pela fonte"}
+                  </p>
                   <h3 className="mt-3 line-clamp-4 text-lg font-semibold leading-7 group-hover:text-primary">{item.title}</h3>
                   <span className="mt-5 inline-flex items-center gap-2 text-sm text-primary">Abrir fonte <ExternalLink className="h-4 w-4" /></span>
                 </a>
               ))}
             </div>
-          ) : <Card className="p-5 text-muted-foreground">O contexto jornalístico será atualizado quando a fonte estiver disponível.</Card>}
+          ) : (
+            <Card className="p-5 text-muted-foreground">
+              {newsQuery.isPending
+                ? "Consultando o contexto jornalístico…"
+                : newsQuery.isError
+                  ? "Não foi possível consultar as notícias agora. Isso não afeta os indicadores oficiais acima."
+                  : "Nenhuma notícia retornada pela fonte nesta consulta. Não preenchemos o espaço com conteúdo inventado."}
+            </Card>
+          )}
         </section>
         <footer className="border-t border-border pt-6 text-sm leading-7 text-muted-foreground">
           Fontes primárias: IBGE e Banco Central. Dados sujeitos às revisões da

@@ -18,6 +18,14 @@ import {
   inferPoliticianIdeologyLabel,
   synthesizePoliticianDetail,
 } from "./politicianDetailSynthesis";
+import {
+  currentOfficeLabels,
+  normalizeName,
+  officeToMandate,
+  primaryOfficeLabel,
+  resolveEntity,
+  type StoredOffice,
+} from "./executiveOffices";
 
 type PoliticianListFilters = {
   search?: string;
@@ -354,7 +362,7 @@ function facetsCacheKey(version: string) {
 }
 
 function resolverCacheKey(version: string, query: string) {
-  return `api:politicians:v${version}:resolver:${query.trim().toLowerCase()}`;
+  return `api:politicians:v${version}:resolver2:${normalizeName(query)}`;
 }
 
 function toNumber(value: unknown, fallback = 0) {
@@ -660,7 +668,59 @@ function normalizePoliticianDetail(detail?: Partial<PoliticianProfileDetail> | n
   };
 }
 
-function mapListItem(row: PgPoliticianRow): PoliticianListItem {
+/**
+ * Cargos registrados em politician_offices (Executivo, governadores,
+ * ex-presidentes, mesas). Antes da migração a tabela/colunas podem não
+ * existir: devolve vazio em vez de derrubar lista/perfil.
+ */
+async function fetchStoredOffices(
+  politicianIds: number[],
+): Promise<Map<number, StoredOffice[]>> {
+  const byId = new Map<number, StoredOffice[]>();
+  if (politicianIds.length === 0) return byId;
+  try {
+    const pool = getPgPool();
+    const result = await pool.query<any>(
+      `SELECT po.politician_id, eo.office_code, po.office_title, po.status,
+              po.is_current, po.start_date::text AS start_date,
+              po.end_date::text AS end_date, po.election_year,
+              po.jurisdiction_name, po.electoral_state, po.source_name,
+              po.source_url, po.source_updated_at::text AS source_updated_at,
+              po.collected_at, po.note
+         FROM politician_offices po
+         JOIN elected_offices eo ON eo.id = po.office_id
+        WHERE po.politician_id = ANY($1::bigint[])
+        ORDER BY po.is_current DESC, po.election_year DESC NULLS LAST, po.office_title ASC`,
+      [politicianIds],
+    );
+    for (const row of result.rows) {
+      const office: StoredOffice = {
+        officeCode: row.office_code,
+        officeTitle: row.office_title || row.office_code,
+        status: row.status || "historico",
+        isCurrent: Boolean(row.is_current),
+        startDate: row.start_date || null,
+        endDate: row.end_date || null,
+        electionYear: row.election_year ?? null,
+        jurisdictionName: row.jurisdiction_name || null,
+        electoralState: row.electoral_state || null,
+        sourceName: row.source_name || null,
+        sourceUrl: row.source_url || null,
+        sourceUpdatedAt: row.source_updated_at || null,
+        collectedAt: row.collected_at ? toIsoString(row.collected_at) : null,
+        note: row.note || null,
+      };
+      const list = byId.get(Number(row.politician_id)) ?? [];
+      list.push(office);
+      byId.set(Number(row.politician_id), list);
+    }
+  } catch (error) {
+    console.error("[pg-adapter] cargos (politician_offices) indisponíveis:", error);
+  }
+  return byId;
+}
+
+function mapListItem(row: PgPoliticianRow, offices: StoredOffice[] = []): PoliticianListItem {
   const inferredIdeology = inferPoliticianIdeologyLabel({
     ideologia: row.ideologia,
     party_acronym: row.party_acronym,
@@ -670,7 +730,8 @@ function mapListItem(row: PgPoliticianRow): PoliticianListItem {
     id: row.id,
     slug: row.slug,
     nome: row.display_name || row.full_name || row.slug,
-    cargo: row.office_title || "Nao informado",
+    cargo: primaryOfficeLabel(offices, row.office_title),
+    cargosAtuais: currentOfficeLabels(offices),
     partido: row.party_acronym,
     partidoNome: row.party_name,
     estado: row.state,
@@ -696,10 +757,22 @@ async function listPoliticiansFromPostgres(filters: PoliticianListFilters) {
   const filterParams: unknown[] = [];
 
   if (searchText) {
-    filterParams.push(`%${searchText}%`);
+    // Busca insensível a acento/caixa dos dois lados ("Rogério Marinho"
+    // encontra "Rogerio Marinho") e por apelido verificado ("Lula").
+    const normalizedSearch = normalizeName(searchText).replace(/\s+/g, "");
+    filterParams.push(`%${normalizedSearch}%`);
     const index = filterParams.length;
     conditions.push(
-      `(display_name ILIKE $${index} OR full_name ILIKE $${index} OR slug ILIKE $${index} OR party_acronym ILIKE $${index} OR office_title ILIKE $${index})`,
+      `(${normalizedSql("display_name")} LIKE $${index}
+        OR ${normalizedSql("full_name")} LIKE $${index}
+        OR ${normalizedSql("slug")} LIKE $${index}
+        OR ${normalizedSql("party_acronym")} LIKE $${index}
+        OR ${normalizedSql("office_title")} LIKE $${index}
+        OR EXISTS (
+          SELECT 1 FROM politician_aliases pa
+          WHERE pa.politician_id = politicians.id
+            AND ${normalizedSql("pa.alias_name")} LIKE $${index}
+        ))`,
     );
   }
 
@@ -790,9 +863,10 @@ async function listPoliticiansFromPostgres(filters: PoliticianListFilters) {
     LIMIT $${params.length - 1} OFFSET $${params.length}
   `, params);
   const pageRows = rowsResult.rows;
+  const officesById = await fetchStoredOffices(pageRows.map((r) => Number(r.id)));
 
   return {
-    items: pageRows.map(mapListItem),
+    items: pageRows.map((row) => mapListItem(row, officesById.get(Number(row.id)) ?? [])),
     meta: {
       page,
       pageSize,
@@ -860,7 +934,7 @@ async function getPoliticianBySlugFromPostgres(
     };
   }
 
-  const { row, detail } = record;
+  const { row, detail, offices } = record;
   const inferredIdeology = inferPoliticianIdeologyLabel({
     ideologia: row.ideologia,
     party_acronym: row.party_acronym,
@@ -871,7 +945,8 @@ async function getPoliticianBySlugFromPostgres(
     slug: row.slug,
     nome: row.display_name || row.full_name || row.slug,
     nomeCompleto: row.full_name,
-    cargo: row.office_title || "Nao informado",
+    cargo: primaryOfficeLabel(offices, row.office_title),
+    cargosAtuais: currentOfficeLabels(offices),
     partido: row.party_acronym,
     partidoNome: row.party_name,
     estado: row.state,
@@ -894,7 +969,7 @@ async function getPoliticianBySlugFromPostgres(
 
 async function getPoliticianRecordFromPostgres(
   slug: string,
-): Promise<{ row: PgPoliticianRow; detail: PoliticianProfileDetail } | null> {
+): Promise<{ row: PgPoliticianRow; detail: PoliticianProfileDetail; offices: StoredOffice[] } | null> {
   const pool = getPgPool();
   const canonicalSlug = await resolveCanonicalSlugFromPostgres(slug);
   const result = await pool.query<PgPoliticianRow>(
@@ -951,6 +1026,47 @@ async function getPoliticianRecordFromPostgres(
 
   await injectOfficialProfileSections(Number(row.id), detail);
 
+  // Cargos do Executivo/governadores/ex-presidentes/mesas com fonte e
+  // período (politician_offices). Eleito não é apresentado como atual.
+  const offices = (await fetchStoredOffices([Number(row.id)])).get(Number(row.id)) ?? [];
+  if (offices.length > 0) {
+    const officeMandates = offices.map(officeToMandate);
+    const seen = new Set(detail.mandatos.map((m) => `${m.titulo}|${m.inicio}|${m.fim}`));
+    detail.mandatos = [
+      ...officeMandates.filter((m) => !seen.has(`${m.titulo}|${m.inicio}|${m.fim}`)),
+      ...detail.mandatos,
+    ];
+    detail.cargosPoliticos = {
+      status: "available",
+      resumo:
+        "Cargos e funções registrados a partir de fontes oficiais (Planalto, TSE, Câmara, Senado, STF, MPF e Banco Central). Eleito no TSE não comprova exercício atual; primeira/segunda-dama é função institucional não eletiva, sem mandato. Cada item traz fonte, período e limitação.",
+      itens: offices.map((office) => ({
+        label: office.officeTitle,
+        value:
+          office.status === "em_exercicio"
+            ? "Em exercício segundo a fonte oficial na coleta"
+            : office.status === "eleito"
+              ? `Eleito em ${office.electionYear ?? "ano não informado"}; exercício atual não confirmado`
+              : office.status === "funcao_institucional"
+                ? "Função institucional não eletiva, sem mandato (fonte oficial na coleta)"
+                : office.status === "ex-presidente"
+                ? "Ex-presidente (galeria oficial do Planalto)"
+                : office.status,
+        descricao: [
+          office.startDate ? `Início: ${office.startDate}` : null,
+          office.endDate ? `Fim: ${office.endDate}` : null,
+          office.sourceUpdatedAt ? `Fonte atualizada em ${office.sourceUpdatedAt}` : null,
+          office.note,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        url: office.sourceUrl,
+        origemDados: office.sourceName,
+        confiabilidade: "alta" as const,
+      })),
+    };
+  }
+
   // Inject TSE assets
   const assetsRes = await pool.query<{ asset_year: number, declared_total: number, source_url: string }>(
     `SELECT asset_year, declared_total, source_url FROM politician_assets WHERE politician_id = $1 ORDER BY asset_year DESC`,
@@ -982,7 +1098,7 @@ async function getPoliticianRecordFromPostgres(
 
   const contractsSection = await getVerifiedCompanyContracts(row.id);
   if (contractsSection) detail.contratosPublicos = contractsSection;
-  return { row: hydratedRow, detail };
+  return { row: hydratedRow, detail, offices };
 }
 
 async function getEvidenceSourcesForPolitician(politicianId: number) {
@@ -1238,7 +1354,7 @@ export async function getPoliticianInitialBySlug(
       return null;
     }
 
-    const { row, detail } = record;
+    const { row, detail, offices } = record;
     const inferredIdeology = inferPoliticianIdeologyLabel({
       ideologia: row.ideologia,
       party_acronym: row.party_acronym,
@@ -1272,7 +1388,7 @@ export async function getPoliticianInitialBySlug(
       slug: row.slug,
       nome: row.display_name || row.full_name || row.slug,
       nomeCompleto: row.full_name,
-      cargo: row.office_title || "Nao informado",
+      cargo: primaryOfficeLabel(offices, row.office_title),
       partido: row.party_acronym,
       partidoNome: row.party_name,
       estado: row.state,
@@ -1384,8 +1500,10 @@ export async function getPoliticianEntityResolution(
       fonte_principal: null,
       fontes_secundarias: [],
       confidence: 0,
-      metodo: "multifonte",
+      metodo: "nao_encontrada",
       slug: null,
+      aviso: null,
+      candidatos: [],
     };
   }
 
@@ -1397,57 +1515,63 @@ export async function getPoliticianEntityResolution(
       return cached;
     }
 
+    // Candidatos por nome (sem acento/caixa) e por apelido verificado.
+    // A decisão exata/alias/parcial/ambígua é do módulo puro testado
+    // (executiveOffices.resolveEntity): parcial NUNCA vira "exata" com
+    // confiança alta — era o bug "Lula" -> Lula da Fonte (0.9, exata).
+    const compact = normalizeName(normalized).replace(/\s+/g, "");
+    const tokens = normalizeName(normalized).split(" ").filter(Boolean).slice(0, 5);
+    const tokenParams = tokens.map((t) => `%${t}%`);
+    const tokenCondition = tokens
+      .map((_, i) => `(${normalizedSql("p.display_name")} LIKE $${i + 3} OR ${normalizedSql("p.full_name")} LIKE $${i + 3})`)
+      .join(" AND ");
     const pool = getPgPool();
-    const result = await pool.query<
-      Pick<PgPoliticianRow, "slug" | "display_name" | "full_name" | "office_title" | "source_url">
-    >(
+    const result = await pool.query<{
+      slug: string;
+      display_name: string | null;
+      full_name: string | null;
+      office_title: string | null;
+      source_url: string | null;
+      aliases: string[] | null;
+    }>(
       `
-        SELECT slug, display_name, full_name, office_title, source_url
-        FROM politicians
-        WHERE
-          display_name ILIKE $1
-          OR full_name ILIKE $1
-          OR slug ILIKE $1
+        SELECT p.slug, p.display_name, p.full_name, p.office_title, p.source_url,
+               COALESCE(array_agg(DISTINCT pa.alias_name) FILTER (WHERE pa.alias_name IS NOT NULL), '{}') AS aliases
+        FROM politicians p
+        LEFT JOIN politician_aliases pa ON pa.politician_id = p.id
+        WHERE ${normalizedSql("p.display_name")} LIKE $1
+           OR ${normalizedSql("p.full_name")} LIKE $1
+           OR ${normalizedSql("pa.alias_name")} = $2
+           OR (${tokenCondition || "FALSE"})
+        GROUP BY p.id, p.slug, p.display_name, p.full_name, p.office_title, p.source_url
         ORDER BY
           CASE
-            WHEN lower(display_name) = lower($2) THEN 0
-            WHEN lower(full_name) = lower($2) THEN 1
-            WHEN lower(display_name) LIKE lower($2 || '%') THEN 2
-            WHEN lower(full_name) LIKE lower($2 || '%') THEN 3
-            ELSE 4
+            WHEN ${normalizedSql("p.display_name")} = $2 THEN 0
+            WHEN ${normalizedSql("p.full_name")} = $2 THEN 1
+            ELSE 2
           END,
-          display_name ASC NULLS LAST
-        LIMIT 1
+          p.display_name ASC NULLS LAST
+        LIMIT 25
       `,
-      [`%${normalized}%`, normalized],
+      [`%${compact}%`, compact, ...tokenParams],
     );
-
-    const row = result.rows[0];
     adapterPgReadState = "available";
-    if (!row) {
-      return {
-        query_original: query,
-        nome_encontrado: null,
-        aliases: [],
-        cargo: null,
-        fonte_principal: null,
-        fontes_secundarias: [],
-        confidence: 0,
-        metodo: "multifonte",
-        slug: null,
-      };
-    }
+
+    const resolution = resolveEntity(
+      normalized,
+      result.rows.map((row) => ({
+        slug: row.slug,
+        displayName: row.display_name,
+        fullName: row.full_name,
+        officeTitle: row.office_title,
+        sourceUrl: row.source_url,
+        aliases: row.aliases ?? [],
+      })),
+    );
 
     const payload: PoliticianEntityResolutionResponse = {
       query_original: query,
-      nome_encontrado: row.display_name || row.full_name || null,
-      aliases: row.full_name && row.display_name && row.full_name !== row.display_name ? [row.full_name] : [],
-      cargo: row.office_title || null,
-      fonte_principal: row.source_url || null,
-      fontes_secundarias: row.source_url ? [row.source_url] : [],
-      confidence: 0.9,
-      metodo: "exata",
-      slug: row.slug,
+      ...resolution,
     };
 
     await setJsonCache(cacheKey, payload, RESOLVER_CACHE_TTL_SECONDS);

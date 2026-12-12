@@ -218,12 +218,6 @@ export default function Dashboard() {
           </div>
         </section>
       </main>
-
-      <footer className="border-t border-border/30 py-12 md:py-16 bg-secondary/20 mt-12 text-xs text-muted-foreground text-center">
-        <div className="max-w-7xl mx-auto px-4 md:px-6">
-          <p>© {new Date().getFullYear()} TRANSPARÊNCIABR — O PODER DO CONTROLE SOCIAL.</p>
-        </div>
-      </footer>
     </div>
   );
 }

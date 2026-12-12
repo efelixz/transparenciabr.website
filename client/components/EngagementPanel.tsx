@@ -1,3 +1,4 @@
+import { formatDateBR } from "@/lib/format";
 import React, { useEffect, useState } from "react";
 import { MessageSquare, ThumbsDown, ThumbsUp, Trash2 } from "lucide-react";
 import { Button } from "./ui/button";
@@ -201,7 +202,7 @@ export function EngagementPanel({ targetType, targetId }: EngagementPanelProps) 
                   <div>
                     <span className="font-semibold text-sm">{comment.user?.name}</span>
                     <span className="text-xs text-muted-foreground ml-2">
-                      {new Date(comment.created_at).toLocaleDateString('pt-BR')}
+                      {formatDateBR(comment.created_at)}
                     </span>
                   </div>
                 </div>

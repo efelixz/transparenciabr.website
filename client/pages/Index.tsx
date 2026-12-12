@@ -1,3 +1,4 @@
+import { formatDateBR, labelCasa, parseDateBR } from "@/lib/format";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import Header from "@/components/Header";
@@ -47,8 +48,10 @@ function situacaoBadgeClass(status: string | null) {
 }
 
 function timeAgo(iso: string | null) {
-  if (!iso) return "";
-  const delta = Date.now() - new Date(iso).getTime();
+  const date = parseDateBR(iso);
+  if (!date) return "data não informada";
+  const delta = Date.now() - date.getTime();
+  if (delta < 0) return formatDateBR(date);
   const h = Math.floor(delta / 3600000);
   if (h < 1) return "agora mesmo";
   if (h < 24) return `há ${h}h`;
@@ -107,7 +110,7 @@ function EcoCard({ indicator }: { indicator: EconomicIndicator }) {
           href={indicator.fonte.link}
           target="_blank"
           rel="noreferrer"
-          className="flex items-center gap-1 text-xs text-primary/70 hover:text-primary transition-colors"
+          className="inline-flex min-h-11 items-center gap-1 rounded-md text-sm text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           aria-label={`Ver fonte do indicador ${indicator.label}`}
         >
           <ExternalLink className="h-3 w-3" aria-hidden />
@@ -129,6 +132,9 @@ export default function Index() {
   const [loadingIndicators, setLoadingIndicators] = useState(!cachedIndicators || cachedIndicators.length === 0);
   const [matérias, setMatérias] = useState<LegislativeItem[]>(cachedMaterias);
   const [loadingMaterias, setLoadingMaterias] = useState(cachedMaterias.length === 0);
+  const [errorIndicators, setErrorIndicators] = useState(false);
+  const [errorMaterias, setErrorMaterias] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [lastUpdated, setLastUpdated] = useState<string | null>(() => {
     const latest = (cachedIndicators ?? []).find((d) => d.atualizadoEm);
     return latest?.atualizadoEm ?? null;
@@ -137,8 +143,9 @@ export default function Index() {
   useEffect(() => {
     let active = true;
     setLoadingIndicators(true);
+    setErrorIndicators(false);
     fetch("/api/indicadores")
-      .then((r) => r.ok ? r.json() : [])
+      .then((r) => { if (r.ok === false) throw new Error(`HTTP ${r.status}`); return r.json(); })
       .then((data: EconomicIndicator[]) => {
         if (!active) return;
         setIndicators(Array.isArray(data) ? data : []);
@@ -153,16 +160,17 @@ export default function Index() {
         const latest = data.find((d) => d.atualizadoEm);
         if (latest?.atualizadoEm) setLastUpdated(latest.atualizadoEm);
       })
-      .catch(() => {})
+      .catch(() => { if (active && !cachedIndicators?.length) setErrorIndicators(true); })
       .finally(() => { if (active) setLoadingIndicators(false); });
     return () => { active = false; };
-  }, []);
+  }, [reloadKey]);
 
   useEffect(() => {
     let active = true;
     setLoadingMaterias(true);
+    setErrorMaterias(false);
     fetch("/api/legislativo/materias?pageSize=6&sort=atividade")
-      .then((r) => r.ok ? r.json() : { items: [] })
+      .then((r) => { if (r.ok === false) throw new Error(`HTTP ${r.status}`); return r.json(); })
       .then((data: { items?: LegislativeItem[] }) => {
         if (!active) return;
         const items = Array.isArray(data?.items) ? data.items.slice(0, 6) : [];
@@ -176,16 +184,16 @@ export default function Index() {
           // no-op
         }
       })
-      .catch(() => {})
+      .catch(() => { if (active && cachedMaterias.length === 0) setErrorMaterias(true); })
       .finally(() => { if (active) setLoadingMaterias(false); });
     return () => { active = false; };
-  }, []);
+  }, [reloadKey]);
 
   const quickActions = [
     { href: "/verificador", icon: <Search className="h-7 w-7" aria-hidden />, label: "Verificar Informação", desc: "Valide afirmações com dados oficiais" },
-    { href: "/radar-regional", icon: <Radio className="h-7 w-7" aria-hidden />, label: "Radar Regional", desc: "Monitore seu estado e município" },
+    { href: "/radar-regional", icon: <Radio className="h-7 w-7" aria-hidden />, label: "Radar Regional", desc: "Dados do seu estado e município, quando disponíveis" },
     { href: "/politicos", icon: <Users className="h-7 w-7" aria-hidden />, label: "Buscar Político", desc: "Ficha completa com dados do TSE" },
-    { href: "/votacoes", icon: <Vote className="h-7 w-7" aria-hidden />, label: "Votações", desc: "Câmara e Senado em tempo real" },
+    { href: "/votacoes", icon: <Vote className="h-7 w-7" aria-hidden />, label: "Votações", desc: "Matérias e votos da Câmara e do Senado" },
   ];
 
   return (
@@ -206,7 +214,7 @@ export default function Index() {
                 </h2>
                 {lastUpdated ? (
                   <p className="mt-1 text-sm text-muted-foreground">
-                    Atualizado {timeAgo(lastUpdated)} · BCB e IBGE
+                    Atualizado em {formatDateBR(lastUpdated)} ({timeAgo(lastUpdated)}) · BCB e IBGE
                   </p>
                 ) : null}
               </div>
@@ -228,9 +236,14 @@ export default function Index() {
                 ))}
               </div>
             ) : (
-              <Card className="border-amber-500/20 bg-amber-500/5 p-6 text-center text-sm text-muted-foreground">
-                <RefreshCw className="mx-auto mb-2 h-5 w-5 animate-spin opacity-50" aria-hidden />
-                Indicadores em carregamento. Requer banco de dados PostgreSQL configurado.
+              <Card className="border-amber-500/20 bg-amber-500/5 p-6 text-center text-sm text-muted-foreground" role="status">
+                <AlertTriangle className="mx-auto mb-2 h-5 w-5 opacity-70" aria-hidden />
+                <p>{errorIndicators
+                  ? "Não foi possível carregar os indicadores agora. Isso não significa que eles estejam zerados."
+                  : "Nenhum indicador foi retornado pela fonte nesta consulta."}</p>
+                <Button type="button" variant="outline" className="mt-4" onClick={() => setReloadKey((key) => key + 1)}>
+                  <RefreshCw className="mr-2 h-4 w-4" aria-hidden /> Tentar novamente
+                </Button>
               </Card>
             )}
           </div>
@@ -279,23 +292,26 @@ export default function Index() {
                         {item.situacaoAtual || "—"}
                       </Badge>
                       <Badge variant="outline" className="text-xs">
-                        {item.casa === "camara" ? "Câmara" : "Senado"}
+                        {labelCasa(item.casa)}
                       </Badge>
                     </div>
                     <p className="line-clamp-3 text-sm leading-6">
                       {item.ementaOficial || "Ementa indisponível"}
                     </p>
-                    {item.dataUltimaMovimentacao ? (
-                      <p className="mt-2 text-xs text-muted-foreground">
-                        {timeAgo(item.dataUltimaMovimentacao)}
-                      </p>
-                    ) : null}
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      Última movimentação: {item.dataUltimaMovimentacao ? `${formatDateBR(item.dataUltimaMovimentacao)} (${timeAgo(item.dataUltimaMovimentacao)})` : "data não informada"}
+                    </p>
                   </Link>
                 ))}
               </div>
             ) : (
-              <Card className="border-border/40 p-6 text-center text-sm text-muted-foreground">
-                Matérias legislativas indisponíveis. Verifique a integração com a API da Câmara e Senado.
+              <Card className="border-border/40 p-6 text-center text-sm text-muted-foreground" role="status">
+                <p>{errorMaterias
+                  ? "Não foi possível carregar as matérias legislativas agora. A ausência aqui é falha de consulta, não ausência de atividade no Congresso."
+                  : "Nenhuma matéria foi retornada nesta consulta."}</p>
+                <Button type="button" variant="outline" className="mt-4" onClick={() => setReloadKey((key) => key + 1)}>
+                  <RefreshCw className="mr-2 h-4 w-4" aria-hidden /> Tentar novamente
+                </Button>
               </Card>
             )}
           </div>
@@ -337,50 +353,6 @@ export default function Index() {
           </div>
         </section>
 
-        {/* Footer */}
-        <footer className="border-t border-border/30 bg-secondary/20 py-10" role="contentinfo">
-          <div className="mx-auto max-w-7xl px-4 md:px-6">
-            <div className="grid gap-8 md:grid-cols-3">
-              <div>
-                <h3 className="mb-3 font-bold">TRANSPARÊNCIABR</h3>
-                <p className="text-sm text-muted-foreground">
-                  Plataforma de transparência política e econômica com dados públicos oficiais do Brasil.
-                </p>
-              </div>
-              <div>
-                <h3 className="mb-3 font-bold">Fontes de dados</h3>
-                <ul className="space-y-1 text-sm text-muted-foreground" role="list">
-                  <li>Banco Central do Brasil (BCB)</li>
-                  <li>IBGE — SIDRA e PNAD</li>
-                  <li>Câmara dos Deputados API</li>
-                  <li>Senado Federal API</li>
-                  <li>TSE — Tribunal Superior Eleitoral</li>
-                </ul>
-              </div>
-              <div>
-                <h3 className="mb-3 font-bold">Navegação</h3>
-                <ul className="space-y-1 text-sm" role="list">
-                  {[
-                    { to: "/politicos", label: "Políticos" },
-                    { to: "/votacoes", label: "Votações" },
-                    { to: "/economia", label: "Economia" },
-                    { to: "/radar-regional", label: "Radar Regional" },
-                    { to: "/verificador", label: "Verificador" },
-                  ].map((link) => (
-                    <li key={link.to}>
-                      <Link to={link.to} className="text-muted-foreground transition hover:text-primary">
-                        {link.label}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-            <div className="mt-8 border-t border-border/30 pt-6 text-center text-xs text-muted-foreground">
-              © {new Date().getFullYear()} TRANSPARÊNCIABR — Dados públicos, transparência e controle social.
-            </div>
-          </div>
-        </footer>
       </main>
     </div>
   );

@@ -19,5 +19,24 @@ services:
       timeout: 5s
       retries: 5
 
+  redis:
+    image: redis:7-alpine
+    container_name: transparenciabr-redis
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    # Senha de desenvolvimento local. Em produção use segredo forte fora do repositório.
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:-transbrasil-redis-dev}"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - transparenciabr-redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$${REDIS_PASSWORD:-transbrasil-redis-dev}\" ping | grep PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
 volumes:
   transparenciabr-postgres-data:
+  transparenciabr-redis-data:

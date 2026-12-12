@@ -17,6 +17,51 @@ import { getPoliticianLegalEventsBySlug } from "../postgres/politicianLegalEvent
 import { resolveOfficialPoliticianPhoto } from "../postgres/officialPhotoResolver";
 import { fetchWikipediaPhotoByName } from "../postgres/wikipediaPhoto";
 import { resolvePhotoByCargoAndNome } from "../postgres/photoSearchPipeline";
+import { getPgPool } from "../postgres/client";
+import { buildAssetSection, buildMultiYearDonationSection } from "../postgres/tseFichaSections";
+
+/**
+ * Expõe na ficha o TSE que já está no banco e não chegava: doações de todos
+ * os anos importados (o adaptador expunha só a coleta mais recente) e bens
+ * com tipo/maiores itens (antes só o total por ano). Falha aqui não derruba
+ * a ficha: mantém as seções originais e registra o erro.
+ */
+async function enrichTseSections(
+  slug: string,
+  sections: { patrimonioDeclarado?: unknown; doacoesRecebidas?: unknown },
+) {
+  try {
+    const pool = getPgPool();
+    const [donations, assetTotals, assetDetails] = await Promise.all([
+      pool.query(
+        `SELECT fv.field_value_json, fv.source_url FROM politician_field_values fv
+           JOIN politicians p ON p.id = fv.politician_id
+          WHERE p.slug = $1 AND fv.field_key IN ('doacoes_recebidas', 'doacoesRecebidas')
+          ORDER BY fv.collected_at DESC, fv.id DESC`,
+        [slug],
+      ),
+      pool.query(
+        `SELECT a.asset_year, a.declared_total, a.source_url FROM politician_assets a
+           JOIN politicians p ON p.id = a.politician_id
+          WHERE p.slug = $1 ORDER BY a.asset_year DESC`,
+        [slug],
+      ),
+      pool.query(
+        `SELECT fv.field_value_json, fv.source_url FROM politician_field_values fv
+           JOIN politicians p ON p.id = fv.politician_id
+          WHERE p.slug = $1 AND fv.field_key = 'patrimonio_bens_detalhe'
+          ORDER BY fv.collected_at DESC, fv.id DESC`,
+        [slug],
+      ),
+    ]);
+    const donationSection = buildMultiYearDonationSection(donations.rows);
+    if (donationSection) sections.doacoesRecebidas = donationSection;
+    const assetSection = buildAssetSection(assetTotals.rows, assetDetails.rows);
+    if (assetSection) sections.patrimonioDeclarado = assetSection;
+  } catch (error) {
+    console.error("Erro ao enriquecer seções TSE da ficha:", error);
+  }
+}
 
 const FALLBACK_POLITICIAN_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><rect width="512" height="512" rx="40" fill="#0f172a"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="#e2e8f0" font-family="Arial, sans-serif" font-size="110" font-weight="700">PF</text></svg>`;
 
@@ -105,6 +150,7 @@ export const getPoliticianDetail: RequestHandler = async (req, res) => {
       return;
     }
 
+    await enrichTseSections(slug, data.detalhe);
     res.setHeader("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
     res.json(data);
   } catch (error) {
@@ -116,7 +162,11 @@ export const getPoliticianDetail: RequestHandler = async (req, res) => {
 export const getPoliticianVotes: RequestHandler = async (req, res) => {
   try {
     const slug = Array.isArray(req.params.slug) ? req.params.slug[0] : req.params.slug;
-    const votes = await getPoliticianVotesBySlug(slug);
+    const votes = await getPoliticianVotesBySlug(slug, {
+      choice: typeof req.query.escolha === "string" ? req.query.escolha : undefined,
+      house: typeof req.query.casa === "string" ? req.query.casa : undefined,
+      year: Number.isInteger(Number(req.query.ano)) && req.query.ano ? Number(req.query.ano) : undefined,
+    });
     res.setHeader("Cache-Control", "public, max-age=60");
     res.json(votes);
   } catch (error) {
@@ -165,6 +215,7 @@ export const getPoliticianSections: RequestHandler = async (req, res) => {
       return;
     }
 
+    await enrichTseSections(slug, data.sections);
     res.setHeader("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
     res.json(data);
   } catch (error) {

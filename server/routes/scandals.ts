@@ -88,17 +88,70 @@ async function readOfficialScandalsCache(): Promise<Scandal[]> {
   }
 }
 
-function mergeScandalSources(primary: Scandal[], secondary: Scandal[], tertiary: Scandal[]) {
-  const merged = new Map<string, Scandal>();
+export function normalizeScandalText(value: string | null | undefined): string {
+  return (value ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s[-|–—].*$/, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
 
-  for (const item of [...primary, ...secondary, ...tertiary]) {
-    if (!item?.id) continue;
-    if (!merged.has(item.id)) {
-      merged.set(item.id, item);
+/**
+ * Sinônimos de busca por tema conhecido. Servem só para encontrar registros
+ * já existentes (dossiê ou monitoramento); nunca criam caso nem vínculo.
+ */
+export const SCANDAL_THEME_SYNONYMS: Record<string, string[]> = {
+  inss: ["inss", "aposentados", "pensionistas", "descontos indevidos", "fraude nos descontos", "operacao sem desconto", "sem desconto", "descontos associativos", "cpmi do inss", "conafer"],
+  mensalao: ["mensalao", "acao penal 470", "ap 470"],
+  "banco master": ["banco master", "caso master", "vorcaro", "brb master", "operacao compliance zero", "compliance zero", "liquidacao extrajudicial master"],
+  "lava jato": ["lava jato", "petrolao", "petrobras"],
+  "orcamento secreto": ["orcamento secreto", "emendas de relator", "rp9", "rp 9"],
+  rachadinha: ["rachadinha", "rachadinhas"],
+  joias: ["joias", "presentes sauditas", "arabia saudita"],
+  "8 de janeiro": ["8 de janeiro", "oito de janeiro", "invasao dos tres poderes", "atos de 8 de janeiro"],
+  americanas: ["americanas", "lojas americanas"],
+};
+
+export function expandScandalSearchTerms(query: string): string[] {
+  const normalized = normalizeScandalText(query);
+  if (!normalized) return [];
+  const terms = new Set<string>([normalized]);
+  for (const synonyms of Object.values(SCANDAL_THEME_SYNONYMS)) {
+    if (synonyms.some((term) => normalized.includes(term) || term.includes(normalized))) {
+      synonyms.forEach((term) => terms.add(term));
     }
   }
+  return [...terms];
+}
 
-  return [...merged.values()];
+export function matchesScandalSearch(fields: Array<string | null | undefined>, query: string): boolean {
+  const terms = expandScandalSearchTerms(query);
+  if (terms.length === 0) return true;
+  const haystack = normalizeScandalText(fields.filter(Boolean).join(" "));
+  // Busca temática: qualquer sinônimo. Busca livre: frase ou todas as palavras.
+  if (terms.length > 1) return terms.some((term) => haystack.includes(term));
+  const [only] = terms;
+  return haystack.includes(only) || only.split(" ").every((word) => haystack.includes(word));
+}
+
+/** Deduplica por id e por título normalizado (mesmo caso vindo de fontes distintas). */
+export function dedupeScandals(items: Scandal[]): Scandal[] {
+  const seen = new Set<string>();
+  const result: Scandal[] = [];
+  for (const item of items) {
+    if (!item?.id) continue;
+    const keys = [`id:${item.id}`, normalizeScandalText(item.titulo) ? `title:${normalizeScandalText(item.titulo)}` : ""].filter(Boolean);
+    if (keys.some((key) => seen.has(key))) continue;
+    keys.forEach((key) => seen.add(key));
+    result.push(item);
+  }
+  return result;
+}
+
+export function mergeScandalSources(primary: Scandal[], secondary: Scandal[], tertiary: Scandal[]) {
+  return dedupeScandals([...primary, ...secondary, ...tertiary]);
 }
 
 // A notícia oficial sobre uma operação não é, sozinha, um escândalo político.
@@ -168,7 +221,8 @@ function slugify(value: string) {
 }
 
 function formatSectionDate(value: string) {
-  return value || new Date().toLocaleDateString("pt-BR");
+  // Data ausente continua ausente; nunca substituir pela data de hoje.
+  return value || "";
 }
 
 function normalizeTimelineItem(event: any, index: number, caseItem: ScandalCaseDetail): ScandalTimelineEvent {
@@ -180,12 +234,12 @@ function normalizeTimelineItem(event: any, index: number, caseItem: ScandalCaseD
     data: formatSectionDate(event.data),
     tipo,
     titulo: event.titulo || `Marco ${index + 1}`,
-    descricao: event.descricao || "Evento consolidado a partir do dossiê disponível.",
-    envolvidosRelacionados: Array.isArray(event.envolvidosRelacionados) ? event.envolvidosRelacionados : caseItem.envolvidos.slice(0, 4).map((item) => item.nome),
-    documentoAssociado: event.documentoAssociado || caseItem.documentos[0]?.titulo || null,
-    orgaoRelacionado: event.orgaoRelacionado || caseItem.orgaosEnvolvidos[0] || null,
-    impacto: event.impacto || "Impacto processual e reputacional em acompanhamento.",
-    iaExplica: event.iaExplica || "A IA resume este marco como parte da evolução cronológica do caso.",
+    descricao: event.descricao || "Descrição não registrada na fonte.",
+    envolvidosRelacionados: Array.isArray(event.envolvidosRelacionados) ? event.envolvidosRelacionados : [],
+    documentoAssociado: event.documentoAssociado || null,
+    orgaoRelacionado: event.orgaoRelacionado || null,
+    impacto: event.impacto || "Impacto não registrado na fonte.",
+    iaExplica: event.iaExplica || "Sem explicação adicional registrada.",
   };
 }
 
@@ -198,13 +252,13 @@ function normalizeEntity(entity: any, index: number): ScandalEntity {
     subtipo: entity.subtipo || null,
     cargo: entity.cargo || null,
     organizacao: entity.organizacao || null,
-    papel: entity.papel || "Papel em consolidação.",
-    statusJuridico: entity.statusJuridico || entity.nivelEvidencia || "investigado",
+    papel: entity.papel || "Papel não informado na fonte.",
+    statusJuridico: entity.statusJuridico || entity.nivelEvidencia || "não informado",
     grauCentralidade: Number(entity.grauCentralidade ?? Math.max(1, 100 - index * 7)),
-    relacoesPrincipais: Array.isArray(entity.relacoesPrincipais) ? entity.relacoesPrincipais : [entity.papel || "Relacionado ao caso"],
+    relacoesPrincipais: Array.isArray(entity.relacoesPrincipais) ? entity.relacoesPrincipais : [],
     documentosCitados: Array.isArray(entity.documentosCitados) ? entity.documentosCitados : [],
     eventosRelacionados: Array.isArray(entity.eventosRelacionados) ? entity.eventosRelacionados : [],
-    fontes: Array.isArray(entity.fontes) ? entity.fontes : [entity.fonte || "Base do dossiê"],
+    fontes: Array.isArray(entity.fontes) ? entity.fontes : entity.fonte ? [entity.fonte] : [],
     miniBio: entity.miniBio || null,
     fatosConfirmados: Array.isArray(entity.fatosConfirmados) ? entity.fatosConfirmados : [],
     pontosEmDisputa: Array.isArray(entity.pontosEmDisputa) ? entity.pontosEmDisputa : [],
@@ -220,13 +274,13 @@ function normalizeDocument(document: any, index: number, caseItem: ScandalCaseDe
     subtipo: document.subtipo || null,
     numeroProcesso: document.numeroProcesso || null,
     data: formatSectionDate(document.data),
-    orgaoFonte: document.orgaoFonte || caseItem.orgaosEnvolvidos[0] || "Fonte oficial",
-    resumoIA: document.resumoIA || "Resumo gerado automaticamente a partir do conteúdo disponível.",
-    trechosChave: Array.isArray(document.trechosChave) ? document.trechosChave : [document.resumoIA || "Trecho principal indisponível."],
-    envolvidosCitados: Array.isArray(document.envolvidosCitados) ? document.envolvidosCitados : caseItem.envolvidos.slice(0, 4).map((item) => item.nome),
-    grauRelevancia: document.grauRelevancia || "media",
+    orgaoFonte: document.orgaoFonte || "Órgão não informado",
+    resumoIA: document.resumoIA || "Resumo não registrado.",
+    trechosChave: Array.isArray(document.trechosChave) ? document.trechosChave : [],
+    envolvidosCitados: Array.isArray(document.envolvidosCitados) ? document.envolvidosCitados : [],
+    grauRelevancia: document.grauRelevancia || "baixa",
     linkOrigem: document.linkOrigem || document.url || null,
-    confiabilidade: document.confiabilidade || "media",
+    confiabilidade: document.confiabilidade || "baixa",
     textoOriginal: document.textoOriginal || null,
     textoExplicado: document.textoExplicado || document.resumoIA || null,
     versaoOriginal: document.versaoOriginal || null,
@@ -259,8 +313,8 @@ function buildScandalSections(caseItem: ScandalCaseDetail): ScandalSectionsRespo
 
   const graphLinks: ScandalGraphLink[] = [
     ...entities.map<ScandalGraphLink>((entity) => ({ source: `case:${caseItem.id}`, target: `entity:${entity.id}`, relation: "ligado a", label: entity.papel, kind: entity.tipo === "empresa" ? "financa" as const : "institucional" as const, confirmacao: entity.statusJuridico === "confirmado" ? "confirmado" as const : entity.statusJuridico === "contestado" ? "contestado" as const : "investigado" as const, temporalidade: caseItem.ultimaAtualizacao })),
-    ...documents.slice(0, 8).map((document) => ({ source: `entity:${slugify(document.envolvidosCitados[0] || caseItem.titulo)}`, target: `doc:${document.id}`, relation: "citado em", label: document.tipo, kind: "juridico" as const, confirmacao: "confirmado" as const, temporalidade: document.data })),
-    ...timeline.slice(0, 8).map((event, index) => ({ source: `case:${caseItem.id}`, target: `event:${index}`, relation: "gerou", label: event.tipo, kind: "temporal" as const, confirmacao: "confirmado" as const, temporalidade: event.data })),
+    ...documents.slice(0, 8).map((document) => ({ source: `entity:${slugify(document.envolvidosCitados[0] || caseItem.titulo)}`, target: `doc:${document.id}`, relation: "citado em", label: document.tipo, kind: "juridico" as const, confirmacao: "citado" as const, temporalidade: document.data })),
+    ...timeline.slice(0, 8).map((event, index) => ({ source: `case:${caseItem.id}`, target: `event:${index}`, relation: "gerou", label: event.tipo, kind: "temporal" as const, confirmacao: "citado" as const, temporalidade: event.data })),
     ...moneyFlow.map((step, index) => ({ source: `case:${caseItem.id}`, target: `flow:${index}`, relation: step.tipo, label: step.tipo, kind: "financa" as const, confirmacao: "investigado" as const, temporalidade: step.data || caseItem.ultimaAtualizacao })),
   ];
 
@@ -268,9 +322,9 @@ function buildScandalSections(caseItem: ScandalCaseDetail): ScandalSectionsRespo
     confirmed: (caseItem.fatosConfirmados || []).map((item) => ({
       frase: item,
       nivelEvidencia: "confirmado" as const,
-      fonte: "Fonte oficial / dossiê",
+      fonte: "Registrado no dossiê; fonte não detalhada neste campo",
       data: caseItem.ultimaAtualizacao,
-      observacaoLegal: "Fato confirmado por material disponível.",
+      observacaoLegal: "Classificado como confirmado no dossiê; confira o documento citado.",
       categoria: "fato_confirmado" as const,
     })),
     disputed: (caseItem.emInvestigacao || []).map((item) => ({
@@ -313,7 +367,7 @@ function buildScandalSections(caseItem: ScandalCaseDetail): ScandalSectionsRespo
       blocks: [
         { title: "O que é o caso", value: caseItem.titulo, description: caseItem.subtitulo },
         { title: "Por que importa", value: caseItem.valorEnvolvido, description: "Impacto financeiro e institucional estimado." },
-        { title: "Estágio atual", value: caseItem.status, description: caseItem.faseProcessual || "Fase processual em consolidação." },
+        { title: "Estágio atual", value: caseItem.status, description: caseItem.faseProcessual || "Fase processual não informada na fonte." },
         { title: "Principais atores", value: String(entities.length), description: "Entidades centrais presentes no caso." },
       ],
       principalActors: entities.slice(0, 6).map((entity) => entity.nome),
@@ -459,29 +513,29 @@ function buildGeographyFromMoneyFlow(slug: string, moneyFlow: ScandalMoneyFlowSt
   return items;
 }
 
-function ensureScandalCompleteness(scandal: Scandal): Scandal {
-  const safeId = scandal.id || `scandal-${Date.now()}`;
-  const safeTitle = scandal.titulo || "Caso em acompanhamento";
+export function ensureScandalCompleteness(scandal: Scandal): Scandal {
+  // Defaults honestos: campo ausente é rotulado como não registrado.
+  // Nunca inventar órgão, data, fonte oficial ou status de dossiê.
+  const safeTitle = scandal.titulo || "Caso sem título registrado";
+  const safeId = scandal.id || slugify(safeTitle) || "caso-sem-identificador";
 
   return {
     ...scandal,
     id: safeId,
     titulo: safeTitle,
-    subtitulo: scandal.subtitulo || "Dossie oficial em monitoramento continuo",
+    subtitulo: scandal.subtitulo || "Sem subtítulo editorial registrado.",
     status: normalizeScandalStatus(scandal.status),
-    ultimaAtualizacao: scandal.ultimaAtualizacao || new Date().toLocaleDateString("pt-BR"),
-    valorEnvolvido: scandal.valorEnvolvido || "Nao informado",
-    orgaosEnvolvidos: Array.isArray(scandal.orgaosEnvolvidos) && scandal.orgaosEnvolvidos.length > 0
-      ? scandal.orgaosEnvolvidos
-      : ["CGU"],
-    resumo30s: scandal.resumo30s || "Dados do caso em consolidacao pelas fontes oficiais.",
-    explicacaoSimples: scandal.explicacaoSimples || "Este caso esta em acompanhamento e analise de dados oficiais.",
+    ultimaAtualizacao: scandal.ultimaAtualizacao || "",
+    valorEnvolvido: scandal.valorEnvolvido || "Não informado",
+    orgaosEnvolvidos: Array.isArray(scandal.orgaosEnvolvidos) ? scandal.orgaosEnvolvidos : [],
+    resumo30s: scandal.resumo30s || "Resumo ainda não registrado.",
+    explicacaoSimples: scandal.explicacaoSimples || "Explicação ainda não registrada. Monitoramento ou investigação não é acusação nem condenação.",
     explicacaoDetalhada:
       scandal.explicacaoDetalhada ||
-      "As informacoes disponiveis estao sendo cruzadas com bases publicas para garantir rastreabilidade.",
+      "Explicação detalhada ainda não registrada; confira os documentos e fontes citados.",
     explicacaoTecnica:
       scandal.explicacaoTecnica ||
-      "O dossie segue metodologia de verificacao por evidencias e classificacao de confiabilidade das fontes.",
+      "Explicação técnica ainda não registrada.",
     fatosConfirmados: Array.isArray(scandal.fatosConfirmados) ? scandal.fatosConfirmados : [],
     emInvestigacao: Array.isArray(scandal.emInvestigacao) ? scandal.emInvestigacao : [],
     narrativasPoliticas: Array.isArray(scandal.narrativasPoliticas) ? scandal.narrativasPoliticas : [],
@@ -498,17 +552,34 @@ function ensureScandalCompleteness(scandal: Scandal): Scandal {
   };
 }
 
-export const listScandals: RequestHandler = async (_req, res) => {
+export const listScandals: RequestHandler = async (req, res) => {
   const officialCache = await readOfficialScandalsCache();
+  const query = typeof req.query.q === "string" ? req.query.q.slice(0, 120) : "";
+  const respond = (source: Scandal[]) =>
+    res.json(
+      source
+        .filter(hasDocumentedPoliticalLink)
+        .filter((item) =>
+          matchesScandalSearch(
+            [
+              item.titulo,
+              item.subtitulo,
+              item.resumo30s,
+              ...(Array.isArray(item.orgaosEnvolvidos) ? item.orgaosEnvolvidos : []),
+              ...(Array.isArray(item.envolvidos) ? item.envolvidos.map((entity: any) => entity?.nome) : []),
+            ],
+            query,
+          ),
+        )
+        .map(ensureScandalCompleteness),
+    );
 
   try {
     const scandals = await getScandals();
-    const source = mergeScandalSources(scandals, officialCache, (process.env.ENABLE_DEMO_DATA === "true" ? SCANDALS_FALLBACK as Scandal[] : []));
-    res.json(source.filter(hasDocumentedPoliticalLink).map(ensureScandalCompleteness));
+    respond(mergeScandalSources(scandals, officialCache, (process.env.ENABLE_DEMO_DATA === "true" ? SCANDALS_FALLBACK as Scandal[] : [])));
   } catch (error) {
     console.error("Erro ao listar escandalos, usando fallback:", error);
-    const source = mergeScandalSources([], officialCache, (process.env.ENABLE_DEMO_DATA === "true" ? SCANDALS_FALLBACK as Scandal[] : []));
-    res.json(source.filter(hasDocumentedPoliticalLink).map(ensureScandalCompleteness));
+    respond(mergeScandalSources([], officialCache, (process.env.ENABLE_DEMO_DATA === "true" ? SCANDALS_FALLBACK as Scandal[] : [])));
   }
 };
 

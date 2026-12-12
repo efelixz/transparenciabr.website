@@ -13,6 +13,7 @@ import {
   getScoreAuditPg,
   getScoringStatisticsPg,
   listPoliticiansWithoutScorePg,
+  listPoliticiansWithOutdatedScorePg,
   saveProfileScorePg,
 } from "./scoring-persistence-postgres";
 import { getPgPool } from "../postgres/client";
@@ -25,6 +26,7 @@ import {
 } from "./required-fields-materializer";
 import { buildProfileFieldsForPolitician } from "./profile-field-builder";
 import {
+  DEFAULT_SCORE_CONFIG,
   CRITICAL_FIELDS,
   FIELD_WEIGHTS,
   INTEGRITY_FIELDS,
@@ -326,6 +328,12 @@ function shouldRecalculatePersistedScore(
     return true;
   }
 
+  // Mudança de versão da fórmula (ex.: v1 -> v2): recalcula na leitura e
+  // grava novo registro no histórico, preservando o cálculo anterior.
+  if ((score as { calculation_version?: string }).calculation_version !== DEFAULT_SCORE_CONFIG.version) {
+    return true;
+  }
+
   const politicianUpdatedAt = parseIsoDateMs(politician.updated_at);
   const scoreCalculatedAt = parseIsoDateMs(score.calculated_at);
 
@@ -504,12 +512,15 @@ export const recalculateScoreRoute: RequestHandler = async (req, res) => {
         required_fields_audit: requiredFieldsAudit,
       },
       audit_summary: {
+        completeness: calculated.data.score_result.completeness_score,
+        confirmation: calculated.data.score_result.confirmation_score,
         coverage: calculated.data.coverage_breakdown.raw_coverage,
         quality: calculated.data.source_quality_breakdown.score,
         evidence: calculated.data.evidence_breakdown.score,
-        integrity: calculated.data.integrity_risk_breakdown.score,
+        integrity_records: calculated.data.integrity_records.length,
         confidence: calculated.data.score_result.score_confidence,
         cap_applied: calculated.data.score_result.cap.cap_applied,
+        calculation_version: calculated.data.score_result.calculation_version,
       },
     });
   } catch (error) {
@@ -615,12 +626,20 @@ export const batchRecalculateRoute: RequestHandler = async (req, res) => {
   }
 
   try {
-    const politicians = await listPoliticiansWithoutScorePg(Math.min(limit, 100));
+    // Sem score OU com score de versão anterior: recálculo em lote pós-deploy
+    // preserva o histórico (cada recálculo insere novo registro versionado).
+    const batchLimit = Math.min(limit, 100);
+    const withoutScore = await listPoliticiansWithoutScorePg(batchLimit);
+    const outdated =
+      withoutScore.length < batchLimit
+        ? await listPoliticiansWithOutdatedScorePg(batchLimit - withoutScore.length)
+        : [];
+    const politicians = [...withoutScore, ...outdated];
 
     if (politicians.length === 0) {
       res.json({
         success: true,
-        message: "Nenhum político sem score para recalcular",
+        message: "Nenhum político sem score ou com versão antiga para recalcular",
         processed: 0,
         errors: [],
       });

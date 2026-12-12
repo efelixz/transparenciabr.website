@@ -50,6 +50,7 @@ export const getLegislativeItems: RequestHandler = async (req, res) => {
       approved: parseBoolean(req.query.approved),
       rejected: parseBoolean(req.query.rejected),
       author: req.query.author ? String(req.query.author) : undefined,
+      comVotacao: parseBoolean(req.query.comVotacao),
       sort: req.query.sort ? String(req.query.sort) : undefined,
       page: Number(req.query.page || 1),
       pageSize: Number(req.query.pageSize || 18),

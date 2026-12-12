@@ -77,13 +77,14 @@ describe("Heroku and security hardening", () => {
     });
     expect(tlsOptions).toEqual({
       url: "rediss://:pass@ec2-redis.compute-1.amazonaws.com:12345",
-      socket: { tls: true, rejectUnauthorized: false },
+      password: "pass",
+      socket: { tls: true, rejectUnauthorized: false, connectTimeout: 5000 },
     });
 
     const plainOptions = resolveRedisClientOptions({
       REDIS_URL: "redis://127.0.0.1:6379",
     });
-    expect(plainOptions).toEqual({ url: "redis://127.0.0.1:6379" });
+    expect(plainOptions).toEqual({ url: "redis://127.0.0.1:6379", socket: { connectTimeout: 5000 } });
   });
 
   it("hides internal error messages in production", () => {

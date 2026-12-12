@@ -40,6 +40,27 @@ async function assertFailClosedWithoutSecret() {
   console.log("[smoke-prod] OK: fail-closed sem CPF_HASH_SECRET confirmado");
 }
 
+
+async function assertFailClosedWithoutRedis() {
+  const port = await getFreePort();
+  const secret = crypto.randomBytes(32).toString("hex");
+  const child = spawn(process.execPath, [serverEntry], {
+    env: {
+      ...process.env,
+      NODE_ENV: "production",
+      PORT: String(port),
+      DATABASE_URL: "postgresql://user:pass@127.0.0.1:1/db",
+      CPF_HASH_SECRET: secret,
+      ECONOMY_WORKER_ENABLED: "false",
+      REDIS_ENABLED: "false",
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  const code = await new Promise((resolve) => child.on("exit", resolve));
+  assert.notEqual(code, 0, "Servidor em produção deveria recusar startup sem Redis");
+  console.log("[smoke-prod] OK: fail-closed sem Redis confirmado");
+}
+
 async function waitForServer(url, timeoutMs = 10_000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
@@ -73,7 +94,9 @@ async function runLiveProdChecks() {
       ENRICHMENT_WORKER_ENABLED: "false",
       OPENSEARCH_ENABLED: "false",
       NEO4J_ENABLED: "false",
-      REDIS_ENABLED: "false",
+      REDIS_ENABLED: "true",
+      REDIS_URL: process.env.REDIS_URL || "redis://127.0.0.1:6379",
+      REDIS_ALLOW_NO_AUTH: process.env.REDIS_ALLOW_NO_AUTH || "true",
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -176,5 +199,6 @@ async function runLiveProdChecks() {
 }
 
 await assertFailClosedWithoutSecret();
+await assertFailClosedWithoutRedis();
 await runLiveProdChecks();
-console.log("[smoke-prod] Todos os 9 cenários de produção passaram.");
+console.log("[smoke-prod] Todos os cenários de produção passaram.");

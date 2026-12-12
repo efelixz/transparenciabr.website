@@ -47,6 +47,25 @@ export function validatePolicyDraft(payload: unknown, base: PolicyProposal[]) {
     return { ...original, ...item };
   });
 }
+/**
+ * Estado de configuração da IA sem expor segredo: só nomes de variáveis.
+ * A geração roda apenas no servidor; nenhuma chave vai para o cliente.
+ */
+export function aiConfiguration(env: NodeJS.ProcessEnv = process.env) {
+  const openRouterConfigured = Boolean(env.OPENROUTER_API_KEY?.trim());
+  const geminiConfigured = Boolean(env.GOOGLE_GEMINI_API_KEY?.trim());
+  return {
+    openRouterConfigured,
+    geminiConfigured,
+    configured: openRouterConfigured || geminiConfigured,
+    missingVariables: [
+      ...(openRouterConfigured ? [] : ["OPENROUTER_API_KEY"]),
+      ...(geminiConfigured ? [] : ["GOOGLE_GEMINI_API_KEY"]),
+    ],
+    optionalVariables: ["OPENROUTER_MODEL", "ECONOMY_AI_MODEL"],
+  };
+}
+
 async function generateDraft(series: EconomySeries[], base: PolicyProposal[]) {
   const observations = series
     .filter((item) => item.points.length && !item.isStale)
@@ -64,6 +83,8 @@ Propostas-base: ${JSON.stringify(base)}
 Método: diagnóstico, alternativas, custos, riscos e avaliação; sem plano oficial ou recomendação personalizada.`;
 
   const openRouterKey = process.env.OPENROUTER_API_KEY?.trim();
+  let providerFailure: string | null = null;
+  try {
   if (openRouterKey) {
     const configuredModel = process.env.OPENROUTER_MODEL?.trim();
     let model = configuredModel || "openai/gpt-oss-20b";
@@ -138,9 +159,20 @@ Método: diagnóstico, alternativas, custos, riscos e avaliação; sem plano ofi
     };
   }
 
+  } catch (error) {
+    // Provedor configurado que falha não bloqueia o outro; o motivo fica no status.
+    providerFailure = error instanceof Error ? error.message : "OpenRouter indisponível";
+  }
   const key = process.env.GOOGLE_GEMINI_API_KEY?.trim();
   if (!key)
-    return { status: "IA não configurada", model: null, proposals: null };
+    return {
+      status: providerFailure
+        ? `IA indisponível nesta edição (${providerFailure}); GOOGLE_GEMINI_API_KEY não configurada como alternativa`
+        : "IA não configurada: defina OPENROUTER_API_KEY ou GOOGLE_GEMINI_API_KEY nas variáveis de ambiente do servidor",
+      model: null,
+      proposals: null,
+    };
+  try {
   const headers = { "x-goog-api-key": key, "Content-Type": "application/json" };
   const listing = await fetch(
     "https://generativelanguage.googleapis.com/v1beta/models",
@@ -199,6 +231,10 @@ Método: diagnóstico, alternativas, custos, riscos e avaliação; sem plano ofi
     model: candidate.name,
     proposals,
   };
+  } catch (error) {
+    const geminiFailure = error instanceof Error ? error.message : "Gemini indisponível";
+    throw new Error(providerFailure ? `${providerFailure}; ${geminiFailure}` : geminiFailure);
+  }
 }
 export async function readDailyReport(
   edition?: string,

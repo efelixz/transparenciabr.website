@@ -1,3 +1,5 @@
+import {formatDateTimeBR, formatDateBR, labelCasa } from "@/lib/format";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, CalendarClock, Scale, Vote } from "lucide-react";
@@ -6,8 +8,11 @@ import SourceTransparencyCard from "@/components/SourceTransparencyCard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import type { LegislativeMatterDetail } from "@shared/api";
 import { EngagementPanel } from "@/components/EngagementPanel";
+import ComoIssoTeAfeta from "@/components/ComoIssoTeAfeta";
+import { impactoAjusteFiscal } from "@/lib/ajusteFiscal2026";
 
 async function fetchJson<T>(url: string): Promise<T> {
   const response = await fetch(url);
@@ -16,6 +21,110 @@ async function fetchJson<T>(url: string): Promise<T> {
     throw new Error(payload?.message || "Falha ao consultar a matéria oficial.");
   }
   return response.json();
+}
+
+
+const ESCOLHA_LABELS: Record<string, string> = {
+  SIM: "Sim", NAO: "Não", ABSTENCAO: "Abstenção", OBSTRUCAO: "Obstrução",
+  AUSENTE: "Ausente (declarado pela fonte)", PRESENTE_SEM_VOTO: "Presente, sem votar",
+  PRESIDENTE: "Presidindo a sessão", OUTRO: "Outro registro da fonte",
+};
+
+function NominalVotesSection({ item }: { item: LegislativeMatterDetail }) {
+  const [busca, setBusca] = useState("");
+  const [escolha, setEscolha] = useState("");
+  const votacoes = item.votacoesNominais ?? [];
+  const cobertura = item.coberturaVotosNominais;
+  const filtradas = useMemo(() => {
+    const termo = busca.trim().toLowerCase();
+    return votacoes.map((votacao) => ({
+      ...votacao,
+      votos: votacao.votos.filter((voto) =>
+        (!escolha || voto.escolhaCodigo === escolha) &&
+        (!termo || [voto.nome, voto.partido, voto.uf].filter(Boolean).join(" ").toLowerCase().includes(termo)),
+      ),
+    }));
+  }, [votacoes, busca, escolha]);
+
+  return (
+    <Card className="border-border/70 bg-card/70 p-6">
+      <div className="mb-1 text-lg font-semibold">Como cada parlamentar votou</div>
+      <p className="mb-4 text-sm leading-6 text-muted-foreground">
+        {cobertura?.observacao ??
+          "Votos nominais importados da fonte oficial. Ausência e abstenção só aparecem quando a fonte as registra."}
+      </p>
+      {cobertura && cobertura.estado === "ok" ? (
+        <p className="mb-4 text-xs text-muted-foreground">
+          Cobertura importada: {cobertura.totalVotacoes} votação(ões), {cobertura.totalVotos} votos
+          {cobertura.periodoInicio ? `, de ${formatDateBR(cobertura.periodoInicio)} a ${formatDateBR(cobertura.periodoFim)}` : ""}
+          {cobertura.ultimaColeta ? ` • última coleta ${formatDateTimeBR(cobertura.ultimaColeta)}` : ""}
+        </p>
+      ) : null}
+      {votacoes.length ? (
+        <>
+          <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_220px]">
+            <Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar por nome, partido ou UF" aria-label="Buscar parlamentar" />
+            <select value={escolha} onChange={(e) => setEscolha(e.target.value)} className="h-10 rounded-md border border-input bg-background px-3 text-sm" aria-label="Filtrar por voto">
+              <option value="">Todos os votos</option>
+              {Object.entries(ESCOLHA_LABELS).map(([codigo, rotulo]) => (
+                <option key={codigo} value={codigo}>{rotulo}</option>
+              ))}
+            </select>
+          </div>
+          <div className="space-y-6">
+            {filtradas.map((votacao) => (
+              <div key={votacao.votacaoId} className="rounded-2xl border border-border/60 p-4">
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                  <span className="font-medium">{votacao.dataHora ? formatDateTimeBR(votacao.dataHora) : "data não informada"}</span>
+                  {votacao.orgao ? <Badge variant="outline">{votacao.orgao}</Badge> : null}
+                  <Badge variant="outline">{votacao.resultado ? `Resultado: ${votacao.resultado}` : "Resultado não informado pela fonte"}</Badge>
+                  {votacao.fonteUrl ? (
+                    <a href={votacao.fonteUrl} target="_blank" rel="noreferrer" className="font-medium text-primary hover:underline">Fonte oficial</a>
+                  ) : null}
+                </div>
+                {votacao.descricao ? <p className="mt-2 text-sm leading-6 text-muted-foreground">{votacao.descricao}</p> : null}
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {Object.entries(votacao.placar).map(([codigo, total]) => (
+                    <Badge key={codigo} variant="secondary">{ESCOLHA_LABELS[codigo] ?? codigo}: {total}</Badge>
+                  ))}
+                </div>
+                {votacao.votos.length ? (
+                  <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+                    {votacao.votos.map((voto, index) => (
+                      <li key={`${voto.nome}-${index}`} className="flex items-center justify-between gap-3 rounded-xl border border-border/50 px-3 py-2 text-sm">
+                        <span>
+                          {voto.politicoSlug ? (
+                            <Link to={`/politicos/${voto.politicoSlug}`} className="font-medium text-primary hover:underline">{voto.nome}</Link>
+                          ) : (
+                            <span className="font-medium">{voto.nome}</span>
+                          )}
+                          <span className="text-muted-foreground">
+                            {voto.partido ? ` • ${voto.partido}` : ""}{voto.uf ? `/${voto.uf}` : ""}
+                          </span>
+                        </span>
+                        <Badge variant={voto.escolhaCodigo === "SIM" ? "default" : voto.escolhaCodigo === "NAO" ? "destructive" : "secondary"}>
+                          {voto.escolha}
+                        </Badge>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-3 text-sm text-muted-foreground">Nenhum parlamentar corresponde aos filtros nesta votação.</p>
+                )}
+              </div>
+            ))}
+          </div>
+        </>
+      ) : cobertura?.estado === "indisponivel" ? (
+        <p role="alert" className="text-sm text-muted-foreground">A consulta aos votos nominais falhou agora. Recarregue a página para tentar novamente.</p>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          Ainda não há votos nominais importados para esta matéria. Isso pode ser votação simbólica
+          (a fonte não registra voto por nome) ou coleta pendente — não significa que ninguém votou.
+        </p>
+      )}
+    </Card>
+  );
 }
 
 export default function Votacao() {
@@ -67,7 +176,7 @@ export default function Votacao() {
               <div className="space-y-6">
                 <Card className="border-border/70 bg-card/70 p-6">
                   <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant="outline">{item.casa === "camara" ? "Câmara" : "Senado"}</Badge>
+                    <Badge variant="outline">{labelCasa(item.casa)}</Badge>
                     <Badge variant="outline">{item.tipoMateria || "indisponível"}</Badge>
                     <Badge variant="outline">{item.situacaoAtual || "indisponível"}</Badge>
                   </div>
@@ -96,13 +205,18 @@ export default function Votacao() {
                   </div>
                 </Card>
 
+                {(() => {
+                  const impacto = impactoAjusteFiscal(item);
+                  return impacto ? <ComoIssoTeAfeta data={impacto} /> : null;
+                })()}
+
                 <div className="grid gap-4 md:grid-cols-3">
                   <Card className="border-border/70 bg-card/70 p-5">
                     <CalendarClock className="mb-3 h-5 w-5 text-primary" />
                     <div className="text-xs uppercase tracking-[0.22em] text-muted-foreground">Apresentação</div>
                     <div className="mt-2 text-lg font-semibold">
                       {item.dataApresentacao
-                        ? new Date(item.dataApresentacao).toLocaleDateString("pt-BR")
+                        ? formatDateBR(item.dataApresentacao)
                         : "indisponível"}
                     </div>
                   </Card>
@@ -164,7 +278,7 @@ export default function Votacao() {
                           <div className="flex flex-wrap items-center justify-between gap-3">
                             <div className="font-medium">{event.tipo}</div>
                             <div className="text-xs text-muted-foreground">
-                              {event.dataHora ? new Date(event.dataHora).toLocaleString("pt-BR") : "indisponível"}
+                              {event.dataHora ? formatDateTimeBR(event.dataHora) : "indisponível"}
                             </div>
                           </div>
                           <div className="mt-2 text-sm leading-6 text-muted-foreground">{event.descricao}</div>
@@ -180,6 +294,8 @@ export default function Votacao() {
                     )}
                   </div>
                 </Card>
+
+                <NominalVotesSection item={item} />
 
                 <EngagementPanel targetType="vote" targetId={item.id} />
 
@@ -221,7 +337,7 @@ export default function Votacao() {
                           <div className="mt-1 text-sm text-muted-foreground">{agenda.descricao}</div>
                           <div className="mt-2 text-xs text-muted-foreground">
                             {agenda.dataHoraInicio
-                              ? new Date(agenda.dataHoraInicio).toLocaleString("pt-BR")
+                              ? formatDateTimeBR(agenda.dataHoraInicio)
                               : "indisponível"}
                           </div>
                         </div>

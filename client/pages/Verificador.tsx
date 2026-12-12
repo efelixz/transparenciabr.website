@@ -53,12 +53,12 @@ function statusColor(status: VerificacaoResultado["status"]) {
   }
 }
 
-function statusLabel(status: VerificacaoResultado["status"]) {
+export function statusLabel(status: VerificacaoResultado["status"]) {
   switch (status) {
-    case "CONFIRMADO": return "Encontrado e confirmado";
+    case "CONFIRMADO": return "Registro localizado na fonte";
     case "PARCIAL": return "Informação parcial";
-    case "NAO_ENCONTRADO": return "Não encontrado nos registros oficiais";
-    default: return "Indisponível";
+    case "NAO_ENCONTRADO": return "Não localizado nas bases consultadas";
+    default: return "Consulta indisponível";
   }
 }
 
@@ -75,7 +75,7 @@ const SUGESTOES = [
 
 // ─── Verificação client-side via APIs do servidor ────────────────────────────
 
-async function verificarQuery(query: string): Promise<VerificacaoResultado> {
+export async function verificarQuery(query: string): Promise<VerificacaoResultado> {
   const q = query.trim();
   const now = new Date().toLocaleString("pt-BR");
 
@@ -87,12 +87,16 @@ async function verificarQuery(query: string): Promise<VerificacaoResultado> {
     const ano = materiaMatch[3];
     const codigo = `${sigla} ${numero}/${ano}`;
 
+    let camaraFailed = false;
+    let senadoFailed = false;
     try {
       // Tenta API Câmara
       const camaraUrl = `https://dadosabertos.camara.leg.br/api/v2/proposicoes?siglaTipo=${sigla}&numero=${numero}&ano=${ano}&ordem=id&ordenarPor=id`;
       const camaraResp = await fetch(camaraUrl);
+      if (!camaraResp.ok) camaraFailed = true;
       const camaraData = camaraResp.ok ? await camaraResp.json() : null;
       const camaraItem = camaraData?.dados?.[0];
+      const camaraCount = Array.isArray(camaraData?.dados) ? camaraData.dados.length : 0;
 
       if (camaraItem) {
         // Busca detalhes
@@ -102,8 +106,9 @@ async function verificarQuery(query: string): Promise<VerificacaoResultado> {
         return {
           tipo: "materia",
           titulo: codigo,
-          status: "CONFIRMADO",
+          status: camaraCount > 1 ? "PARCIAL" : "CONFIRMADO",
           resumo: detail?.ementa || camaraItem.ementa || `${codigo} localizado na base da Câmara dos Deputados.`,
+          alertas: camaraCount > 1 ? [`A Câmara retornou ${camaraCount} registros para este código; mostrando o primeiro. Confira o código exato na fonte.`] : [],
           detalhe: [
             detail?.ementaDetalhada || detail?.ementa || "",
             detail?.statusProposicao?.descricaoSituacao
@@ -132,13 +137,14 @@ async function verificarQuery(query: string): Promise<VerificacaoResultado> {
         };
       }
     } catch {
-      // Fallback ao Senado
+      camaraFailed = true; // erro de rede não é "não encontrado": tenta o Senado e, se ele também falhar, INDISPONIVEL
     }
 
     // Tenta Senado
     try {
       const senadoUrl = `https://legis.senado.leg.br/dadosabertos/materia/pesquisa/lista?sigla=${sigla}&numero=${numero}&ano=${ano}`;
       const senadoResp = await fetch(senadoUrl);
+      if (!senadoResp.ok) senadoFailed = true;
       const senadoData = senadoResp.ok ? await senadoResp.json() : null;
       const senadoMaterias = senadoData?.PesquisaBasicaMateria?.Materias?.Materia;
       const senadoItem = Array.isArray(senadoMaterias) ? senadoMaterias[0] : senadoMaterias;
@@ -166,7 +172,22 @@ async function verificarQuery(query: string): Promise<VerificacaoResultado> {
         };
       }
     } catch {
-      // sem dados
+      senadoFailed = true;
+    }
+
+    if (camaraFailed || senadoFailed) {
+      return {
+        tipo: "materia",
+        titulo: codigo,
+        status: "INDISPONIVEL",
+        resumo: `Não foi possível consultar ${camaraFailed && senadoFailed ? "a Câmara nem o Senado" : camaraFailed ? "a Câmara" : "o Senado"} agora.`,
+        detalhe: "Isso é falha de consulta, não prova de que a matéria não existe. Tente novamente ou confira direto na fonte oficial.",
+        fontes: [
+          { nome: "Câmara dos Deputados", url: "https://www.camara.leg.br/proposicoesWeb/pesquisaAvancada", desc: "Busca avançada de proposições" },
+          { nome: "Senado Federal", url: "https://www25.senado.leg.br/web/atividade/materias", desc: "Sistema de Matérias do Senado" },
+        ],
+        verificadoEm: now,
+      };
     }
 
     return {
@@ -195,19 +216,25 @@ async function verificarQuery(query: string): Promise<VerificacaoResultado> {
     desemprego: "Desemprego",
   };
   const qLower = q.toLowerCase();
-  const indicadorLabel = Object.keys(indicadorKeys).find((k) => qLower.includes(k));
+  const indicadorLabel = Object.keys(indicadorKeys).find((k) =>
+    new RegExp(`(^|[^a-zà-ÿ])${k}([^a-zà-ÿ]|$)`).test(qLower),
+  );
+  const isPlainIndicatorQuery = indicadorLabel
+    ? qLower.replace(indicadorLabel, "").replace(/[^a-zà-ÿ]/g, "").length <= 3
+    : false;
 
   if (indicadorLabel) {
     try {
       const resp = await fetch("/api/indicadores");
-      const data: Array<{ label: string; atual: string | null; variacao: string | null; explicacao: string | null; alerta: string | null; fonte: { nome: string; link: string } | null }> = resp.ok ? await resp.json() : [];
+      if (!resp.ok) throw new Error("indicadores indisponíveis");
+      const data: Array<{ label: string; atual: string | null; variacao: string | null; explicacao: string | null; alerta: string | null; fonte: { nome: string; link: string } | null }> = await resp.json();
       const found = data.find((d) => d.label === indicadorKeys[indicadorLabel]);
 
       if (found) {
         return {
           tipo: "indicador",
           titulo: found.label,
-          status: "CONFIRMADO",
+          status: isPlainIndicatorQuery ? "CONFIRMADO" : "PARCIAL",
           resumo: `${found.label}: ${found.atual ?? "—"} (variação: ${found.variacao ?? "—"})`,
           detalhe: found.explicacao || `Dado oficial coletado da fonte: ${found.fonte?.nome ?? "BCB/IBGE"}.`,
           fontes: found.fonte
@@ -218,20 +245,32 @@ async function verificarQuery(query: string): Promise<VerificacaoResultado> {
             "Variação": found.variacao,
             "Alerta": found.alerta,
           },
-          alertas: found.alerta ? [found.alerta] : [],
+          alertas: [
+            ...(isPlainIndicatorQuery ? [] : ["Mostramos o valor atual do indicador; isso não confirma nem refuta a afirmação da sua consulta."]),
+            ...(found.alerta ? [found.alerta] : []),
+          ],
           verificadoEm: now,
         };
       }
     } catch {
-      // sem dados
+      return {
+        tipo: "indicador",
+        titulo: indicadorKeys[indicadorLabel],
+        status: "INDISPONIVEL",
+        resumo: "Não foi possível consultar os indicadores agora.",
+        detalhe: "Falha de consulta não é dado zerado nem ausência do indicador. Tente novamente em instantes.",
+        fontes: [],
+        verificadoEm: now,
+      };
     }
   }
 
   // 3. Detecta nome de político — busca no banco
   if (q.length >= 4 && !q.match(/^\d/)) {
     try {
-      const resp = await fetch(`/api/politicos?search=${encodeURIComponent(q)}&limit=3`);
-      const data: { items?: Array<{ nome: string; cargo: string; partido: string | null; estado: string | null; slug: string }> } = resp.ok ? await resp.json() : {};
+      const resp = await fetch(`/api/politicos?search=${encodeURIComponent(q)}&pageSize=12`);
+      if (!resp.ok) throw new Error("base de políticos indisponível");
+      const data: { items?: Array<{ nome: string; cargo: string; partido: string | null; estado: string | null; slug: string }> } = await resp.json();
       const politicos = data?.items ?? [];
 
       if (politicos.length > 0) {
@@ -239,13 +278,13 @@ async function verificarQuery(query: string): Promise<VerificacaoResultado> {
         return {
           tipo: "politico",
           titulo: p.nome,
-          status: "CONFIRMADO",
+          status: politicos.length > 1 ? "PARCIAL" : "CONFIRMADO",
           resumo: `${p.nome} — ${p.cargo}${p.partido ? ` (${p.partido})` : ""}${p.estado ? ` • ${p.estado}` : ""}`,
           detalhe: politicos.length > 1
-            ? `Encontrados ${politicos.length} políticos com este nome. Mostrando o primeiro resultado. Acesse o perfil completo para o dossiê detalhado.`
-            : "Político localizado na base integrada. Acesse o perfil para o dossiê completo.",
+            ? `Encontrados ${politicos.length} registros compatíveis (${politicos.slice(0, 5).map((item) => `${item.nome} — ${item.cargo}`).join("; ")}). Mostrando o primeiro; homônimo não é a mesma pessoa. Refine com cargo ou estado e confira o perfil.`
+            : "Registro localizado na base integrada. Isso confirma a existência do cadastro, não qualquer afirmação sobre a pessoa. Acesse o perfil para o dossiê completo.",
           fontes: [
-            { nome: "TransBrasil — Base integrada TSE/Câmara/Senado", url: `/politicos/${p.slug}`, desc: "Dossiê completo com dados reais" },
+            { nome: "TransparênciaBR — Base integrada TSE/Câmara/Senado", url: `/politicos/${p.slug}`, desc: "Dossiê completo com dados reais" },
           ],
           metadados: {
             "Nome": p.nome,
@@ -257,7 +296,15 @@ async function verificarQuery(query: string): Promise<VerificacaoResultado> {
         };
       }
     } catch {
-      // sem dados
+      return {
+        tipo: "politico",
+        titulo: q,
+        status: "INDISPONIVEL",
+        resumo: "Não foi possível consultar a base de políticos agora.",
+        detalhe: "Falha de consulta não significa que a pessoa não exista na base. Tente novamente em instantes.",
+        fontes: [],
+        verificadoEm: now,
+      };
     }
   }
 
@@ -318,6 +365,10 @@ export default function Verificador() {
             </h1>
             <p className="text-muted-foreground">
               Consulte dados oficiais de matérias legislativas, políticos e indicadores econômicos com base em fontes públicas verificáveis.
+            </p>
+            <p className="mt-2 text-sm text-muted-foreground">
+              <Badge variant="outline">Busca determinística em fontes oficiais · sem IA</Badge>{" "}
+              Localizar um registro não confirma uma afirmação sobre ele.
             </p>
           </div>
 
@@ -471,7 +522,7 @@ export default function Verificador() {
                     ))}
                   </ul>
                   <p className="mt-3 text-xs text-muted-foreground">
-                    Verificado em {resultado.verificadoEm} · Dados buscados em tempo real nas APIs públicas oficiais.
+                    Consulta feita em {resultado.verificadoEm}. Matérias vêm das APIs oficiais no ato da consulta; políticos e indicadores vêm da base integrada, cuja data de coleta pode ser anterior.
                   </p>
                 </Card>
               )}
@@ -501,7 +552,7 @@ export default function Verificador() {
               </div>
               <div className="mt-6 rounded-lg border border-amber-500/20 bg-amber-500/5 p-4 text-sm text-amber-200/80">
                 <AlertTriangle className="mb-1 inline mr-1 h-4 w-4" aria-hidden />
-                <strong>Limitação:</strong> A verificação de afirmações textuais abertas (ex: "O governo fez X?") requer uma API de inteligência artificial configurada. O verificador atual funciona com dados estruturados — código de matéria, nome de político ou indicador econômico.
+                <strong>Limitação:</strong> Este verificador não julga afirmações textuais abertas (ex: "O governo fez X?") e não usa inteligência artificial — configurar uma chave de IA no servidor, sozinho, não ativa esse recurso, porque não existe esse serviço aqui. Ele localiza registros estruturados — código de matéria, nome de político ou indicador econômico — e mostra a fonte para você conferir.
               </div>
             </Card>
           )}

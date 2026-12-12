@@ -124,6 +124,13 @@ export default function Header() {
   };
 
   useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") setMobileMenuOpen(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [mobileMenuOpen]);
+
+  useEffect(() => {
     if (search.trim().length < 2) { setSearchResults([]); return; }
     const timer = window.setTimeout(() => {
       fetch(`/api/busca?q=${encodeURIComponent(search.trim())}`)
@@ -139,7 +146,7 @@ export default function Header() {
       <div className="mx-auto flex h-20 max-w-[1440px] items-center gap-4 px-4 md:px-6">
 
         {/* Logo */}
-        <Link to="/" aria-label="TRANSPARÊNCIABR — Página inicial" className="flex-shrink-0 flex items-center gap-2">
+        <Link to="/" aria-label="TransparênciaBR — Página inicial" className="flex min-h-11 flex-shrink-0 items-center gap-2 rounded-md px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
           <Shield className="h-5 w-5 text-primary" />
           <span className="text-sm font-extrabold tracking-tight text-foreground whitespace-nowrap">
             TRANSPARÊNCIA<span className="text-primary">BR</span>
@@ -148,8 +155,8 @@ export default function Header() {
 
         <div className="relative hidden min-w-48 flex-1 2xl:flex 2xl:max-w-xs">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-          <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar no site" aria-label="Buscar no site" className="h-10 w-full rounded-full border border-border bg-secondary/40 pl-9 pr-3 text-sm outline-none focus:border-primary" />
-          {searchResults.length > 0 && <div className="absolute left-0 right-0 top-12 z-50 rounded-xl border border-border bg-background p-2 shadow-xl">{searchResults.slice(0, 6).map((result) => <Link key={`${result.type}-${result.href}`} to={result.href} onClick={() => { setSearch(""); setSearchResults([]); }} className="block rounded-lg px-3 py-2 hover:bg-secondary"><span className="text-xs uppercase text-primary">{result.type}</span><span className="mt-1 block text-sm font-medium">{result.title}</span></Link>)}</div>}
+          <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar no site" aria-label="Buscar no site" className="h-10 w-full rounded-full border border-border bg-secondary/40 pl-9 pr-3 text-sm outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary" />
+          {searchResults.length > 0 && <div className="absolute left-0 right-0 top-12 z-50 rounded-xl border border-border bg-background p-2 shadow-xl">{searchResults.slice(0, 6).map((result) => <Link key={`${result.type}-${result.href}`} to={result.href} onClick={() => { setSearch(""); setSearchResults([]); }} className="flex min-h-11 flex-col justify-center rounded-lg px-3 py-2 hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><span className="text-xs uppercase text-primary">{result.type}</span><span className="mt-1 block text-sm font-medium">{result.title}</span></Link>)}</div>}
         </div>
 
         {/* Desktop Nav */}
@@ -158,8 +165,9 @@ export default function Header() {
             <Link
               key={link.to}
               to={link.to}
+              aria-current={isActive(link.to) ? "page" : undefined}
               className={cn(
-                "rounded-full px-2.5 py-2 text-sm font-medium transition-colors whitespace-nowrap",
+                "inline-flex min-h-11 items-center rounded-full px-3 py-2 text-sm font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                 isActive(link.to)
                   ? "bg-primary/15 text-primary"
                   : "text-muted-foreground hover:bg-secondary hover:text-foreground"
@@ -170,7 +178,8 @@ export default function Header() {
           ))}
           <Link
             to="/escandalos"
-            className="rounded-full px-2.5 py-2 text-sm font-semibold text-muted-foreground transition hover:bg-secondary hover:text-foreground whitespace-nowrap"
+            aria-current={isActive("/escandalos") ? "page" : undefined}
+            className="inline-flex min-h-11 items-center rounded-full px-3 py-2 text-sm font-semibold text-muted-foreground transition hover:bg-secondary hover:text-foreground whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             aria-label="Escândalos — Dossiê de investigação"
           >
             Dossiês
@@ -184,7 +193,7 @@ export default function Header() {
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
-                  className="rounded-full ring-2 ring-transparent transition hover:ring-primary/30"
+                  className="flex h-11 w-11 items-center justify-center rounded-full ring-2 ring-transparent transition hover:ring-primary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   aria-label="Abrir menu da conta"
                   title={userDisplayName}
                 >
@@ -227,7 +236,7 @@ export default function Header() {
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
-                  className="rounded-full ring-2 ring-transparent transition hover:ring-primary/30"
+                  className="flex h-11 w-11 items-center justify-center rounded-full ring-2 ring-transparent transition hover:ring-primary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   aria-label="Abrir menu da conta"
                   title={userDisplayName}
                 >
@@ -272,15 +281,16 @@ export default function Header() {
           <nav className="flex flex-col gap-1 px-4 py-3" aria-label="Menu móvel">
             <div className="relative mb-2">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-              <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar no site" aria-label="Buscar no site" className="h-11 w-full rounded-xl border border-border bg-secondary/40 pl-9 pr-3 text-base outline-none focus:border-primary" />
-              {searchResults.length > 0 && <div className="mt-2 rounded-xl border border-border bg-background p-2">{searchResults.slice(0, 5).map((result) => <Link key={`mobile-${result.type}-${result.href}`} to={result.href} onClick={() => { setSearch(""); setSearchResults([]); setMobileMenuOpen(false); }} className="block rounded-lg px-3 py-2 hover:bg-secondary"><span className="text-xs uppercase text-primary">{result.type}</span><span className="mt-1 block text-sm font-medium">{result.title}</span></Link>)}</div>}
+              <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar no site" aria-label="Buscar no site" className="h-11 w-full rounded-xl border border-border bg-secondary/40 pl-9 pr-3 text-base outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary" />
+              {searchResults.length > 0 && <div className="mt-2 rounded-xl border border-border bg-background p-2">{searchResults.slice(0, 5).map((result) => <Link key={`mobile-${result.type}-${result.href}`} to={result.href} onClick={() => { setSearch(""); setSearchResults([]); setMobileMenuOpen(false); }} className="flex min-h-11 flex-col justify-center rounded-lg px-3 py-2 hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><span className="text-xs uppercase text-primary">{result.type}</span><span className="mt-1 block text-sm font-medium">{result.title}</span></Link>)}</div>}
             </div>
             {navLinks.map((link) => (
               <Link
                 key={link.to}
                 to={link.to}
+                aria-current={isActive(link.to) ? "page" : undefined}
                 className={cn(
-                  "rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+                  "flex min-h-11 items-center rounded-lg px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                   isActive(link.to)
                     ? "bg-primary/15 text-primary"
                     : "text-muted-foreground hover:bg-secondary hover:text-foreground"
@@ -292,7 +302,7 @@ export default function Header() {
             ))}
             <Link
               to="/escandalos"
-              className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2.5 text-sm font-semibold text-rose-400 transition hover:bg-rose-500/20"
+              className="flex min-h-11 items-center rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2.5 text-sm font-semibold text-rose-300 transition hover:bg-rose-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               onClick={() => setMobileMenuOpen(false)}
             >
               Dossiês
