@@ -20,6 +20,7 @@ const navLinks = [
   { to: "/economia", label: "Economia" },
   { to: "/contratos", label: "Contratos" },
   { to: "/verificador", label: "Verificador" },
+  { to: "/blog", label: "Blog" },
 ];
 
 export default function Header() {

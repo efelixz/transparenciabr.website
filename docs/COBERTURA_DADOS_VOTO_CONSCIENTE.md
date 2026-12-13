@@ -163,3 +163,26 @@ estado seguro descrito lá (lacuna rotulada, nunca dado presumido).
   ordem de importações pós-deploy e decisões pendentes.
 
 - [`LISTA2_20_RESUMO.md`](LISTA2_20_RESUMO.md) — segunda lista de 20 melhorias (busca natural, Eleição 2026, imposto, supersalários, empresa, relações, licitações, Diário Oficial, vigência, dívida, aposentadoria, combustível, cesta, escola, saúde, ambiente, glossário, jovem cidadão, PWA, ranking de transparência); detalhe em `LISTA2_RODADA1.md`…`LISTA2_RODADA4.md`. Código local sem loaders ligados não é cobertura.
+
+## Blog automatizado (2026-12-13, código local)
+
+- Código local pronto: coleta RSS de fonte oficial habilitada (Agência
+  Brasil), deduplicação, rascunho com resumo automático rotulado e fila de
+  revisão com gate editorial; `/blog`, post, RSS e sitemap implementados.
+- Em produção verificado: nada — blog não publicado, coleta real bloqueada
+  neste ambiente, demais fontes oficiais desligadas até conferência em
+  staging. Sem revisor nomeado, nenhum post publica.
+- Detalhes: `docs/BLOG_AUTOMATIZADO.md`.
+
+## Terceira lista de 20 melhorias (2026-12-13, código local)
+
+- Código local pronto em 4 rodadas (`server/lista3/`, componentes em
+  `client/components/lista3/`), rotas montadas em `server/index.ts` sem
+  loaders: leituras respondem lacuna explícita, cálculo/simulação puros
+  funcionam, nenhum envio externo e nenhuma escrita pública de
+  newsletter/zeladoria.
+- Em produção verificado: nada — não publicado; cada item só conta como
+  cobertura após deploy + loader/coletor oficial + verificação na rota
+  pública.
+- Detalhes: `docs/LISTA3_20_RESUMO.md` e `LISTA3_RODADA1.md`…
+  `LISTA3_RODADA4.md`.

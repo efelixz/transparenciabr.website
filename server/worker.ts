@@ -5,6 +5,7 @@ import { scheduleEconomicWorker } from "./economy/worker";
 import { processQueuedEnrichmentJobs } from "./postgres/enrichment";
 import { startAutoSyncScheduler } from "./postgres/autoSync";
 import { agendarImportacaoCombustivelAnp } from "./local/combustivelImportador";
+import { scheduleBlogCollection } from "./blog/collect";
 
 try {
   await assertRedisReadyForProduction();
@@ -28,6 +29,7 @@ if (economyEnabled) {
 
 const autoSyncHandle = startAutoSyncScheduler();
 const anpHandle = agendarImportacaoCombustivelAnp();
+const blogHandle = scheduleBlogCollection();
 
 if (enrichmentEnabled) {
   enrichmentTimer = setInterval(() => {
@@ -59,6 +61,7 @@ async function shutdown(signal: string) {
   console.log(`[worker] recebendo ${signal}, encerrando...`);
   autoSyncHandle.stop();
   anpHandle.stop();
+  blogHandle.stop();
   if (enrichmentTimer) {
     clearInterval(enrichmentTimer);
     enrichmentTimer = null;

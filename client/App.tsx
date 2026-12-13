@@ -36,6 +36,8 @@ import Privacidade from "./pages/Privacidade";
 import { SkipLink } from "./components/rodada4/Acessibilidade";
 const Municipio = lazy(() => import("./pages/rodada2/Municipio"));
 const JovemCidadao = lazy(() => import("./components/lista2/rodada4/JovemCidadao"));
+const Blog = lazy(() => import("./pages/Blog"));
+const BlogPost = lazy(() => import("./pages/BlogPost"));
 
 const Escandalos = lazy(() => import("./pages/Escandalos"));
 
@@ -97,6 +99,8 @@ export default function App() {
             <Route path="/correcao" element={<Correcao />} />
             <Route path="/municipio/:uf/:ibgeId" element={<Municipio />} />
             <Route path="/jovem-cidadao" element={<JovemCidadao />} />
+            <Route path="/blog" element={<Blog />} />
+            <Route path="/blog/:slug" element={<BlogPost />} />
             <Route path="/privacidade" element={<Privacidade />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />

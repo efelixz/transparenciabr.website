@@ -350,3 +350,12 @@ enquanto não decidir — nenhuma etapa deve improvisar além dele.
 | 9 | **Score legado `score_final`** | Manter só para compatibilidade/ordenação × remover da API numa v3; e se pesos 50/50 e pesos por campo refletem a linha editorial | API pública e leitura do índice v2 | Composto rotulado como legado, fora do destaque; indicadores v2 separados |
 | 10 | **Profundidade do backfill × ampliação de cargos** | Priorizar histórico de votos/TSE × assembleias/municípios logo após o deploy, e até que ano voltar | Ordem e duração das Etapas 3 e 8 | Janelas recentes primeiro; profundidade registrada antes de rodar |
 | 11 | **Operação contínua** | TSE manual por eleição (recomendado nos docs) × agendar retificações; cidades/UFs da camada local depois de SP; canal real de correção; `DATAJUD_API_KEY` em produção | Frescor do dado e contato público | Manual com `sync_state` conferido; rodapé sem contato inventado |
+
+## Blog automatizado — passos pós-deploy
+
+- [ ] Rodar migração (tabelas `blog_posts` e `blog_collection_runs`).
+- [ ] `pnpm blog:collect -- --dry-run` em staging e conferir o relatório
+      contra o feed real da Agência Brasil.
+- [ ] Confirmar URL/termos das demais fontes oficiais antes de habilitar.
+- [ ] Nomear o revisor editorial; só então aprovar os primeiros posts.
+- [ ] Ligar `BLOG_ENABLED=true` no worker com frequência aprovada.

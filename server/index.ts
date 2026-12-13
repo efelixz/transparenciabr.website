@@ -59,9 +59,14 @@ import { createRodada2Router } from "./rodada2/routes";
 import { createRodada3Router } from "./rodada3";
 import { createPublicApiRouter, createVoteCardHandler } from "./rodada4";
 import { registerLista2Rodada1Routes } from "./lista2/rodada1/routes";
+import { registerBlogRoutes } from "./blog/routes";
 import { registerLista2Rodada2Routes } from "./lista2/rodada2/routes";
 import { registerLista2Rodada3Routes } from "./lista2/rodada3";
 import { createLista2Rodada4Router } from "./lista2/rodada4";
+import { registerLista3Rodada1Routes } from "./lista3/rodada1/routes";
+import { registerLista3Rodada2Routes } from "./lista3/rodada2";
+import { registerLista3Rodada3Routes } from "./lista3/rodada3/routes";
+import { createLista3Rodada4Router } from "./lista3/rodada4";
 import {
   getCacheNamespaceVersionRoute,
   getInfraStatus,
@@ -320,10 +325,19 @@ export function createServer() {
   // Segunda lista de 20 melhorias (rodadas 1-4): sem loaders ligados, as
   // leituras respondem lacuna explícita; simulação/cálculo puro funciona.
   // Nenhum número chega ao cidadão antes de importação oficial + verificação.
+  registerBlogRoutes(app);
   registerLista2Rodada1Routes(app);
   registerLista2Rodada2Routes(app);
   registerLista2Rodada3Routes(app);
   app.use("/api/lista2/rodada4", createLista2Rodada4Router());
+
+  // Terceira lista de 20 melhorias (rodadas 1-4): sem loaders ligados, as
+  // leituras respondem lacuna explícita; cálculo/simulação puros funcionam;
+  // nenhum envio externo e nenhuma escrita pública de zeladoria/newsletter.
+  registerLista3Rodada1Routes(app);
+  registerLista3Rodada2Routes(app);
+  registerLista3Rodada3Routes(app);
+  app.use("/api/lista3/rodada4", createLista3Rodada4Router());
 
   // Rotas de scoring de confiabilidade
   registerScoringRoutes(app);

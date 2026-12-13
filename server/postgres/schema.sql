@@ -1129,3 +1129,26 @@ CREATE TABLE IF NOT EXISTS politician_public_spending_gaps (
 );
 CREATE INDEX IF NOT EXISTS idx_public_spending_gaps_politician
   ON politician_public_spending_gaps(politician_id, category);
+
+-- Blog automatizado de notícias: rascunho nasce em revisão; publicação só
+-- com gate editorial (revisor + data registrados no JSONB do post).
+CREATE TABLE IF NOT EXISTS blog_posts (
+  id BIGSERIAL PRIMARY KEY,
+  slug TEXT NOT NULL UNIQUE,
+  status TEXT NOT NULL CHECK (status IN ('rascunho', 'em_revisao', 'publicado', 'rejeitado')),
+  category TEXT NOT NULL CHECK (category IN (
+    'politica', 'economia', 'cidade', 'contratos', 'escandalos-monitoramento'
+  )),
+  source_hash TEXT NOT NULL UNIQUE,
+  post JSONB NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_blog_posts_status_category
+  ON blog_posts(status, category, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS blog_collection_runs (
+  id BIGSERIAL PRIMARY KEY,
+  report JSONB NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);

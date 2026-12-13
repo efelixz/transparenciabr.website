@@ -64,7 +64,8 @@
     "economy:refresh": "tsx server/economy/refresh.ts",
     "db:pg:import:executivo": "tsx server/postgres/importExecutiveOffices.ts",
     "db:pg:backfill:historico": "tsx server/postgres/backfillHistorico.ts",
-    "db:pg:import:gastos-publicos": "tsx server/postgres/importPublicSpending.ts"
+    "db:pg:import:gastos-publicos": "tsx server/postgres/importPublicSpending.ts",
+    "blog:collect": "tsx server/blog/collectCli.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1171.0",
