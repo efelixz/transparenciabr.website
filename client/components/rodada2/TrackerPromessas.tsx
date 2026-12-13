@@ -1,3 +1,4 @@
+import { safeHref } from "@shared/safe-url";
 import { ROTULO_TIPO_FONTE, type PromessaExibicao, type StatusPromessaExibicao } from "./tipos";
 
 export const ROTULO_STATUS_PROMESSA: Record<StatusPromessaExibicao, string> = {
@@ -46,7 +47,7 @@ export function TrackerPromessas({
               <p className="mt-1 text-xs text-muted-foreground">
                 Promessa feita em {promessa.feitaEm} · Prazo declarado: {promessa.prazoDescricao} ·{" "}
                 {ROTULO_TIPO_FONTE[promessa.fonte.tipo]}:{" "}
-                <a className="text-primary underline" href={promessa.fonte.url} target="_blank" rel="noreferrer">
+                <a className="text-primary underline" href={safeHref(promessa.fonte.url)} target="_blank" rel="noreferrer">
                   {promessa.fonte.nome}
                 </a>
               </p>
@@ -57,7 +58,7 @@ export function TrackerPromessas({
                       Evidência ({evidencia.data}): {evidencia.descricao}{" "}
                       <span className="text-xs text-muted-foreground">
                         [{ROTULO_TIPO_FONTE[evidencia.fonte.tipo]}:{" "}
-                        <a className="text-primary underline" href={evidencia.fonte.url} target="_blank" rel="noreferrer">
+                        <a className="text-primary underline" href={safeHref(evidencia.fonte.url)} target="_blank" rel="noreferrer">
                           {evidencia.fonte.nome}
                         </a>
                         ]

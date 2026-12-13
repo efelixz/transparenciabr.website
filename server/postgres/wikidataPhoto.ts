@@ -1,3 +1,4 @@
+import { escapeSparqlStringLiteral } from "../security/sparql";
 import axios from "axios";
 
 const wikidataHttp = axios.create({
@@ -24,7 +25,7 @@ async function queryWikidataImage(name: string) {
   const sparql = `
     SELECT ?item ?itemLabel ?image WHERE {
       VALUES ?label {
-        "${name}"
+        "${escapeSparqlStringLiteral(name)}"
       }
       ?item wdt:P31 wd:Q5 .
       ?item rdfs:label ?label .

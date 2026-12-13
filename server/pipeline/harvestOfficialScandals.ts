@@ -5,6 +5,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { closePgPool, getPgPool } from "../postgres/client";
 import type { Scandal } from "../postgres/scandalAdapter";
+import { assertRedirectStaysPublicHttps } from "../security/safeUrl";
 
 type OfficialSource = {
   id: string;
@@ -111,8 +112,24 @@ function firstTagContent(block: string, tag: string) {
 
 function parseItemsFromXml(xml: string): FeedItem[] {
   const items: FeedItem[] = [];
-  const normalized = xml.replace(/\r/g, "");
-  const blocks = [...normalized.matchAll(/<(item|entry)\b[^>]*>[\s\S]*?<\/\1>/gi)].map((m) => m[0]);
+  const normalized = xml.slice(0, 2_000_000).replace(/\r/g, "");
+  // Varredura linear: regex preguiçosa em feed sem fechamento é quadrática.
+  const lower = normalized.toLowerCase();
+  const blocks: string[] = [];
+  for (const name of ["item", "entry"] as const) {
+    let cursor = 0;
+    while (blocks.length < 200) {
+      const start = lower.indexOf(`<${name}`, cursor);
+      if (start < 0) break;
+      const after = normalized[start + name.length + 1];
+      if (after !== ">" && !/\s/.test(after ?? "")) { cursor = start + name.length + 1; continue; }
+      const end = lower.indexOf(`</${name}>`, start + name.length + 1);
+      if (end < 0) break;
+      if (end - start <= 128_000) blocks.push(normalized.slice(start, end + name.length + 3));
+      cursor = end + name.length + 3;
+    }
+    if (blocks.length) break;
+  }
 
   for (const block of blocks) {
     const title = firstTagContent(block, "title");
@@ -139,7 +156,7 @@ function parseItemsFromXml(xml: string): FeedItem[] {
 function parseItemsFromHtml(baseUrl: string, html: string): FeedItem[] {
   const items: FeedItem[] = [];
   const seen = new Set<string>();
-  const normalized = html.replace(/\r/g, "");
+  const normalized = html.slice(0, 2_000_000).replace(/\r/g, "");
   const anchors = [...normalized.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)];
 
   for (const anchor of anchors) {
@@ -511,6 +528,11 @@ export async function harvestOfficialScandals() {
       const response = await axios.get(source.url, {
         timeout: 15000,
         responseType: "text",
+        maxContentLength: 5 * 1024 * 1024,
+        maxBodyLength: 5 * 1024 * 1024,
+        maxRedirects: 3,
+        proxy: false,
+        beforeRedirect: assertRedirectStaysPublicHttps,
         headers: {
           "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 transparenciabr-harvester/1.0",
           Accept: "text/html,application/xhtml+xml,application/xml,text/xml;q=0.9,*/*;q=0.8",

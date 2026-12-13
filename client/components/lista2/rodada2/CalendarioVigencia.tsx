@@ -4,6 +4,7 @@
  * quando o payload vem junto; lei sem vigência confirmada fica fora das
  * datas, em seção própria com estado honesto.
  */
+import { safeHref } from "@shared/safe-url";
 import ComoIssoTeAfeta, { type ComoIssoTeAfetaData } from "@/components/ComoIssoTeAfeta";
 
 export interface ItemCalendarioDados {
@@ -21,7 +22,7 @@ function ItemLei({ item }: { item: ItemCalendarioDados }) {
     <li className="border-t border-border/50 pt-3">
       <p className="text-sm leading-6">
         <strong>{item.lei.rotulo}</strong> — {item.lei.ementa}{" "}
-        <a className="text-primary underline" href={item.lei.fonte.url} target="_blank" rel="noreferrer">
+        <a className="text-primary underline" href={safeHref(item.lei.fonte.url)} target="_blank" rel="noreferrer">
           Texto oficial ({item.lei.fonte.nome})
         </a>
       </p>

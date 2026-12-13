@@ -36,3 +36,14 @@ package-lock.json
 
 # Screenshots/relatórios de testes responsivos (artefatos locais)
 reports/responsive/
+
+# Backups de banco e chaves privadas: nunca versionar
+backups/
+*.dump
+*.dump.manifest.json
+*.pgdump
+*.sql.gz
+*.key
+*.p12
+*.pfx
+id_rsa*

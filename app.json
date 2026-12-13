@@ -54,6 +54,14 @@
     },
     "ECONOMY_WORKER_ENABLED": {
       "value": "true"
+    },
+    "POSTGRES_SSL_REJECT_UNAUTHORIZED": {
+      "description": "Heroku Postgres usa certificado autoassinado: false explicito e escopado a este provedor. Em qualquer outro banco gerenciado com certificado valido, use true.",
+      "value": "false"
+    },
+    "REDIS_TLS_REJECT_UNAUTHORIZED": {
+      "description": "Somente se o Redis gerenciado usar certificado autoassinado; caso contrario true (padrao do codigo).",
+      "value": "true"
     }
   }
 }

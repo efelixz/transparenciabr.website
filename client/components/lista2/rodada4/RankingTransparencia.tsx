@@ -5,6 +5,7 @@
  * que faltam. Empates dividem a posição (vem do servidor).
  * Ligação: GET /api/lista2/rodada4/ranking-transparencia
  */
+import { safeHref } from "@shared/safe-url";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { BlocoLacuna, EstadoCarregando, formatarData, type Lacuna } from "./comum";
 
@@ -88,7 +89,7 @@ export default function RankingTransparencia({
                   <tr key={resultado.id}>
                     <td className="border p-2">{resultado.posicao ?? "—"}</td>
                     <th scope="row" className="border p-2 text-left font-medium">
-                      <a className="underline" href={resultado.url} target="_blank" rel="noreferrer">
+                      <a className="underline" href={safeHref(resultado.url)} target="_blank" rel="noreferrer">
                         {resultado.nome}
                       </a>
                     </th>
@@ -101,7 +102,7 @@ export default function RankingTransparencia({
                             {item.pontos}{" "}
                             <a
                               className="text-xs underline"
-                              href={item.evidencia.url}
+                              href={safeHref(item.evidencia.url)}
                               target="_blank"
                               rel="noreferrer"
                               title={item.evidencia.descricao}

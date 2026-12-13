@@ -32,12 +32,33 @@ if (!stagingUrl) {
   process.exit(1);
 }
 let databaseName = "";
-try { databaseName = new URL(stagingUrl).pathname.replace(/^\//, ""); } catch { /* trava abaixo recusa */ }
+let hostname = "";
+let stagingIdentity = "";
+try {
+  const parsed = new URL(stagingUrl);
+  databaseName = parsed.pathname.replace(/^\//, "");
+  hostname = parsed.hostname;
+  stagingIdentity = `${parsed.hostname}:${parsed.port || 5432}/${databaseName}`;
+} catch { /* trava abaixo recusa */ }
+
+// Se o destino for o mesmo host/banco configurado como produção neste
+// ambiente, recusa mesmo com nome "staging" no banco.
+let sameAsProduction = false;
+for (const productionUrl of [process.env.DATABASE_URL, process.env.POSTGRES_URL]) {
+  if (!productionUrl || !stagingIdentity) continue;
+  try {
+    const parsed = new URL(productionUrl);
+    const identity = `${parsed.hostname}:${parsed.port || 5432}/${parsed.pathname.replace(/^\//, "")}`;
+    if (identity === stagingIdentity) sameAsProduction = true;
+  } catch { /* URL de produção inválida não libera o restore */ }
+}
 
 const guardProblems = restoreGuard({
   target: process.env.RESTORE_TARGET,
   confirm: process.env.RESTORE_CONFIRM,
   databaseName,
+  hostname,
+  sameAsProduction,
 });
 if (guardProblems.length > 0) {
   for (const problem of guardProblems) console.error(`[restore] recusado: ${problem}`);
@@ -62,8 +83,11 @@ console.log(`[restore] integridade OK: ${path.basename(dumpPath)} (${actual.size
 
 const restore = spawnSync(
   "pg_restore",
-  ["--clean", "--if-exists", "--no-owner", "--no-privileges", "-d", stagingUrl, dumpPath],
-  { stdio: ["ignore", "inherit", "pipe"] },
+  ["--clean", "--if-exists", "--no-owner", "--no-privileges", dumpPath],
+  {
+    env: { ...process.env, PGDATABASE: stagingUrl },
+    stdio: ["ignore", "inherit", "pipe"],
+  },
 );
 if (restore.error?.code === "ENOENT") {
   console.error("[restore] pg_restore não encontrado neste ambiente (instale postgresql-client). Nada restaurado.");
@@ -76,9 +100,9 @@ if (restore.status !== 0) {
 
 const probe = spawnSync(
   "psql",
-  [stagingUrl, "-t", "-A", "-c",
+  ["-t", "-A", "-c",
    "SELECT (SELECT count(*) FROM politicians), (SELECT count(*) FROM legislative_matters), (SELECT count(*) FROM sync_state)"],
-  { encoding: "utf8" },
+  { encoding: "utf8", env: { ...process.env, PGDATABASE: stagingUrl } },
 );
 if (probe.status !== 0) {
   console.error("[restore] restore rodou, mas a checagem pós-restore falhou (tabelas centrais ausentes?). Não promova este banco.");

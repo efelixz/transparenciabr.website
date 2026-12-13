@@ -1,3 +1,4 @@
+import { safeHref } from "@shared/safe-url";
 import {formatDateTimeBR, formatDateBR, labelCasa } from "@/lib/format";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -79,7 +80,7 @@ function NominalVotesSection({ item }: { item: LegislativeMatterDetail }) {
                   {votacao.orgao ? <Badge variant="outline">{votacao.orgao}</Badge> : null}
                   <Badge variant="outline">{votacao.resultado ? `Resultado: ${votacao.resultado}` : "Resultado não informado pela fonte"}</Badge>
                   {votacao.fonteUrl ? (
-                    <a href={votacao.fonteUrl} target="_blank" rel="noreferrer" className="font-medium text-primary hover:underline">Fonte oficial</a>
+                    <a href={safeHref(votacao.fonteUrl)} target="_blank" rel="noreferrer" className="font-medium text-primary hover:underline">Fonte oficial</a>
                   ) : null}
                 </div>
                 {votacao.descricao ? <p className="mt-2 text-sm leading-6 text-muted-foreground">{votacao.descricao}</p> : null}

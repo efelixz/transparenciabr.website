@@ -2,24 +2,6 @@ import { Pool, type PoolConfig } from "pg";
 
 let pool: Pool | null = null;
 
-function buildConnectionString(env: NodeJS.ProcessEnv = process.env) {
-  if (env.DATABASE_URL) {
-    return env.DATABASE_URL;
-  }
-
-  if (env.POSTGRES_URL) {
-    return env.POSTGRES_URL;
-  }
-
-  const host = env.POSTGRES_HOST || "127.0.0.1";
-  const port = env.POSTGRES_PORT || "5432";
-  const user = env.POSTGRES_USER || "transbrasil";
-  const password = env.POSTGRES_PASSWORD || "transbrasil";
-  const database = env.POSTGRES_DB || "transbrasil";
-
-  return `postgresql://${user}:${password}@${host}:${port}/${database}`;
-}
-
 function isManagedCloudPostgresUrl(connectionString: string): boolean {
   if (/sslmode=(require|verify-ca|verify-full|no-verify)/i.test(connectionString)) {
     return true;
@@ -39,7 +21,7 @@ function isManagedCloudPostgresUrl(connectionString: string): boolean {
 }
 
 export function resolvePgConnectionConfig(env: NodeJS.ProcessEnv = process.env): PoolConfig {
-  const connectionString = buildConnectionString(env);
+  const connectionString = env.DATABASE_URL || env.POSTGRES_URL || undefined;
   let ssl: PoolConfig["ssl"] = false;
 
   if (env.POSTGRES_SSL === "false") {
@@ -48,19 +30,36 @@ export function resolvePgConnectionConfig(env: NodeJS.ProcessEnv = process.env):
     ssl = {
       rejectUnauthorized: env.POSTGRES_SSL_REJECT_UNAUTHORIZED !== "false",
     };
-  } else if (env.DATABASE_URL && isManagedCloudPostgresUrl(env.DATABASE_URL)) {
+  } else if (connectionString && isManagedCloudPostgresUrl(connectionString)) {
     // Bancos gerenciados (Heroku/RDS/Neon/Supabase) ou URLs com sslmode=require usam SSL.
     // Em VPS/Coolify (rede interna Docker sem sslmode=require), mantém SSL desativado por padrão.
+    // Verificação de certificado ligada por padrão; provedor com certificado
+    // autoassinado exige POSTGRES_SSL_REJECT_UNAUTHORIZED=false explícito.
     ssl = {
-      rejectUnauthorized: env.POSTGRES_SSL_REJECT_UNAUTHORIZED === "true",
+      rejectUnauthorized: env.POSTGRES_SSL_REJECT_UNAUTHORIZED !== "false",
     };
   }
 
-  return {
-    connectionString,
+  const common = {
     max: Number(env.POSTGRES_POOL_MAX || 10),
     idleTimeoutMillis: Number(env.POSTGRES_POOL_IDLE_MS || 30000),
     ssl,
+  };
+
+  if (connectionString) {
+    return { connectionString, ...common };
+  }
+
+  // Sem URL: campos discretos, sem montar connection string com a senha
+  // interpolada — senha com @, :, / ou # quebraria a URL ou mudaria o host,
+  // o que empurra para senhas fracas só alfanuméricas.
+  return {
+    host: env.POSTGRES_HOST || "127.0.0.1",
+    port: Number(env.POSTGRES_PORT || 5432),
+    user: env.POSTGRES_USER || "transbrasil",
+    password: env.POSTGRES_PASSWORD || "transbrasil",
+    database: env.POSTGRES_DB || "transbrasil",
+    ...common,
   };
 }
 

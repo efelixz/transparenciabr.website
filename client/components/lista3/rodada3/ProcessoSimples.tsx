@@ -3,6 +3,7 @@
  * Reutiliza o glossário geral existente (lista2/rodada4) via
  * TextoComGlossario; o glossário processual vem do servidor.
  */
+import { safeHref } from "@shared/safe-url";
 import { TextoComGlossario } from "../../lista2/rodada4/TermoGlossario";
 
 export interface ProcessoSimplesDados {
@@ -86,7 +87,7 @@ export function ProcessoSimples({ dados }: { dados: ProcessoSimplesDados }) {
       ) : null}
       <p className="mt-3 text-xs text-muted-foreground">
         Fonte oficial:{" "}
-        <a className="text-primary underline" href={dados.fonte.url} target="_blank" rel="noreferrer">
+        <a className="text-primary underline" href={safeHref(dados.fonte.url)} target="_blank" rel="noreferrer">
           {dados.fonte.nome}
         </a>
       </p>

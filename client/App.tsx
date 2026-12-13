@@ -1,13 +1,18 @@
 import "./global.css";
 
-import { Toaster } from "@/components/ui/toaster";
-import { Toaster as Sonner } from "@/components/ui/sonner";
-import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Suspense, lazy, useEffect } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { warmCriticalBootstrapData } from "./lib/bootstrap-cache";
 import Index from "./pages/Index";
+// Check-up velocidade (2026-12-13): Sonner era montado mas nenhum código
+// disparava toast dele (sonner+next-themes na carga inicial à toa) e o
+// TooltipProvider só servia à sidebar, que nenhuma página usa — os dois
+// saíram. O Toaster (Radix) só é acionado pelo AdminDashboard (rota lazy),
+// então ele também carrega lazy, fora da carga inicial da home.
+const Toaster = lazy(() =>
+  import("@/components/ui/toaster").then((m) => ({ default: m.Toaster })),
+);
 const Explore = lazy(() => import("./pages/Explore"));
 const Politicos = lazy(() => import("./pages/Politicos"));
 const PoliticoProfile = lazy(() => import("./pages/PoliticoProfile"));
@@ -55,9 +60,9 @@ export default function App() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
+      <Suspense fallback={null}>
         <Toaster />
-        <Sonner />
+      </Suspense>
         <BrowserRouter>
           <SeoManager />
           <SkipLink />
@@ -116,7 +121,6 @@ export default function App() {
           </Suspense>
           <Footer />
         </BrowserRouter>
-      </TooltipProvider>
     </QueryClientProvider>
   );
 }

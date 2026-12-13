@@ -65,9 +65,17 @@ const ChartContainer = React.forwardRef<
 });
 ChartContainer.displayName = "Chart";
 
+const SAFE_CSS_COLOR = /^(#[0-9a-fA-F]{3,8}|[a-zA-Z]+|(?:rgb|hsl)a?\([0-9.,%\s/]+\))$/;
+
 const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
+  // id/chave/cor entram em <style> via dangerouslySetInnerHTML: só tokens
+  // seguros passam, senão "</style><script>" fecharia a tag (XSS).
+  const safeId = id.replace(/[^a-zA-Z0-9_-]/g, "");
   const colorConfig = Object.entries(config).filter(
-    ([_, config]) => config.theme || config.color,
+    ([key, config]) =>
+      /^[a-zA-Z0-9_-]+$/.test(key) &&
+      ((config.color && SAFE_CSS_COLOR.test(config.color)) ||
+        (config.theme && Object.values(config.theme).every((c) => SAFE_CSS_COLOR.test(c)))),
   );
 
   if (!colorConfig.length) {
@@ -80,7 +88,7 @@ const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
         __html: Object.entries(THEMES)
           .map(
             ([theme, prefix]) => `
-${prefix} [data-chart=${id}] {
+${prefix} [data-chart=${safeId}] {
 ${colorConfig
   .map(([key, itemConfig]) => {
     const color =

@@ -1,3 +1,4 @@
+import { safeHref } from "@shared/safe-url";
 /** Lista 3 · Rodada 2 — peças comuns. Tipos espelham server/lista3/rodada2/*
  * (cliente não importa de server/; padrão das rodadas anteriores). */
 export type FonteIdentificada = {
@@ -21,9 +22,9 @@ export function LinhaFonte({ fonte }: { fonte: FonteIdentificada }) {
   return (
     <p className="text-xs text-muted-foreground">
       {fonte.natureza === "oficial" ? "Fonte oficial: " : "Pesquisa identificada (não é dado do governo): "}
-      <a className="underline" href={fonte.url} target="_blank" rel="noreferrer">{fonte.nome}</a>
+      <a className="underline" href={safeHref(fonte.url)} target="_blank" rel="noreferrer">{fonte.nome}</a>
       {" "}· coletado em {dataBr(fonte.coletadoEm)}
-      {fonte.metodologiaUrl ? <> · <a className="underline" href={fonte.metodologiaUrl} target="_blank" rel="noreferrer">metodologia</a></> : null}
+      {fonte.metodologiaUrl ? <> · <a className="underline" href={safeHref(fonte.metodologiaUrl)} target="_blank" rel="noreferrer">metodologia</a></> : null}
     </p>
   );
 }

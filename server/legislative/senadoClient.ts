@@ -6,11 +6,45 @@ const DEFAULT_HEADERS = {
   Accept: "application/json",
 };
 
+/**
+ * getService recebe UrlServico vinda da resposta do próprio Senado
+ * (dado externo): sem allowlist, um valor envenenado apontava o servidor
+ * para IP privado/metadata (SSRF). Só https em *.senado.leg.br:443,
+ * inclusive nos redirects.
+ */
+export function assertSenadoServiceUrl(rawUrl: string): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    throw new Error("URL de serviço do Senado inválida.");
+  }
+  const host = parsed.hostname.toLowerCase();
+  if (
+    parsed.protocol !== "https:" ||
+    parsed.username ||
+    parsed.password ||
+    (parsed.port && parsed.port !== "443") ||
+    !(host === "senado.leg.br" || host.endsWith(".senado.leg.br"))
+  ) {
+    throw new Error("URL de serviço fora da allowlist do Senado.");
+  }
+  return parsed.toString();
+}
+
 async function get<T>(url: string, params?: Record<string, string | number | undefined | null>) {
-  const response = await axios.get<T>(url.startsWith("http") ? url : `${SENADO_API}${url}`, {
+  const target = url.startsWith("http") ? assertSenadoServiceUrl(url) : `${SENADO_API}${url}`;
+  const response = await axios.get<T>(target, {
     params,
     timeout: 25000,
     headers: DEFAULT_HEADERS,
+    maxContentLength: 10 * 1024 * 1024,
+    maxBodyLength: 10 * 1024 * 1024,
+    maxRedirects: 3,
+    proxy: false,
+    beforeRedirect: (options: { href?: string }) => {
+      if (options.href) assertSenadoServiceUrl(options.href);
+    },
   });
   return response.data;
 }

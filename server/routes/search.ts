@@ -1,3 +1,4 @@
+import { escapeLikePattern } from "../security/sqlLike";
 import type { RequestHandler } from "express";
 import { getPgPool } from "../postgres/client";
 
@@ -5,7 +6,7 @@ export const globalSearch: RequestHandler = async (req, res, next) => {
   const query = typeof req.query.q === "string" ? req.query.q.trim() : "";
   if (query.length < 2 || query.length > 120) { res.status(400).json({ error: "Informe uma busca entre 2 e 120 caracteres." }); return; }
   try {
-    const pattern = `%${query.replace(/[%_]/g, "\\$&")}%`;
+    const pattern = `%${escapeLikePattern(query)}%`;
     const [politicians, scandals, candidates] = await Promise.all([
       getPgPool().query("SELECT slug, COALESCE(display_name, full_name) AS title, office_title AS subtitle FROM politicians WHERE COALESCE(display_name, full_name) ILIKE $1 ESCAPE '\\' ORDER BY updated_at DESC LIMIT 8", [pattern]),
       getPgPool().query("SELECT slug, title, subtitle FROM scandals WHERE title ILIKE $1 ESCAPE '\\' OR COALESCE(summary_30s,'') ILIKE $1 ESCAPE '\\' ORDER BY updated_at DESC LIMIT 8", [pattern]),

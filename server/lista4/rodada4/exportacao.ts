@@ -22,7 +22,7 @@ export type FichaExportavel = {
 export class ExportacaoRecusada extends Error {}
 
 const COLUNAS_SENSIVEIS =
-  /(^|_)(cpf|cnpj_pessoal|rg|email|e_mail|senha|password|token|segredo|secret|telefone|celular|endereco_residencial|data_nascimento|chave_pix)($|_)/i;
+  /(^|_)(cpf|cnpj_pessoal|rg|documento|email|e_mail|senha|password|token|segredo|secret|hash|api_key|private|salt|telefone|celular|endereco|endereco_residencial|data_nascimento|nascimento|nome_mae|chave_pix)($|_)/i;
 
 function validar(ficha: FichaExportavel): void {
   const problemas = problemasDaFonte(ficha.fonte);
@@ -48,9 +48,9 @@ function validar(ficha: FichaExportavel): void {
 export function celulaSegura(valor: string | number | null): string {
   if (valor === null) return ""; // lacuna vazia no CSV; rodapé explica que vazio ≠ zero
   if (typeof valor === "number") return Number.isFinite(valor) ? String(valor) : "";
-  const texto = valor;
-  // = + - @ | % no início (mesmo após espaços/tabs) viram fórmula na planilha.
-  if (/^[\s\t\r]*[=+\-@|%]/.test(texto)) return `'${texto}`;
+  const texto = valor.replace(/\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/g, "***.***.***-**");
+  // = + - @ | % no início (mesmo após espaços/tabs/quebra) viram fórmula.
+  if (/^[\s\uFEFF]*[=+\-@|%]/.test(texto)) return `'${texto}`;
   return texto;
 }
 

@@ -5,6 +5,7 @@
  * critério sempre visíveis; nenhum texto declara irregularidade nem
  * conclui sobre preço; entrega só aparece se documentada.
  */
+import { safeHref } from "@shared/safe-url";
 import {
   Lacunas, LinhaFonte, Secao, ValorOuLacuna, dataBr, reais,
   type FonteOficial, type Lacuna,
@@ -101,7 +102,7 @@ export function ContratoExplicado({ dados }: { dados: ContratoDados }) {
         </div>
         {dados.fonte && <LinhaFonte fonte={dados.fonte} />}
         {dados.linkFonte && (
-          <p className="text-sm"><a className="underline" href={dados.linkFonte}
+          <p className="text-sm"><a className="underline" href={safeHref(dados.linkFonte)}
             target="_blank" rel="noreferrer">Ver o registro oficial (PNCP)</a></p>
         )}
       </>}

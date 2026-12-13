@@ -73,11 +73,17 @@ export function respostaCacheavel(entrada: {
   tipo: string;
   cacheControl?: string | null;
   temSetCookie?: boolean;
+  vary?: string | null;
 }): boolean {
   if (entrada.status !== 200 || entrada.tipo !== "basic") return false;
   if (entrada.temSetCookie) return false;
   const cc = (entrada.cacheControl ?? "").toLowerCase();
-  if (cc.includes("no-store") || cc.includes("private")) return false;
+  // no-cache = "revalidar antes de reusar"; o SW serve cache-first sem
+  // revalidar, então guardar violaria a instrução do servidor.
+  if (cc.includes("no-store") || cc.includes("private") || cc.includes("no-cache")) return false;
+  // Resposta que varia por cookie/autorização é personalizada: fora.
+  const vary = (entrada.vary ?? "").toLowerCase();
+  if (vary.includes("*") || vary.includes("cookie") || vary.includes("authorization")) return false;
   return true;
 }
 

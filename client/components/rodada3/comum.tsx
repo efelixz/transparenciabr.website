@@ -1,3 +1,4 @@
+import { safeHref } from "@shared/safe-url";
 /**
  * Rodada 3 (itens 11–15) — peças comuns dos componentes.
  * Tipos espelham as respostas de server/rodada3/* (cliente não importa de
@@ -29,7 +30,7 @@ export function LinhaFonte({ fonte }: { fonte: FonteOficial }) {
   return (
     <p className="text-xs text-muted-foreground">
       Fonte oficial:{" "}
-      <a className="underline" href={fonte.url} target="_blank" rel="noreferrer">
+      <a className="underline" href={safeHref(fonte.url)} target="_blank" rel="noreferrer">
         {fonte.nome}
       </a>{" "}
       · coletado em {formatarData(fonte.coletadoEm)}

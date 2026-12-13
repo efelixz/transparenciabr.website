@@ -1,3 +1,4 @@
+import { safeHref } from "@shared/safe-url";
 import { Card } from "@/components/ui/card";
 
 /**
@@ -79,7 +80,7 @@ function FonteLinha({ fonte }: { fonte: TransporteFonte }) {
   return (
     <span className="block text-xs leading-5 text-muted-foreground">
       Fonte:{" "}
-      <a className="text-primary underline" href={fonte.url} target="_blank" rel="noreferrer">
+      <a className="text-primary underline" href={safeHref(fonte.url)} target="_blank" rel="noreferrer">
         {fonte.nome}
       </a>{" "}
       · coletado em {dataBr(fonte.coletadoEm)}

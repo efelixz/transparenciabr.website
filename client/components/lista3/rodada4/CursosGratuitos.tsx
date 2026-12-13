@@ -4,6 +4,7 @@
  * separadas. Carga horária/certificado só quando a fonte declarou.
  * Ligação: GET /api/lista3/rodada4/cursos-gratuitos
  */
+import { safeHref } from "@shared/safe-url";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   BlocoLacuna,
@@ -67,7 +68,7 @@ function ItemCurso({ curso }: { curso: CursoItem }) {
           ? `Inscrições até ${formatarData(curso.inscricoesAte)} (segundo a fonte).`
           : "Prazo de inscrição não informado na fonte — confira no link oficial."}{" "}
         {curso.situacao !== "expirado" ? (
-          <a className="underline" href={curso.inscricaoUrl} target="_blank" rel="noreferrer">
+          <a className="underline" href={safeHref(curso.inscricaoUrl)} target="_blank" rel="noreferrer">
             Inscrição no site oficial
           </a>
         ) : null}

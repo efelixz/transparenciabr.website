@@ -1,3 +1,4 @@
+import { safeHref } from "@shared/safe-url";
 import { formatDateBR, formatDateTimeBR } from "@/lib/format";
 import {
   UFS,
@@ -187,7 +188,7 @@ export default function Contratos() {
         incertezas: ["Quantidade, preço unitário, duração do benefício e alternativas não constam nesta importação.", "Compra cara, sozinha, não comprova irregularidade."],
         sources: [{ name: "PNCP", url: contract.sourceUrl }],
       }} /></div></details>
-        <a className="mt-4 inline-flex min-h-11 items-center gap-2 text-sm text-primary hover:underline" href={contract.sourceUrl} target="_blank" rel="noreferrer">Consultar registro no PNCP<ExternalLink className="h-3 w-3" /></a></Card>;
+        <a className="mt-4 inline-flex min-h-11 items-center gap-2 text-sm text-primary hover:underline" href={safeHref(contract.sourceUrl)} target="_blank" rel="noreferrer">Consultar registro no PNCP<ExternalLink className="h-3 w-3" /></a></Card>;
     })}</div>}
     {data && data.pagination.totalPages > 1 && <nav aria-label="Paginação dos contratos" className="mt-8 flex items-center justify-between"><Button variant="outline" className="min-h-11" disabled={loading || page === 1} onClick={() => setPage(page - 1)}>Anterior</Button><span className="text-sm">Página {page} de {data.pagination.totalPages}</span><Button variant="outline" className="min-h-11" disabled={loading || page >= data.pagination.totalPages} onClick={() => setPage(page + 1)}>Próxima</Button></nav>}
   </main></div>;

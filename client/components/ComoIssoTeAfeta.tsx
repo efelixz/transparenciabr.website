@@ -1,3 +1,4 @@
+import { safeHref } from "@shared/safe-url";
 import { Card } from "@/components/ui/card";
 import type { CustoPorHabitante } from "@/lib/localidade";
 
@@ -72,7 +73,7 @@ function CustoPorHabitanteBloco({ custo }: { custo: CustoPorHabitante }) {
           <span className="whitespace-nowrap rounded bg-secondary px-1.5 py-0.5 text-xs">{EVIDENCE_LABEL.inferencia}</span>
           <span className="block text-xs text-muted-foreground">
             Fonte da população:{" "}
-            <a className="text-primary underline" href={custo.fontePopulacao.url} target="_blank" rel="noreferrer">
+            <a className="text-primary underline" href={safeHref(custo.fontePopulacao.url)} target="_blank" rel="noreferrer">
               {custo.fontePopulacao.nome}
             </a>
             . É uma divisão do valor publicado pela população do mesmo ano, não o que cada pessoa pagou.
@@ -140,7 +141,7 @@ export default function ComoIssoTeAfeta({ data }: { data: ComoIssoTeAfetaData })
                           <span className="block text-xs text-muted-foreground">
                             Fonte:{" "}
                             {item.source.url ? (
-                              <a className="text-primary underline" href={item.source.url} target="_blank" rel="noreferrer">
+                              <a className="text-primary underline" href={safeHref(item.source.url)} target="_blank" rel="noreferrer">
                                 {item.source.name}
                               </a>
                             ) : (
@@ -178,7 +179,7 @@ export default function ComoIssoTeAfeta({ data }: { data: ComoIssoTeAfetaData })
             <span key={index}>
               {index > 0 ? " · " : ""}
               {source.url ? (
-                <a className="text-primary underline" href={source.url} target="_blank" rel="noreferrer">
+                <a className="text-primary underline" href={safeHref(source.url)} target="_blank" rel="noreferrer">
                   {source.name}
                 </a>
               ) : (

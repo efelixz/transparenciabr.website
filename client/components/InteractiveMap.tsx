@@ -53,7 +53,7 @@ export function InteractiveMap({ center, zoom = 10, markers = [] }: InteractiveM
               <div className="p-1">
                 <h4 className="font-bold text-slate-900">{marker.title}</h4>
                 <p className="text-xs text-slate-600 mt-1">{marker.description}</p>
-                <div className="mt-2 text-[10px] uppercase font-bold text-cyan-600">
+                <div className="mt-2 text-xs uppercase font-bold text-cyan-600">
                   {marker.type}
                 </div>
               </div>

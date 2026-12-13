@@ -13,8 +13,10 @@
  *   cada linha (quem chama fornece) e no header HTTP/documentação da API.
  */
 
-const SENSITIVE_COLUMN = /(cpf|cnpj|documento|doc_|_doc|hash|senha|password|token|secret|segredo|api[_-]?key|private|salt)/i;
+const SENSITIVE_COLUMN =
+  /(cpf|cnpj|documento|doc_|_doc|(^|_)rg($|_)|email|e_mail|telefone|celular|endereco|data_nascimento|nascimento|nome_mae|hash|senha|password|token|secret|segredo|api[_-]?key|private|salt|chave_pix)/i;
 const CPF_LIKE = /^\d{3}\.?\d{3}\.?\d{3}-?\d{2}$/;
+const CPF_FORMATTED = /\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/g;
 
 export function isSensitiveColumn(name: string): boolean {
   return SENSITIVE_COLUMN.test(name);
@@ -24,8 +26,11 @@ export function escapeCsvCell(value: unknown): string {
   if (value === null || value === undefined) return "";
   let text = value instanceof Date ? value.toISOString() : String(value);
   if (CPF_LIKE.test(text.trim())) text = "***.***.***-**";
-  // Formula injection: neutraliza início perigoso (inclusive após espaços/tabs).
-  if (/^[\t\r ]*[=+\-@|%]/.test(text)) text = `'${text}`;
+  // CPF formatado embutido em texto livre também não sai no export.
+  text = text.replace(CPF_FORMATTED, "***.***.***-**");
+  // Formula injection: neutraliza início perigoso (inclusive após
+  // espaços, tabs, quebras de linha ou BOM, que a planilha pode ignorar).
+  if (/^[\s\uFEFF]*[=+\-@|%]/.test(text)) text = `'${text}`;
   if (/[",\n\r;]/.test(text)) text = `"${text.replace(/"/g, '""')}"`;
   return text;
 }

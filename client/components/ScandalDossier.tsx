@@ -1,3 +1,4 @@
+import { safeHref } from "@shared/safe-url";
 import { useSearchParams } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -1607,7 +1608,7 @@ export default function ScandalDossier({ caseItem }: ScandalDossierProps) {
                       </div>
                       {document.linkOrigem ? (
                         <Button asChild variant="outline" size="sm">
-                          <a href={document.linkOrigem} target="_blank" rel="noreferrer">
+                          <a href={safeHref(document.linkOrigem)} target="_blank" rel="noreferrer">
                             <ExternalLink className="mr-2 h-4 w-4" aria-hidden />
                             Origem
                           </a>
@@ -2168,7 +2169,7 @@ export default function ScandalDossier({ caseItem }: ScandalDossierProps) {
                 </Card>
                 {selectedDocument.linkOrigem ? (
                   <Button asChild className="w-full">
-                    <a href={selectedDocument.linkOrigem} target="_blank" rel="noreferrer">
+                    <a href={safeHref(selectedDocument.linkOrigem)} target="_blank" rel="noreferrer">
                       Abrir origem <ExternalLink className="ml-2 h-4 w-4" aria-hidden />
                     </a>
                   </Button>

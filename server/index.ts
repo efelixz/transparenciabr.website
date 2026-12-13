@@ -13,7 +13,8 @@ import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
 import { validateRedisConfig } from "./cache/redis";
 import { createRateLimitStore } from "./cache/redisRateLimitStore";
-import { requireAdmin, requireUser } from "./security/auth";
+import { hasSessionCookie, requireAdmin, requireUser } from "./security/auth";
+import { PERMISSIONS_POLICY, resolveHttpsRedirectTarget } from "./security/httpHardening";
 import { handleDemo } from "./routes/demo";
 import { getExploreResults, getExploreSuggestions } from "./routes/explore";
 import { getIndicadores } from "./routes/indicadores";
@@ -110,9 +111,23 @@ function usePostgresOnlyMode() {
 export function validateProductionSecurityConfig() {
   if (process.env.NODE_ENV !== "production") return;
   const problems: string[] = [];
-  if (!process.env.CPF_HASH_SECRET || process.env.CPF_HASH_SECRET.includes("change-this")) problems.push("CPF_HASH_SECRET");
-  if (!process.env.DATABASE_URL && !process.env.POSTGRES_URL && (!process.env.POSTGRES_PASSWORD || process.env.POSTGRES_PASSWORD === "transbrasil")) problems.push("DATABASE_URL/POSTGRES_PASSWORD");
+  const cpfSecret = process.env.CPF_HASH_SECRET || "";
+  if (cpfSecret.length < 32 || /change-this|change-me|development-|placeholder/i.test(cpfSecret)) {
+    problems.push("CPF_HASH_SECRET (mínimo 32 caracteres, sem placeholder)");
+  }
+  const defaultPasswordInUrl = [process.env.DATABASE_URL, process.env.POSTGRES_URL].some((value) => {
+    if (!value) return false;
+    try { return decodeURIComponent(new URL(value).password) === "transbrasil"; } catch { return false; }
+  });
+  if (defaultPasswordInUrl || (!process.env.DATABASE_URL && !process.env.POSTGRES_URL && (!process.env.POSTGRES_PASSWORD || process.env.POSTGRES_PASSWORD === "transbrasil"))) problems.push("DATABASE_URL/POSTGRES_PASSWORD");
   if (process.env.NEO4J_ENABLED === "true" && (!process.env.NEO4J_PASSWORD || process.env.NEO4J_PASSWORD === "neo4j")) problems.push("NEO4J_PASSWORD");
+  // Sem origem https configurada, links de recuperação e CSRF/CORS
+  // dependeriam do Host da requisição: falhar fechado na subida.
+  const corsOrigins = (process.env.CORS_ORIGINS || "").split(",").map((v) => v.trim()).filter(Boolean);
+  if (corsOrigins.length === 0 || corsOrigins.some((origin) => !/^https:\/\/[^/]+\/?$/i.test(origin))) {
+    problems.push("CORS_ORIGINS (origens https:// do site, sem curinga)");
+  }
+  if (process.env.ENABLE_DEMO_DATA === "true") problems.push("ENABLE_DEMO_DATA (dados de demonstração em produção)");
   for (const problem of validateRedisConfig()) problems.push(problem);
   if (problems.length > 0) throw new Error(`Configuração insegura de produção: ${problems.join(", ")}`);
 }
@@ -128,7 +143,12 @@ function setupPostgresEnrichmentWorker() {
   const intervalMs = Number(process.env.ENRICHMENT_WORKER_INTERVAL_MS || 30000);
   const batchSize = Number(process.env.ENRICHMENT_WORKER_BATCH_SIZE || 100);
 
+  // Trava de sobreposição (igual ao worker dedicado): ciclo que passa do
+  // intervalo não pode empilhar outro processando a mesma fila.
+  let running = false;
   setInterval(() => {
+    if (running) return;
+    running = true;
     void processQueuedEnrichmentJobs(batchSize)
       .then((summary) => {
         if (summary.picked > 0) {
@@ -136,7 +156,14 @@ function setupPostgresEnrichmentWorker() {
         }
       })
       .catch((error) => {
-        console.error("[enrichment-worker] falha no ciclo:", error);
+        // Só nome/código: mensagem de provedor pode trazer URL/credencial.
+        console.error("[enrichment-worker] falha no ciclo:", {
+          name: error instanceof Error ? error.name : "Error",
+          code: (error as { code?: unknown })?.code ?? null,
+        });
+      })
+      .finally(() => {
+        running = false;
       });
   }, Math.max(intervalMs, 5000));
 
@@ -150,21 +177,20 @@ export function createServer() {
   validateProductionSecurityConfig();
   const app = express();
 
-  app.set("trust proxy", 1);
+  // Quantos proxies reversos confiáveis há na frente (Coolify/Heroku: 1).
+  // Se o app for exposto direto, defina TRUST_PROXY_HOPS=0, senão
+  // X-Forwarded-For forjado contorna rate limit e bloqueio de login.
+  const trustProxyHops = Number(process.env.TRUST_PROXY_HOPS ?? 1);
+  app.set("trust proxy", Number.isInteger(trustProxyHops) && trustProxyHops >= 0 && trustProxyHops <= 5 ? trustProxyHops : 1);
+  // Rotas diferenciam maiúsculas: sem isso, /api/INFRA/... casava com o
+  // handler administrativo mas escapava do gate (regex case-sensitive).
+  app.enable("case sensitive routing");
   // Lista 5 item 19: log JSON em stdout com request-id, sem dado pessoal.
   app.use(requestLogger());
   app.disable("x-powered-by");
-  if (process.env.NODE_ENV === "production") {
-    app.use((req, res, next) => {
-      const proto = req.headers["x-forwarded-proto"];
-      const host = req.headers.host;
-      if (proto === "http" && host && req.path !== "/api/health" && req.path !== "/api/ping") {
-        res.redirect(301, `https://${host}${req.originalUrl}`);
-        return;
-      }
-      next();
-    });
-  }
+  // Headers de segurança antes de qualquer resposta (inclusive redirect):
+  // CSP (produção), anti-frame, HSTS, nosniff e referrer-policy do helmet,
+  // mais Permissions-Policy, que o helmet não emite.
   app.use(helmet({ contentSecurityPolicy: process.env.NODE_ENV === "production" ? {
     directives: {
       "img-src": ["'self'", "data:", "https:"],
@@ -174,6 +200,24 @@ export function createServer() {
       "upgrade-insecure-requests": [],
     },
   } : false }));
+  app.use((_req, res, next) => {
+    res.setHeader("Permissions-Policy", PERMISSIONS_POLICY);
+    next();
+  });
+  if (process.env.NODE_ENV === "production") {
+    app.use((req, res, next) => {
+      const proto = req.headers["x-forwarded-proto"];
+      if (proto === "http" && req.path !== "/api/health" && req.path !== "/api/ping") {
+        // Host fora da allowlist não vira Location (open redirect).
+        const target = resolveHttpsRedirectTarget(req.headers.host, req.originalUrl);
+        if (target) {
+          res.redirect(301, target);
+          return;
+        }
+      }
+      next();
+    });
+  }
   const allowedOrigins = (process.env.CORS_ORIGINS || "http://localhost:8080")
     .split(",")
     .map((value) => value.trim())
@@ -195,15 +239,24 @@ export function createServer() {
       callback(null, false);
     },
     methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization", "X-User-Id"],
+    allowedHeaders: ["Content-Type", "Authorization"],
     credentials: false,
     maxAge: 600,
   }));
   app.use("/api", (req, res, next) => {
     const stateChanging = ["POST", "PUT", "PATCH", "DELETE"].includes(req.method);
-    const hasSessionCookie = /(?:^|;\s*)transparencia_session=[a-f0-9]{64}(?:;|$)/.test(req.headers.cookie || "");
+    if (!stateChanging) { next(); return; }
     const origin = req.headers.origin;
-    if (stateChanging && hasSessionCookie && origin && !allowedOrigins.includes(origin) && !isSameOrigin(req, origin)) {
+    const originAllowed = origin !== undefined && (allowedOrigins.includes(origin) || isSameOrigin(req, origin));
+    // Cross-origin nunca escreve (inclui login CSRF, antes de haver cookie);
+    // com cookie de sessão, escrita sem Origin também é recusada —
+    // navegador legítimo sempre manda Origin em escrita same-origin.
+    // Cliente servidor-a-servidor sem cookie (Bearer) segue sem Origin.
+    if (
+      req.headers["sec-fetch-site"] === "cross-site"
+      || (origin !== undefined && !originAllowed)
+      || (origin === undefined && hasSessionCookie(req))
+    ) {
       res.status(403).json({ error: "Origem não autorizada para esta operação." });
       return;
     }
@@ -224,15 +277,16 @@ export function createServer() {
   });
   app.use("/api", rateLimit({ windowMs: 60 * 1000, limit: 300, standardHeaders: "draft-8", legacyHeaders: false, store: createRateLimitStore("api") }));
   app.use("/api", (req, res, next) => {
-    const administrative = /^\/(infra|dossier|backfill)(\/|$)/.test(req.path)
-      || /^\/admin\/escandalos(\/|$)/.test(req.path)
-      || /^\/notificacoes(\/|$)/.test(req.path)
-      || /^\/platform\/(reindex|metrics)(\/|$)/.test(req.path)
-      || /^\/scoring\//.test(req.path) && req.method !== "GET"
-      || /\/score\/recalculate$/.test(req.path)
-      || /\/geography\/refresh$/.test(req.path);
+    // /i em tudo: o gate não pode depender da caixa do caminho.
+    const administrative = /^\/(infra|dossier|backfill)(\/|$)/i.test(req.path)
+      || /^\/admin\/escandalos(\/|$)/i.test(req.path)
+      || /^\/notificacoes(\/|$)/i.test(req.path)
+      || /^\/platform\/(reindex|metrics)(\/|$)/i.test(req.path)
+      || /^\/scoring\//i.test(req.path) && req.method !== "GET"
+      || /\/score\/recalculate$/i.test(req.path)
+      || /\/geography\/refresh$/i.test(req.path);
     if (administrative) { void requireAdmin(req, res, next); return; }
-    if (/\/learning-progress$/.test(req.path)) { void requireUser(req, res, next); return; }
+    if (/\/learning-progress$/i.test(req.path)) { void requireUser(req, res, next); return; }
     next();
   });
 
@@ -242,27 +296,27 @@ export function createServer() {
   });
   app.get("/api/health", getHealth);
   app.get("/api/busca", globalSearch);
-  app.get("/api/notificacoes", listNotifications);
-  app.get("/api/infra/status", getInfraStatus);
-  app.get("/api/infra/cache/metrics", getCacheMetrics);
-  app.post("/api/infra/cache/metrics/reset", postResetCacheMetrics);
-  app.get("/api/infra/cache/namespace", getCacheNamespaceVersionRoute);
-  app.post("/api/infra/cache/namespace/bump", postBumpCacheNamespaceVersionRoute);
-  app.get("/api/infra/enrichment/missing-required", getMissingRequiredFields);
-  app.post("/api/infra/enrichment/enqueue-missing", postEnqueueMissingRequiredFields);
-  app.post("/api/infra/enrichment/run-worker", postRunEnrichmentWorker);
-  app.post("/api/infra/profile-cache/refresh", postRefreshProfileCache);
-  app.get("/api/infra/automation/jobs", getAutomationJobs);
-  app.get("/api/infra/health/metrics", getHealthMetrics);
-  app.get("/api/infra/ai/summary-metrics", getAiSummaryMetrics);
-  app.get("/api/infra/ai/summaries", getAiSummariesModerationQueue);
-  app.patch("/api/infra/ai/summaries/:slug", patchAiSummaryModeration);
-  app.get("/api/infra/logs", getSystemLogs);
-  app.get("/api/backfill/status", getBackfillStatus);
-  app.get("/api/backfill/field-coverage", getBackfillFieldCoverage);
-  app.post("/api/backfill/run-all", postRunBackfillAll);
-  app.post("/api/backfill/run-single/:slug", postRunBackfillSingle);
-  app.post("/api/backfill/stop", postStopBackfill);
+  app.get("/api/notificacoes", requireAdmin, listNotifications);
+  app.get("/api/infra/status", requireAdmin, getInfraStatus);
+  app.get("/api/infra/cache/metrics", requireAdmin, getCacheMetrics);
+  app.post("/api/infra/cache/metrics/reset", requireAdmin, postResetCacheMetrics);
+  app.get("/api/infra/cache/namespace", requireAdmin, getCacheNamespaceVersionRoute);
+  app.post("/api/infra/cache/namespace/bump", requireAdmin, postBumpCacheNamespaceVersionRoute);
+  app.get("/api/infra/enrichment/missing-required", requireAdmin, getMissingRequiredFields);
+  app.post("/api/infra/enrichment/enqueue-missing", requireAdmin, postEnqueueMissingRequiredFields);
+  app.post("/api/infra/enrichment/run-worker", requireAdmin, postRunEnrichmentWorker);
+  app.post("/api/infra/profile-cache/refresh", requireAdmin, postRefreshProfileCache);
+  app.get("/api/infra/automation/jobs", requireAdmin, getAutomationJobs);
+  app.get("/api/infra/health/metrics", requireAdmin, getHealthMetrics);
+  app.get("/api/infra/ai/summary-metrics", requireAdmin, getAiSummaryMetrics);
+  app.get("/api/infra/ai/summaries", requireAdmin, getAiSummariesModerationQueue);
+  app.patch("/api/infra/ai/summaries/:slug", requireAdmin, patchAiSummaryModeration);
+  app.get("/api/infra/logs", requireAdmin, getSystemLogs);
+  app.get("/api/backfill/status", requireAdmin, getBackfillStatus);
+  app.get("/api/backfill/field-coverage", requireAdmin, getBackfillFieldCoverage);
+  app.post("/api/backfill/run-all", requireAdmin, postRunBackfillAll);
+  app.post("/api/backfill/run-single/:slug", requireAdmin, postRunBackfillSingle);
+  app.post("/api/backfill/stop", requireAdmin, postStopBackfill);
 
   if (process.env.NODE_ENV !== "production") {
     app.get("/api/demo", handleDemo);
@@ -274,8 +328,8 @@ export function createServer() {
   app.get("/api/economia/noticias", getEconomyNews);
   app.get("/api/economia/mercado", getEconomyMarket);
   app.get("/api/escandalos/monitoramento", listScandalMonitoring);
-  app.get("/api/admin/escandalos/revisao", listScandalReviewQueue);
-  app.patch("/api/admin/escandalos/revisao/:id", updateScandalReview);
+  app.get("/api/admin/escandalos/revisao", requireAdmin, listScandalReviewQueue);
+  app.patch("/api/admin/escandalos/revisao/:id", requireAdmin, updateScandalReview);
   app.get("/api/contratos", getPublicContracts);
   app.get("/api/local/combustivel", handleCombustivelCidade);
   app.get("/api/local/transporte", handleTransporteCidade);
@@ -308,22 +362,22 @@ export function createServer() {
   app.get("/api/scandals/:slug", getScandalDetails);
   app.get("/api/scandals/:slug/sections", getScandalSections);
   app.get("/api/scandals/:slug/geography", getScandalGeography);
-  app.post("/api/scandals/:slug/geography/refresh", postRefreshScandalGeography);
-  app.get("/api/scandals/:slug/learning-progress", getScandalLearningProgress);
-  app.post("/api/scandals/:slug/learning-progress", postScandalLearningProgress);
+  app.post("/api/scandals/:slug/geography/refresh", requireAdmin, postRefreshScandalGeography);
+  app.get("/api/scandals/:slug/learning-progress", requireUser, getScandalLearningProgress);
+  app.post("/api/scandals/:slug/learning-progress", requireUser, postScandalLearningProgress);
   app.post("/api/scandals/:slug/feature-events", postScandalFeatureEvent);
   app.get("/api/scandals/:slug/feature-metrics", getScandalFeatureMetricsRoute);
   app.get("/api/platform/health", getPlatformHealth);
-  app.post("/api/platform/reindex/scandals", postReindexScandals);
+  app.post("/api/platform/reindex/scandals", requireAdmin, postReindexScandals);
   app.get("/api/platform/search/scandals", getScandalSearch);
-  app.get("/api/platform/metrics/scandal-features", getScandalFeatureMetricsSnapshotRoute);
+  app.get("/api/platform/metrics/scandal-features", requireAdmin, getScandalFeatureMetricsSnapshotRoute);
 
   // Rotas de enriquecimento de dossiês
-  app.post("/api/dossier/enrich/:slug", enrichSinglePolitician);
-  app.post("/api/dossier/enrich-batch", enrichBatchPoliticians);
-  app.post("/api/dossier/enrich-all", enrichAllPoliticians);
-  app.get("/api/dossier/field-status", getFieldFillingStatus);
-  app.get("/api/dossier/attempts/:slug", getEnrichmentAttempts);
+  app.post("/api/dossier/enrich/:slug", requireAdmin, enrichSinglePolitician);
+  app.post("/api/dossier/enrich-batch", requireAdmin, enrichBatchPoliticians);
+  app.post("/api/dossier/enrich-all", requireAdmin, enrichAllPoliticians);
+  app.get("/api/dossier/field-status", requireAdmin, getFieldFillingStatus);
+  app.get("/api/dossier/attempts/:slug", requireAdmin, getEnrichmentAttempts);
 
   // 20 melhorias (rodadas 1-4): sem loaders/importadores ligados, as rotas
   // respondem lacuna explícita em vez de dado inventado. Correção cidadã

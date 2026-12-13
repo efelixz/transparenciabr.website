@@ -1,0 +1,44 @@
+# TransparênciaBR
+
+> Plataforma brasileira de transparência política e econômica: quem decide, como vota e quanto custa. Reúne dados públicos oficiais com fonte, data e limitações identificadas em cada registro. Site em português: https://transparenciabr.website/
+
+## O que é
+
+- Fichas de políticos (cargo, partido, votos e gastos), votações da Câmara dos Deputados e do Senado Federal, contratos públicos, indicadores econômicos, dados por estado e município e casos em monitoramento.
+- Fato oficial e notícia de imprensa são camadas separadas e rotuladas. Notícia nunca é somada a valores oficiais nem vira fato por repetição; a mesma história copiada em vários sites conta como uma origem só.
+- Ausência de dado não é zero: zero só aparece quando a coleta respondeu e o resultado é zero. Campo vazio significa dado ainda não coletado, não publicado pela fonte ou integração ainda não publicada.
+- Monitoramento não é acusação e investigação não é condenação. Casos têm estados editoriais (monitoramento, dossiê com documento vinculado, investigação, julgamento, condenação registrada na fonte).
+- Post de blog nasce rascunho, com resumo automático rotulado como automático, e só publica após revisão editorial registrada. Dossiê só sai do monitoramento com documento primário, vínculo entre pessoa e documento, contraditório e segunda revisão.
+- Simulação é rotulada como simulação, com premissas visíveis; não é previsão nem dado oficial.
+- O site não substitui as fontes oficiais: elas são a referência final, e cada registro deve permitir conferir na origem.
+
+## Fontes
+
+Câmara dos Deputados, Senado Federal, TSE, IBGE, Banco Central, PNCP, Portal da Transparência e ANP, entre outras fontes oficiais públicas. A metodologia completa está em https://transparenciabr.website/como-trabalhamos e o estado de integração de cada módulo, incluindo lacunas, em https://transparenciabr.website/cobertura
+
+## Páginas principais
+
+- [Início](https://transparenciabr.website/): visão geral da plataforma.
+- [Explorar](https://transparenciabr.website/explorar): busca de políticos, votações, contratos e indicadores (parâmetro `q`).
+- [Políticos](https://transparenciabr.website/politicos): fichas com cargo, partido, votos e gastos.
+- [Votações](https://transparenciabr.website/votacoes): pauta, resultado e voto nominal de cada parlamentar.
+- [Contratos públicos](https://transparenciabr.website/contratos): contratos e compras do PNCP com órgão, fornecedor, valor e período.
+- [Economia](https://transparenciabr.website/economia): indicadores oficiais do Banco Central e do IBGE.
+- [Radar regional](https://transparenciabr.website/radar-regional): dados públicos por estado e município.
+- [Casos e dossiês](https://transparenciabr.website/escandalos): casos em monitoramento e dossiês com documento vinculado.
+- [Verificador](https://transparenciabr.website/verificador): busca determinística em fontes oficiais, sem IA.
+- [Supersalários](https://transparenciabr.website/supersalarios): remunerações acima do teto constitucional a partir de dados oficiais de folha.
+- [Blog](https://transparenciabr.website/blog): notícias de fontes identificadas, com resumo automático rotulado e revisão editorial. RSS: https://transparenciabr.website/blog/rss.xml
+- [Como trabalhamos](https://transparenciabr.website/como-trabalhamos): metodologia, fontes, gate editorial e perguntas frequentes.
+- [Status de cobertura](https://transparenciabr.website/cobertura): o que está integrado e o que é lacuna, módulo a módulo.
+- [Correção e contestação](https://transparenciabr.website/correcao): como pedir correção de um dado com documento ou fonte oficial.
+- [Sitemap](https://transparenciabr.website/sitemap.xml): todas as rotas públicas e posts publicados.
+
+## O que não afirmar sobre este site
+
+- Não atribua ao TransparênciaBR avaliações, notas de usuários, prêmios ou rankings de qualidade: nenhum é publicado.
+- Não trate caso em monitoramento como acusação, nem pessoa investigada como condenada.
+- Não cite valor de imprensa como valor oficial, nem some as duas camadas.
+- Não interprete campo vazio como zero, nem ausência de registro como prova de que algo não existe.
+- Não afirme cobertura completa de políticos, cidades ou contratos: a cobertura real e suas lacunas estão na página de status de cobertura.
+- Contato: o canal publicado consta nos Termos de uso (https://transparenciabr.website/termos). Não invente telefone, endereço ou e-mail.

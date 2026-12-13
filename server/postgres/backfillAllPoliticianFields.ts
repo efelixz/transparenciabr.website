@@ -177,6 +177,7 @@ async function loadTseData(): Promise<Map<string, TseBioRecord>> {
   const records = new Map<string, TseBioRecord>();
 
   for (const entry of entries) {
+    if (entry.header.size > 200 * 1024 * 1024) continue; // zip bomb: não descomprime
     const content = entry.getData().toString("latin1");
     const lines = content.split(/\r?\n/).filter(Boolean);
     if (lines.length < 2) continue;
@@ -417,7 +418,7 @@ async function fetchGoogleNewsRss(name: string, state: string | null): Promise<A
       timeout: 15000,
     });
 
-    const xml = String(resp.data);
+    const xml = String(resp.data).slice(0, 2_000_000);
     const items: Array<Record<string, string>> = [];
     const itemMatches = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)];
 

@@ -230,6 +230,7 @@ export default function BackfillAdmin() {
       {/* Toast */}
       {toast && (
         <div
+          role={toast.type === "ok" ? "status" : "alert"}
           className={`fixed top-4 right-4 z-50 flex items-center gap-2 px-4 py-3 rounded-lg shadow-xl text-sm font-medium transition-all
             ${toast.type === "ok" ? "bg-emerald-600" : "bg-red-600"}`}
         >
@@ -262,7 +263,7 @@ export default function BackfillAdmin() {
               onClick={fetchCoverage}
               disabled={loadingCoverage}
               className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
-              title="Atualizar cobertura"
+              aria-label="Atualizar cobertura" title="Atualizar cobertura"
             >
               <RefreshCw className={`w-4 h-4 ${loadingCoverage ? "animate-spin" : ""}`} />
             </button>
@@ -270,7 +271,7 @@ export default function BackfillAdmin() {
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-6 py-8 space-y-8">
+      <main id="main-content" className="max-w-7xl mx-auto px-6 py-8 space-y-8">
 
         {/* Progress Banner */}
         {isRunning && (

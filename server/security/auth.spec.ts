@@ -52,3 +52,37 @@ describe("password and session security", () => {
     expect(await sessionUser({ headers: { authorization: `Bearer ${"b".repeat(64)}` } } as Request)).toBeNull();
   });
 });
+
+describe("cookie de sessão e criação de sessão (auditoria 2026-12-13)", () => {
+  it("em produção usa __Host- com Secure/Path=/ e ignora cookie plantado com nome simples", async () => {
+    const { buildSessionCookie, clearSessionCookies, parseSessionCookieToken } = await import("./auth");
+    const prev = process.env.NODE_ENV;
+    try {
+      process.env.NODE_ENV = "production";
+      const cookie = buildSessionCookie("a".repeat(64));
+      expect(cookie).toContain("__Host-transparencia_session=");
+      expect(cookie).toContain("HttpOnly");
+      expect(cookie).toContain("Secure");
+      expect(cookie).toContain("Path=/;");
+      expect(cookie).toContain("SameSite=Lax");
+      expect(cookie).not.toContain("Domain=");
+      // Cookie tossing de subdomínio usa o nome simples: não é aceito.
+      expect(parseSessionCookieToken({ headers: { cookie: `transparencia_session=${"b".repeat(64)}` } } as Request)).toBeUndefined();
+      expect(parseSessionCookieToken({ headers: { cookie: `__Host-transparencia_session=${"b".repeat(64)}` } } as Request)).toBe("b".repeat(64));
+      expect(clearSessionCookies().join(" ")).toContain("__Host-transparencia_session=;");
+    } finally {
+      process.env.NODE_ENV = prev;
+    }
+  });
+
+  it("createSession só apaga sessões do próprio usuário", async () => {
+    const { createSession } = await import("./auth");
+    query.mockClear();
+    query.mockResolvedValue({ rows: [] });
+    const token = await createSession(7);
+    expect(token).toMatch(/^[a-f0-9]{64}$/);
+    const deleteSql = String(query.mock.calls[0][0]);
+    expect(deleteSql).toContain("WHERE user_id = $1 AND (expires_at");
+    expect(query.mock.calls[0][1]).toEqual([7]);
+  });
+});

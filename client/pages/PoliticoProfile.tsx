@@ -1,3 +1,4 @@
+import { safeHref } from "@shared/safe-url";
 import { formatDateTimeBR, formatDateBR, humanizeLabel, labelCasa } from "@/lib/format";
 import OfficialActivityPanel from "@/components/OfficialActivityPanel";
 import GastosPublicos from "@/components/GastosPublicos";
@@ -437,7 +438,7 @@ function FieldAttemptCard({ entry }: { entry: AttemptEntry }) {
                 </p>
                 {attempt.fonteUrl ? (
                   <a
-                    href={attempt.fonteUrl}
+                    href={safeHref(attempt.fonteUrl)}
                     target="_blank"
                     rel="noreferrer"
                     className="mt-3 inline-flex items-center gap-2 text-sm text-primary"
@@ -748,7 +749,7 @@ export default function PoliticoProfile() {
                       Compartilhar
                     </Button>
                     <Button variant="outline" className="flex items-center gap-2" asChild>
-                      <a href={`mailto:contato@transbrasil.org?subject=Sugestão ou Correção: Perfil de ${politician.nome}&body=Gostaria de informar um erro ou sugestão no perfil de ${politician.nome}:%0D%0A%0D%0A[Descreva aqui o erro ou sugestão referente a foto, histórico, etc]%0D%0A%0D%0ALink: ${window.location.href}`}>
+                      <a href={`mailto:contato@transbrasil.org?subject=${encodeURIComponent(`Sugestão ou Correção: Perfil de ${politician.nome}`)}&body=${encodeURIComponent(`Gostaria de informar um erro ou sugestão no perfil de ${politician.nome}:\r\n\r\n[Descreva aqui o erro ou sugestão referente a foto, histórico, etc]\r\n\r\nLink: ${window.location.href}`)}`}>
                         <AlertCircle className="h-4 w-4 text-rose-500" />
                         Reportar Erro / Sugestão
                       </a>
@@ -756,7 +757,7 @@ export default function PoliticoProfile() {
                     {politician.fonteUrl ? (
                       <Button asChild>
                         <a
-                          href={politician.fonteUrl}
+                          href={safeHref(politician.fonteUrl)}
                           target="_blank"
                           rel="noreferrer"
                           className="flex items-center gap-2"
@@ -790,7 +791,7 @@ export default function PoliticoProfile() {
                           source.fonteUrl ? (
                             <a
                               key={`${source.fonteNome}-${source.fonteTipo}-${source.fonteUrl ?? ""}`}
-                              href={source.fonteUrl}
+                              href={safeHref(source.fonteUrl)}
                               target="_blank"
                               rel="noreferrer"
                               className="inline-flex"
@@ -1051,7 +1052,7 @@ export default function PoliticoProfile() {
                               ) : null}
                               {mandato.fonteUrl ? (
                                 <p className="mt-1 text-sm">
-                                  <a className="underline" href={mandato.fonteUrl} target="_blank" rel="noreferrer">
+                                  <a className="underline" href={safeHref(mandato.fonteUrl)} target="_blank" rel="noreferrer">
                                     Fonte: {mandato.fonteNome || "fonte oficial"}
                                   </a>
                                   {mandato.coletadoEm ? ` · coletado em ${formatDateBR(mandato.coletadoEm)}` : ""}
@@ -1140,7 +1141,7 @@ export default function PoliticoProfile() {
                               return (
                                 <a
                                   key={profile.url ?? profile.label}
-                                  href={profile.url}
+                                  href={safeHref(profile.url)}
                                   target="_blank"
                                   rel="noreferrer"
                                   className="block rounded-lg border border-border/40 p-3 transition hover:border-primary/40"
@@ -1270,7 +1271,7 @@ export default function PoliticoProfile() {
                                 <div className="mt-2 flex items-center gap-3">
                                   <span className="text-xs text-muted-foreground">{formatDateBR(alert.data)}</span>
                                   {publicSourceUrl(alert.url) && (
-                                    <a href={alert.url} target="_blank" rel="noreferrer" className="text-xs text-primary flex items-center gap-1">
+                                    <a href={safeHref(alert.url)} target="_blank" rel="noreferrer" className="text-xs text-primary flex items-center gap-1">
                                       <ExternalLink className="h-3 w-3" /> Ver fonte
                                     </a>
                                   )}
@@ -1347,7 +1348,7 @@ export default function PoliticoProfile() {
                                 <p className="mt-2 text-xs text-muted-foreground">
                                   Resultado: {v.resultado || "não informado pela fonte"}
                                   {publicSourceUrl(v.fonteUrl) ? (
-                                    <> • <a href={v.fonteUrl} target="_blank" rel="noreferrer" className="text-primary hover:underline">fonte oficial</a></>
+                                    <> • <a href={safeHref(v.fonteUrl)} target="_blank" rel="noreferrer" className="text-primary hover:underline">fonte oficial</a></>
                                   ) : null}
                                   {v.coletadoEm ? <> • coletado em {formatDateBR(v.coletadoEm)}</> : null}
                                 </p>
@@ -1375,7 +1376,7 @@ export default function PoliticoProfile() {
                           {politician.detalhe.ultimasNoticias.filter((news) => publicSourceUrl(news.link)).sort((a,b) => (Date.parse(b.publishedAt || "") || 0) - (Date.parse(a.publishedAt || "") || 0)).slice(0,10).map((news) => (
                             <a
                               key={`${news.link}-${news.title}`}
-                              href={news.link}
+                              href={safeHref(news.link)}
                               target="_blank"
                               rel="noreferrer"
                               className="block rounded-lg border border-border/40 p-4 transition hover:border-primary/40"

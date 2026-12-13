@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  breadcrumbJsonLd,
   COMO_TRABALHAMOS_FAQ,
   ROTAS_NAO_INDEXAVEIS,
   ROTAS_PUBLICAS,
@@ -9,6 +10,9 @@ import {
   montarSitemapXml,
   organizacaoJsonLd,
   resolverSeo,
+  seoDetalheVotacao,
+  seoFichaPolitico,
+  seoMunicipio,
   urlCanonica,
   websiteJsonLd,
 } from "./seo";
@@ -128,5 +132,67 @@ describe("dados estruturados sem inventar avaliação", () => {
     expect(entidades).toHaveLength(COMO_TRABALHAMOS_FAQ.length);
     expect(entidades[0].name).toBe(COMO_TRABALHAMOS_FAQ[0].pergunta);
     expect(entidades[0].acceptedAnswer.text).toBe(COMO_TRABALHAMOS_FAQ[0].resposta);
+  });
+});
+
+describe("check-up SEO/AEO 2026-12-13", () => {
+  it("títulos e descrições únicos e dentro de tamanho exibível", () => {
+    expect(new Set(ROTAS_PUBLICAS.map((r) => r.titulo)).size).toBe(ROTAS_PUBLICAS.length);
+    expect(new Set(ROTAS_PUBLICAS.map((r) => r.descricao)).size).toBe(ROTAS_PUBLICAS.length);
+    for (const rota of ROTAS_PUBLICAS) {
+      expect(rota.titulo.length).toBeLessThanOrEqual(65);
+      expect(rota.descricao.length).toBeGreaterThanOrEqual(80);
+      expect(rota.descricao.length).toBeLessThanOrEqual(160);
+    }
+  });
+
+  it("WebSite declara SearchAction para a busca real; Organization usa o logo quadrado", () => {
+    const site = websiteJsonLd(SITE) as { potentialAction: { target: { urlTemplate: string } } };
+    expect(site.potentialAction.target.urlTemplate).toBe(`${SITE}/explorar?q={search_term_string}`);
+    expect(organizacaoJsonLd(SITE).logo).toBe(`${SITE}/icon-512.png`);
+  });
+
+  it("breadcrumb factual: rota estática, dinâmica e ausência em home/admin/404", () => {
+    const estatica = breadcrumbJsonLd("/politicos", SITE) as { itemListElement: Array<{ name: string; item: string }> };
+    expect(estatica.itemListElement.map((i) => i.name)).toEqual(["Início", "Políticos"]);
+    const dinamica = breadcrumbJsonLd("/politicos/123", SITE) as { itemListElement: Array<{ name: string }> };
+    expect(dinamica.itemListElement).toHaveLength(3);
+    expect(breadcrumbJsonLd("/", SITE)).toBeNull();
+    expect(breadcrumbJsonLd("/admin", SITE)).toBeNull();
+    expect(breadcrumbJsonLd("/nao-existe", SITE)).toBeNull();
+  });
+
+  it("sitemap aceita entidades dinâmicas, recusa admin/API e não duplica", () => {
+    const xml = montarSitemapXml([], SITE, [
+      { caminho: "/politicos/123", lastmod: "2026-12-01T00:00:00.000Z" },
+      { caminho: "/politicos/123" },
+      { caminho: "/admin" },
+      { caminho: "/api/politicos" },
+      { caminho: "/municipio/sp/3550308", lastmod: "data-invalida" },
+    ]);
+    expect(xml.match(/politicos\/123/g)).toHaveLength(1);
+    expect(xml).toContain("<lastmod>2026-12-01</lastmod>");
+    expect(xml).not.toContain(`${SITE}/admin`);
+    expect(xml).not.toContain(`${SITE}/api/`);
+    expect(xml).toContain(`${SITE}/municipio/sp/3550308`);
+    expect(xml).not.toContain("data-invalida");
+  });
+
+  it("título por entidade usa só o dado fornecido; sem nome cai no genérico", () => {
+    const ficha = seoFichaPolitico({ nome: "Fulana de Tal", cargo: "Deputada Federal", partido: "ABC", uf: "SP" });
+    expect(ficha.titulo).toContain("Fulana de Tal");
+    expect(ficha.titulo).toContain("deputada federal");
+    expect(ficha.descricao).toContain("(ABC/SP)");
+    expect(seoFichaPolitico({}).titulo).toContain("Ficha do político");
+    expect(seoFichaPolitico({ nome: "  " }).titulo).toContain("Ficha do político");
+    expect(seoMunicipio({ nome: "São Paulo", uf: "sp" }).titulo).toContain("São Paulo (SP)");
+    expect(seoDetalheVotacao({ titulo: "PL 123/2026", casa: "Câmara" }).descricao).toContain("na Câmara");
+    expect(seoDetalheVotacao({}).titulo).toContain("Detalhe da votação");
+  });
+
+  it("robots aponta o llms.txt sem liberar admin/API", () => {
+    const robots = montarRobotsTxt(SITE);
+    expect(robots).toContain("/llms.txt");
+    expect(robots).toContain("Disallow: /api/");
   });
 });

@@ -17,8 +17,9 @@ import { normalizarTexto, type Envelope } from "../../lista2/rodada1/tipos";
 export function fonteHttpsUrl(url: string | null | undefined): string | null {
   if (!url) return null;
   try {
+    if (/[\u0000-\u0020\u007f\\]/.test(url)) return null;
     const u = new URL(url);
-    return u.protocol === "https:" ? u.toString() : null;
+    return u.protocol === "https:" && !u.username && !u.password ? u.toString() : null;
   } catch {
     return null;
   }

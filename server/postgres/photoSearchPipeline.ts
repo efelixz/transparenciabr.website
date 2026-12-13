@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import axios from "axios";
 import { imageSize } from "image-size";
 import { getCacheNamespaceVersion, getJsonCache, setJsonCache } from "../cache/redis";
+import { fetchSafeRemoteImage } from "../security/remoteImage";
 import { getPgPool } from "./client";
 
 const SEARCH_RESULTS_LIMIT = 5;
@@ -198,7 +199,8 @@ async function waitForRateLimitSlot() {
   lastExternalRequestAt = Date.now();
 }
 
-async function validateImageCandidate(candidate: SearchCandidate): Promise<ValidationResult> {
+/** Exportado para teste anti-SSRF (URL de candidato vem de índice externo). */
+export async function validateImageCandidate(candidate: SearchCandidate): Promise<ValidationResult> {
   if (containsBlockedTerm(candidate.imageUrl) || containsBlockedTerm(candidate.title)) {
     return {
       ok: false,
@@ -213,30 +215,11 @@ async function validateImageCandidate(candidate: SearchCandidate): Promise<Valid
 
   try {
     await waitForRateLimitSlot();
-    const response = await axios.get<ArrayBuffer>(candidate.imageUrl, {
-      responseType: "arraybuffer",
-      timeout: 15000,
-      maxRedirects: 5,
-      validateStatus: (status) => status >= 200 && status < 400,
-      headers: {
-        "User-Agent": "TransBrasil/1.0 (photo-search)",
-        Accept: "image/jpeg,image/png,image/webp,*/*;q=0.8",
-      },
-    });
-
-    if (!normalizeStatus(response.status)) {
-      return {
-        ok: false,
-        reason: `status_${response.status}`,
-        confidence: 0,
-        mimeType: null,
-        width: 0,
-        height: 0,
-        faceDetected: false,
-      };
-    }
-
-    const contentType = typeof response.headers["content-type"] === "string" ? response.headers["content-type"] : null;
+    // candidate.imageUrl vem de índice de busca externo (influenciável por
+    // terceiro): nunca buscar com cliente cru. fetchSafeRemoteImage bloqueia
+    // IP privado/metadata (inclusive via redirect e DNS rebinding), porta
+    // arbitrária, corpo acima de 5 MB e conteúdo que não é imagem raster.
+    const { buffer: bytes, contentType } = await fetchSafeRemoteImage(candidate.imageUrl);
     if (!isSupportedContentType(contentType)) {
       return {
         ok: false,
@@ -248,8 +231,6 @@ async function validateImageCandidate(candidate: SearchCandidate): Promise<Valid
         faceDetected: false,
       };
     }
-
-    const bytes = Buffer.from(response.data);
     const dimensions = imageSize(bytes);
     const width = Number(dimensions.width || 0);
     const height = Number(dimensions.height || 0);
@@ -317,6 +298,9 @@ async function searchViaSerpApi(query: string): Promise<SearchCandidate[]> {
   await waitForRateLimitSlot();
   const response = await axios.get("https://serpapi.com/search.json", {
     timeout: 20000,
+    maxContentLength: 5 * 1024 * 1024,
+    maxBodyLength: 5 * 1024 * 1024,
+    proxy: false,
     params: {
       engine: "google_images",
       q: query,
@@ -361,6 +345,9 @@ async function searchViaSerper(query: string): Promise<SearchCandidate[]> {
     },
     {
       timeout: 20000,
+      maxContentLength: 5 * 1024 * 1024,
+      maxBodyLength: 5 * 1024 * 1024,
+      proxy: false,
       headers: {
         "X-API-KEY": apiKey,
         "Content-Type": "application/json",

@@ -28,9 +28,18 @@ async function fetchEconomyNews(): Promise<EconomyNewsItem[]> {
   if (!articles.length) {
     const response = await fetch("https://news.google.com/rss/search?q=Brasil%20economia&hl=pt-BR&gl=BR&ceid=BR:pt-419", { signal: AbortSignal.timeout(12000) });
     if (response.ok) {
-      const xml = await response.text();
-      articles = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].map((match) => {
-        const block = match[1];
+      const xml = (await response.text()).slice(0, 2_000_000);
+      const blocks: string[] = [];
+      let cursor = 0;
+      while (blocks.length < 50) {
+        const start = xml.indexOf("<item>", cursor);
+        if (start < 0) break;
+        const end = xml.indexOf("</item>", start + 6);
+        if (end < 0) break;
+        if (end - start <= 128_000) blocks.push(xml.slice(start + 6, end));
+        cursor = end + 7;
+      }
+      articles = blocks.map((block) => {
         const get = (tag: string) => block.match(new RegExp(`<${tag}>(?:<!\\[CDATA\\[)?([\\s\\S]*?)(?:\\]\\]>)?</${tag}>`))?.[1]?.trim() || "";
         const source = block.match(/<source[^>]*>([\s\S]*?)<\/source>/)?.[1]?.trim();
         return { title: get("title"), url: get("link"), domain: source || "Google Notícias", seendate: get("pubDate") };
@@ -40,7 +49,9 @@ async function fetchEconomyNews(): Promise<EconomyNewsItem[]> {
   return articles.flatMap((article) => {
     const url = typeof article.url === "string" ? article.url : "";
     const title = typeof article.title === "string" ? article.title.trim() : "";
-    if (!url.startsWith("https://") || !title) return [];
+    let urlOk = false;
+    try { const u = new URL(url); urlOk = u.protocol === "https:" && !u.username && !u.password && !/[\u0000-\u0020\u007f]/.test(url); } catch { urlOk = false; }
+    if (!urlOk || !title) return [];
     return [{
       title: title.slice(0, 240),
       url,

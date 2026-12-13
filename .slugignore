@@ -11,3 +11,10 @@ docker-compose.yml
 **/*.spec.ts
 **/*.spec.tsx
 client/test
+backups
+*.dump
+*.pgdump
+*.sql.gz
+*.key
+*.p12
+*.pfx

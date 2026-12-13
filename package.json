@@ -39,6 +39,7 @@
     "start:worker": "node dist/server/worker.mjs",
     "verify:bundle": "node scripts/verify-prod-bundle.mjs",
     "medir:bundle": "node scripts/medir-bundle.mjs dist/spa",
+    "auditar:responsivo": "node scripts/auditoria-responsiva-estatica.mjs",
     "test:smoke:prod": "node scripts/smoke-prod-server.mjs",
     "test": "vitest --run",
     "format.fix": "prettier --write .",

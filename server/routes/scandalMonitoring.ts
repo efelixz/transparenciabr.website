@@ -8,7 +8,10 @@ function requestText(url: string): Promise<{ status: number; text: string }> {
     const request = https.get(url, { headers: { "User-Agent": "TransparenciaBR/1.0" } }, (response) => {
       let text = "";
       response.setEncoding("utf8");
-      response.on("data", (chunk) => { text += chunk; });
+      response.on("data", (chunk) => {
+        text += chunk;
+        if (text.length > 2_000_000) request.destroy(new Error("resposta acima do limite de 2 MB"));
+      });
       response.on("end", () => resolve({ status: response.statusCode || 0, text }));
     });
     request.setTimeout(12000, () => request.destroy(new Error("timeout")));
@@ -81,8 +84,18 @@ export const listScandalMonitoring: RequestHandler = async (_req, res, next) => 
       const rss = await requestText(`https://news.google.com/rss/search?q=${query}&hl=pt-BR&gl=BR&ceid=BR:pt-419`);
       if (rss.status >= 200 && rss.status < 300) {
         const xml = rss.text;
-        articles = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].map((match) => {
-          const block = match[1];
+        // Varredura linear: regex preguiçosa em RSS sem fechamento é quadrática.
+        const blocks: string[] = [];
+        let cursor = 0;
+        while (blocks.length < 100) {
+          const start = xml.indexOf("<item>", cursor);
+          if (start < 0) break;
+          const end = xml.indexOf("</item>", start + 6);
+          if (end < 0) break;
+          if (end - start <= 128_000) blocks.push(xml.slice(start + 6, end));
+          cursor = end + 7;
+        }
+        articles = blocks.map((block) => {
           const get = (tag: string) => block.match(new RegExp(`<${tag}>(?:<!\\[CDATA\\[)?([\\s\\S]*?)(?:\\]\\]>)?</${tag}>`))?.[1]?.trim() || "";
           return { title: get("title"), url: get("link"), domain: get("source") || "Google Notícias", seendate: get("pubDate"), description: get("description") };
         });
@@ -91,7 +104,9 @@ export const listScandalMonitoring: RequestHandler = async (_req, res, next) => 
     const items = articles.flatMap((article) => {
       const link = typeof article.url === "string" ? article.url : "";
       const title = typeof article.title === "string" ? article.title.trim() : "";
-      if (!link.startsWith("https://") || !title) return [];
+      let linkOk = false;
+      try { const u = new URL(link); linkOk = u.protocol === "https:" && !u.username && !u.password && !/[\u0000-\u0020\u007f]/.test(link); } catch { linkOk = false; }
+      if (!linkOk || !title) return [];
       const description = typeof article.description === "string" ? article.description : "";
       return [{
         candidateId: `news-${crypto.createHash("sha256").update(link).digest("hex").slice(0, 24)}`,

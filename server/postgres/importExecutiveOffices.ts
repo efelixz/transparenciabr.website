@@ -137,6 +137,7 @@ async function collectTseExecutive(year: number): Promise<ExecutiveOfficeRecord[
 
   const byKey = new Map<string, ExecutiveOfficeRecord>();
   for (const entry of entries) {
+    if (entry.header.size > 200 * 1024 * 1024) continue;
     const lines = entry.getData().toString("latin1").split(/\r?\n/).filter(Boolean);
     if (lines.length < 2) continue;
     const header = splitCsvLine(lines[0]).map((f) => f.replace(/^"|"$/g, ""));

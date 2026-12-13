@@ -91,10 +91,10 @@ function PasswordStrength({ password }: { password: string }) {
   );
 }
 
-function Field({ label, children, hint }: { label: React.ReactNode; children: React.ReactNode; hint?: string }) {
+function Field({ label, htmlFor, children, hint }: { label: React.ReactNode; htmlFor: string; children: React.ReactNode; hint?: string }) {
   return (
     <div>
-      <label className="mb-1.5 block text-sm font-medium">{label}</label>
+      <label htmlFor={htmlFor} className="mb-1.5 block text-sm font-medium">{label}</label>
       {children}
       {hint && <p className="mt-1 text-xs text-muted-foreground/70">{hint}</p>}
     </div>
@@ -193,7 +193,7 @@ export default function CriarConta() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <Header />
-      <main className="flex min-h-[calc(100vh-4rem)] items-center justify-center pb-12 pt-24 md:pt-28">
+      <main id="main-content" className="flex min-h-[calc(100vh-4rem)] items-center justify-center pb-12 pt-24 md:pt-28">
         <section className="w-full max-w-lg px-4 md:px-0">
           <Card className="border border-border p-8 shadow-xl md:p-10">
             {/* Cabeçalho */}
@@ -259,13 +259,13 @@ export default function CriarConta() {
 
                 <form onSubmit={handleSubmit} className="flex flex-col gap-4">
 
-                  <Field label={<>Nome completo <span className="text-rose-400 ml-0.5">*</span></>}>
+                  <Field htmlFor="criar-nome" label={<>Nome completo <span className="text-rose-400 ml-0.5">*</span></>}>
                     <input id="criar-nome" type="text" autoComplete="name" required
                       className={inputCls} placeholder="Seu nome completo"
                       value={nome} onChange={(e) => setNome(e.target.value)} />
                   </Field>
 
-                  <Field
+                  <Field htmlFor="criar-cpf"
                     label={<>CPF <span className="text-rose-400 ml-0.5">*</span> <span className="ml-1 text-xs font-normal text-muted-foreground">— evita fraudes e duplicidades</span></>}
                     hint="Usado apenas para garantir que cada pessoa tenha somente uma conta. Seus dados são protegidos pela LGPD."
                   >
@@ -282,13 +282,13 @@ export default function CriarConta() {
                     )}
                   </Field>
 
-                  <Field label={<>E-mail <span className="text-rose-400 ml-0.5">*</span></>}>
+                  <Field htmlFor="criar-email" label={<>E-mail <span className="text-rose-400 ml-0.5">*</span></>}>
                     <input id="criar-email" type="email" autoComplete="email" required
                       className={inputCls} placeholder="seu@email.com"
                       value={email} onChange={(e) => setEmail(e.target.value)} />
                   </Field>
 
-                  <Field label={<>Data de nascimento <span className="text-rose-400 ml-0.5">*</span></>}>
+                  <Field htmlFor="criar-nascimento" label={<>Data de nascimento <span className="text-rose-400 ml-0.5">*</span></>}>
                     <input id="criar-nascimento" type="date" autoComplete="bday" required
                       className={inputCls}
                       max={new Date(new Date().setFullYear(new Date().getFullYear() - 16)).toISOString().split("T")[0]}
@@ -296,7 +296,7 @@ export default function CriarConta() {
                   </Field>
 
                   {/* UF primeiro → cidades carregadas do IBGE */}
-                  <Field label={<>Estado (UF) <span className="text-rose-400 ml-0.5">*</span></>}>
+                  <Field htmlFor="criar-uf" label={<>Estado (UF) <span className="text-rose-400 ml-0.5">*</span></>}>
                     <select
                       id="criar-uf"
                       required
@@ -311,7 +311,7 @@ export default function CriarConta() {
                     </select>
                   </Field>
 
-                  <Field label={<>Cidade <span className="text-rose-400 ml-0.5">*</span></>}>
+                  <Field htmlFor="criar-cidade" label={<>Cidade <span className="text-rose-400 ml-0.5">*</span></>}>
                     <select
                       id="criar-cidade"
                       required
@@ -332,14 +332,14 @@ export default function CriarConta() {
                     )}
                   </Field>
 
-                  <Field label={<>Senha <span className="text-rose-400 ml-0.5">*</span></>}>
+                  <Field htmlFor="criar-password" label={<>Senha <span className="text-rose-400 ml-0.5">*</span></>}>
                     <input id="criar-password" type="password" autoComplete="new-password" required
                       className={inputCls} placeholder="Crie uma senha segura"
                       value={password} onChange={(e) => setPassword(e.target.value)} />
                     <PasswordStrength password={password} />
                   </Field>
 
-                  <Field label={<>Confirmar senha <span className="text-rose-400 ml-0.5">*</span></>}>
+                  <Field htmlFor="criar-confirm-password" label={<>Confirmar senha <span className="text-rose-400 ml-0.5">*</span></>}>
                     <input id="criar-confirm-password" type="password" autoComplete="new-password" required
                       className={`${inputCls} ${
                         confirmPassword && confirmPassword !== password ? "border-destructive/60 bg-destructive/5 focus:ring-destructive"
@@ -366,7 +366,7 @@ export default function CriarConta() {
                   </label>
 
                   {error && (
-                    <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-sm text-destructive">
+                    <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-sm text-destructive">
                       {error}
                     </div>
                   )}

@@ -1,5 +1,26 @@
 import { PassThrough, Readable } from "node:stream";
 import { Open } from "unzipper";
+import { assertPublicHttpsUrl } from "../security/safeUrl";
+
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+
+/**
+ * Fetch com redirect manual revalidado como https público a cada salto:
+ * ZIP oficial pode redirecionar para CDN, mas nunca para IP privado.
+ * Devolve também a URL final para os Range seguintes irem direto nela.
+ */
+async function fetchZip(url: string, init: RequestInit): Promise<{ response: Response; finalUrl: string }> {
+  let currentUrl = url;
+  for (let hop = 0; ; hop++) {
+    const parsed = await assertPublicHttpsUrl(currentUrl);
+    const response = await fetch(parsed.toString(), { ...init, redirect: "manual" });
+    if (!REDIRECT_STATUSES.has(response.status)) return { response, finalUrl: parsed.toString() };
+    const location = response.headers.get("location");
+    await response.body?.cancel().catch(() => undefined);
+    if (!location || hop >= 3) throw new Error("Redirecionamento inválido ou excessivo do ZIP remoto.");
+    currentUrl = new URL(location, parsed).toString();
+  }
+}
 
 class RangeStream extends PassThrough {
   override pipe<T extends NodeJS.WritableStream>(destination: T, options?: { end?: boolean }): T {
@@ -11,7 +32,10 @@ class RangeStream extends PassThrough {
 
 /** Reads the ZIP central directory and selected entries using HTTP byte ranges. */
 export async function openRemoteZip(url: string) {
-  const metadata = await fetch(url, { method: "HEAD", signal: AbortSignal.timeout(30000) });
+  const { response: metadata, finalUrl } = await fetchZip(url, {
+    method: "HEAD",
+    signal: AbortSignal.timeout(30000),
+  });
   if (!metadata.ok) throw new Error(`ZIP indisponível: HTTP ${metadata.status}`);
   const size = Number(metadata.headers.get("content-length"));
   if (!Number.isSafeInteger(size) || size <= 0 || size > 8 * 1024 ** 3) throw new Error("Tamanho do ZIP inválido ou acima do limite de 8 GB");
@@ -25,10 +49,10 @@ export async function openRemoteZip(url: string) {
       const controller = new AbortController();
       output.on("close", () => { active.delete(output); controller.abort(); });
       const end = length ? Math.min(size - 1, offset + length - 1) : size - 1;
-      void fetch(url, {
+      void fetchZip(finalUrl, {
         headers: { Range: `bytes=${offset}-${end}`, ...(etag && !etag.startsWith("W/") ? { "If-Match": etag } : {}) },
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10 * 60 * 1000)]),
-      }).then((response) => {
+      }).then(({ response }) => {
         if (response.status !== 206 || !response.body || response.headers.get("content-range") !== `bytes ${offset}-${end}/${size}`) {
           void response.body?.cancel();
           throw new Error(`Servidor não respeitou o intervalo solicitado: HTTP ${response.status}`);

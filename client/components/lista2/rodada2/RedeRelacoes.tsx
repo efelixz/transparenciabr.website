@@ -1,3 +1,4 @@
+import { safeHref } from "@shared/safe-url";
 /**
  * Lista 2 · Rodada 2 · Item 6 — Rede de relações documentadas.
  * Grafo visual (SVG, decorativo para leitores de tela) + lista equivalente
@@ -54,7 +55,7 @@ export function RedeRelacoes({ dados }: { dados: RedeRelacoesDados }) {
             {dados.listaAcessivel.map((item) => (
               <li key={item.arestaId}>
                 {item.texto}{" "}
-                <a className="text-primary underline" href={item.fonteUrl} target="_blank" rel="noreferrer">
+                <a className="text-primary underline" href={safeHref(item.fonteUrl)} target="_blank" rel="noreferrer">
                   Fonte: {item.fonteNome}
                 </a>
               </li>

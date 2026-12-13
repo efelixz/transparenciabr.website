@@ -164,7 +164,8 @@ export function validarSubmissaoZeladoria(
   input: SubmissaoZeladoria,
   nowMs = Date.now(),
 ): ValidacaoZeladoria {
-  if (input.website?.trim()) return { ok: false, errors: { form: "Não foi possível enviar." }, spam: true };
+  if (!input || typeof input !== "object") return { ok: false, errors: { form: "Envio inválido." } };
+  if (typeof input.website === "string" && input.website.trim()) return { ok: false, errors: { form: "Não foi possível enviar." }, spam: true };
   if (input.formRenderedAt && nowMs - input.formRenderedAt < MIN_FILL_MS_ZELADORIA) {
     return { ok: false, errors: { form: "Envio rápido demais. Revise e tente de novo." }, spam: true };
   }
@@ -172,20 +173,20 @@ export function validarSubmissaoZeladoria(
   if (!CATEGORIAS_ZELADORIA.some((c) => c.id === input.categoria)) {
     errors.categoria = "Escolha o tipo do problema.";
   }
-  const descricao = input.descricao?.trim() ?? "";
+  const descricao = typeof input.descricao === "string" ? input.descricao.trim() : "";
   if (descricao.length < LIMITES.descricaoMin || descricao.length > LIMITES.descricaoMax) {
     errors.descricao = `Descreva o problema em ${LIMITES.descricaoMin} a ${LIMITES.descricaoMax} caracteres.`;
   } else if (/https?:\/\/|www\./i.test(descricao)) {
     errors.descricao = "Não inclua links na descrição.";
   }
-  if (!/^\d{7}$/.test(input.codigoIbge ?? "")) errors.codigoIbge = "Informe o município (código IBGE de 7 dígitos).";
-  if (!input.municipioNome?.trim()) errors.municipioNome = "Informe o município.";
-  if (!/^[A-Z]{2}$/.test(input.uf ?? "")) errors.uf = "UF inválida.";
-  if (!input.bairro?.trim() && !input.enderecoReferencia?.trim() && !input.localizacao) {
+  if (typeof input.codigoIbge !== "string" || !/^\d{7}$/.test(input.codigoIbge)) errors.codigoIbge = "Informe o município (código IBGE de 7 dígitos).";
+  if (typeof input.municipioNome !== "string" || !input.municipioNome.trim() || input.municipioNome.length > 120) errors.municipioNome = "Informe o município.";
+  if (typeof input.uf !== "string" || !/^[A-Z]{2}$/.test(input.uf)) errors.uf = "UF inválida.";
+  if (!(typeof input.bairro === "string" && input.bairro.trim()) && !(typeof input.enderecoReferencia === "string" && input.enderecoReferencia.trim()) && !input.localizacao) {
     errors.localizacao = "Informe bairro, endereço de referência ou localização do problema.";
   }
-  if (input.bairro && input.bairro.length > LIMITES.bairro) errors.bairro = "Bairro longo demais.";
-  if (input.enderecoReferencia && input.enderecoReferencia.length > LIMITES.endereco) {
+  if (input.bairro !== undefined && (typeof input.bairro !== "string" || input.bairro.length > LIMITES.bairro)) errors.bairro = "Bairro longo demais.";
+  if (input.enderecoReferencia !== undefined && (typeof input.enderecoReferencia !== "string" || input.enderecoReferencia.length > LIMITES.endereco)) {
     errors.enderecoReferencia = "Endereço de referência longo demais.";
   }
   if (input.localizacao) {
@@ -199,7 +200,13 @@ export function validarSubmissaoZeladoria(
   }
   if (input.foto) {
     const foto = input.foto;
-    if (!foto.referenciaInterna?.trim() || /^(https?:|data:)/i.test(foto.referenciaInterna.trim())) {
+    // Referência opaca: sem URL/base64 e sem path traversal (../, /, \),
+    // para nunca virar caminho de arquivo fora do storage moderado.
+    if (
+      typeof foto.referenciaInterna !== "string" ||
+      !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(foto.referenciaInterna.trim()) ||
+      foto.referenciaInterna.includes("..")
+    ) {
       errors.foto = "Foto deve ser referência interna do upload moderado, não link nem base64.";
     }
     if (!["image/jpeg", "image/png", "image/webp"].includes(foto.mimeType)) {
@@ -209,11 +216,11 @@ export function validarSubmissaoZeladoria(
       errors.foto = "Foto acima do tamanho máximo permitido (10 MB).";
     }
   }
-  if (input.nomeReportante && input.nomeReportante.length > LIMITES.nome) {
+  if (input.nomeReportante !== undefined && (typeof input.nomeReportante !== "string" || input.nomeReportante.length > LIMITES.nome)) {
     errors.nomeReportante = "Nome longo demais.";
   }
   if (input.contatoReportante) {
-    if (input.contatoReportante.length > LIMITES.contato) errors.contatoReportante = "Contato longo demais.";
+    if (typeof input.contatoReportante !== "string" || input.contatoReportante.length > LIMITES.contato) errors.contatoReportante = "Contato longo demais.";
     if (input.consenteContato !== true) {
       errors.consenteContato = "Para deixar contato, autorize o uso só para retorno sobre este reporte.";
     }
@@ -255,7 +262,22 @@ export async function submeterZeladoria(
     (r) => r.status !== "rejeitado" && impressaoReporte(r) === impressao,
   );
   const now = new Date(nowMs).toISOString();
-  const { website: _honeypot, formRenderedAt: _renderedAt, ...limpo } = input;
+  // Whitelist explícita: campo extra do JSON (status, trail, possivelDuplicadoDe,
+  // __proto__...) nunca entra no reporte guardado.
+  const limpo: Omit<SubmissaoZeladoria, "website" | "formRenderedAt"> = {
+    categoria: input.categoria,
+    descricao: input.descricao,
+    codigoIbge: input.codigoIbge,
+    municipioNome: input.municipioNome,
+    uf: input.uf,
+    ...(input.bairro !== undefined ? { bairro: input.bairro } : {}),
+    ...(input.enderecoReferencia !== undefined ? { enderecoReferencia: input.enderecoReferencia } : {}),
+    ...(input.localizacao !== undefined ? { localizacao: { latitude: input.localizacao.latitude, longitude: input.localizacao.longitude } } : {}),
+    ...(input.foto !== undefined ? { foto: { referenciaInterna: input.foto.referenciaInterna, mimeType: input.foto.mimeType, tamanhoBytes: input.foto.tamanhoBytes } } : {}),
+    ...(input.nomeReportante !== undefined ? { nomeReportante: input.nomeReportante } : {}),
+    ...(input.contatoReportante !== undefined ? { contatoReportante: input.contatoReportante } : {}),
+    ...(input.consenteContato !== undefined ? { consenteContato: input.consenteContato } : {}),
+  };
   const reporte: ReporteZeladoria = {
     ...limpo,
     id: novoIdZeladoria(new Date(nowMs)),
@@ -293,7 +315,7 @@ export async function decidirZeladoria(
 ): Promise<{ ok: true; reporte: ReporteZeladoria } | { ok: false; error: string }> {
   const reporte = await store.get(id);
   if (!reporte) return { ok: false, error: "Reporte não encontrado." };
-  if (!notaRevisor?.trim()) return { ok: false, error: "Decisão exige justificativa registrada na trilha." };
+  if (typeof notaRevisor !== "string" || !notaRevisor.trim() || notaRevisor.length > 2000) return { ok: false, error: "Decisão exige justificativa registrada na trilha." };
   if (!TRANSICOES[reporte.status].includes(decisao)) {
     return { ok: false, error: `Transição inválida: ${reporte.status} → ${decisao}.` };
   }

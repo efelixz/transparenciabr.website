@@ -1,3 +1,4 @@
+import { safeHref } from "@shared/safe-url";
 import { Card } from "@/components/ui/card";
 import { FonteLink, Lacunas, moeda, percentual } from "./comum";
 
@@ -77,7 +78,7 @@ export default function QuemFinancia({ data }: { data: QuemFinanciaData }) {
                 {doador.vinculo ? (
                   <p>
                     Vínculo verificado: {doador.vinculo.rotulo} (
-                    <a className="underline" href={doador.vinculo.fonteUrl} target="_blank" rel="noreferrer">
+                    <a className="underline" href={safeHref(doador.vinculo.fonteUrl)} target="_blank" rel="noreferrer">
                       fonte da verificação
                     </a>
                     )

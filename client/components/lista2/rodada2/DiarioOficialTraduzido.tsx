@@ -1,3 +1,4 @@
+import { safeHref } from "@shared/safe-url";
 /** Lista 2 · Rodada 2 · Item 8 — Diário Oficial traduzido (fato × interpretação). */
 export interface PublicacaoTraduzidaDados {
   fato: {
@@ -27,7 +28,7 @@ export function DiarioOficialTraduzido({
             <p className="text-sm">
               <strong>Fato publicado:</strong> {fato.orgao} · {fato.tipoAto}
               {fato.numero ? ` nº ${fato.numero}` : ""} · {fato.dataPublicacao} — {fato.titulo}{" "}
-              <a className="text-primary underline" href={fato.fonteUrl} target="_blank" rel="noreferrer">
+              <a className="text-primary underline" href={safeHref(fato.fonteUrl)} target="_blank" rel="noreferrer">
                 Texto oficial ({fato.fonteNome})
               </a>
             </p>

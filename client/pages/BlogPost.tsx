@@ -1,3 +1,4 @@
+import { safeHref } from "@shared/safe-url";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import Header from "@/components/Header";
@@ -91,7 +92,7 @@ export default function BlogPost() {
                     <li key={claim.excerpt}>
                       “{claim.excerpt}”{" "}
                       <a
-                        href={claim.sourceUrl}
+                        href={safeHref(claim.sourceUrl)}
                         target="_blank"
                         rel="noreferrer"
                         className="text-primary underline"
@@ -167,7 +168,7 @@ export default function BlogPost() {
               {post.sources.map((source) => (
                 <li key={source.url}>
                   <a
-                    href={source.url}
+                    href={safeHref(source.url)}
                     target="_blank"
                     rel="noreferrer"
                     className="text-primary underline"

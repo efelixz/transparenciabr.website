@@ -32,16 +32,51 @@ export function safeSecretEqual(received: unknown, expected: string | undefined)
   return left.length === right.length && timingSafeEqual(left, right);
 }
 
+/**
+ * Cookie de sessão. Em produção usa o prefixo __Host- (exige Secure,
+ * Path=/ e nenhum Domain), o que impede um subdomínio de plantar um
+ * cookie de sessão para o domínio pai (cookie tossing/fixação).
+ * Fora de produção (HTTP local) mantém o nome simples com Path=/api.
+ */
+export function sessionCookieName() {
+  return process.env.NODE_ENV === "production" ? "__Host-transparencia_session" : "transparencia_session";
+}
+export function parseSessionCookieToken(req: Request): string | undefined {
+  const name = sessionCookieName().replace(/[-]/g, "\\-");
+  return req.headers.cookie?.match(new RegExp(`(?:^|;\\s*)${name}=([a-f0-9]{64})(?:;|$)`))?.[1];
+}
+export function hasSessionCookie(req: Request) {
+  return parseSessionCookieToken(req) !== undefined;
+}
+function parseSessionToken(req: Request) {
+  return parseSessionCookieToken(req) || req.headers.authorization?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
+}
+export function buildSessionCookie(token: string) {
+  return process.env.NODE_ENV === "production"
+    ? `${sessionCookieName()}=${token}; HttpOnly; Path=/; Max-Age=43200; SameSite=Lax; Secure`
+    : `${sessionCookieName()}=${token}; HttpOnly; Path=/api; Max-Age=43200; SameSite=Lax`;
+}
+export function clearSessionCookies(): string[] {
+  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+  return [
+    `${sessionCookieName()}=; HttpOnly; Path=${process.env.NODE_ENV === "production" ? "/" : "/api"}; Max-Age=0; SameSite=Lax${secure}`,
+    // Limpa também o cookie legado (nome simples) de sessões anteriores.
+    `transparencia_session=; HttpOnly; Path=/api; Max-Age=0; SameSite=Lax${secure}`,
+    `transparencia_session=; HttpOnly; Path=/; Max-Age=0; SameSite=Lax${secure}`,
+  ];
+}
+
 export async function createSession(userId: string | number) {
   const token = randomBytes(32).toString("hex");
   const pool = getPgPool();
-  await pool.query("DELETE FROM user_sessions WHERE expires_at <= now() OR user_id = $1 AND token_hash NOT IN (SELECT token_hash FROM user_sessions WHERE user_id = $1 ORDER BY created_at DESC LIMIT 9)", [userId]);
+  // Limpeza restrita ao próprio usuário: expirar sessões de todos a cada
+  // login era escrita global desnecessária (custo/DoS) e sem benefício.
+  await pool.query("DELETE FROM user_sessions WHERE user_id = $1 AND (expires_at <= now() OR token_hash NOT IN (SELECT token_hash FROM user_sessions WHERE user_id = $1 ORDER BY created_at DESC LIMIT 9))", [userId]);
   await pool.query("INSERT INTO user_sessions (token_hash, user_id, expires_at) VALUES ($1, $2, now() + interval '12 hours')", [digest(token), userId]);
   return token;
 }
 export async function sessionUser(req: Request): Promise<{ id: string; role: string } | null> {
-  const cookieToken = req.headers.cookie?.match(/(?:^|;\s*)transparencia_session=([a-f0-9]{64})(?:;|$)/)?.[1];
-  const token = cookieToken || req.headers.authorization?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
+  const token = parseSessionToken(req);
   if (!token) return null;
   const { rows } = await getPgPool().query(
     `SELECT u.id, u.role FROM user_sessions s JOIN users u ON u.id = s.user_id
@@ -66,7 +101,6 @@ export const requireAdmin: RequestHandler = async (req, res, next) => {
   });
 };
 export async function revokeSession(req: Request) {
-  const cookieToken = req.headers.cookie?.match(/(?:^|;\s*)transparencia_session=([a-f0-9]{64})(?:;|$)/)?.[1];
-  const token = cookieToken || req.headers.authorization?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
+  const token = parseSessionToken(req);
   if (token) await getPgPool().query("DELETE FROM user_sessions WHERE token_hash = $1", [digest(token)]);
 }

@@ -1,3 +1,4 @@
+import { safeHref } from "@shared/safe-url";
 /** Lista 4 · Rodada 2 — peças comuns. Tipos espelham server/lista4/rodada2/*
  * (cliente não importa de server/; padrão das rodadas anteriores). */
 export type FonteOficial = { nome: string; url: string; coletadoEm: string; atualizadoNaFonteEm?: string };
@@ -13,7 +14,7 @@ export function LinhaFonte({ fonte }: { fonte: FonteOficial }) {
   return (
     <p className="text-xs text-muted-foreground">
       Fonte oficial:{" "}
-      <a className="underline" href={fonte.url} target="_blank" rel="noreferrer">{fonte.nome}</a>
+      <a className="underline" href={safeHref(fonte.url)} target="_blank" rel="noreferrer">{fonte.nome}</a>
       {" "}· coletado em {dataBr(fonte.coletadoEm)}
     </p>
   );

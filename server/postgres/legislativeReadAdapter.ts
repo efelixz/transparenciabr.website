@@ -1,3 +1,4 @@
+import { escapeLikePattern } from "../security/sqlLike";
 import { getPgPool } from "./client";
 import { expandLegislativeSearch } from "./legislativeSearchTerms";
 import { LegislativeMatterListItem, LegislativeListResponse, LegislativeSyncStatus } from "@shared/api";
@@ -29,13 +30,13 @@ export async function listLegislativeMatters(filters: {
     const termClauses: string[] = [];
     for (const term of terms) {
       termClauses.push(`(
-        summary ILIKE $${paramIdx} OR
-        matter_type ILIKE $${paramIdx} OR
-        current_status ILIKE $${paramIdx} OR
-        current_organ ILIKE $${paramIdx} OR
-        (matter_type || ' ' || matter_number || '/' || coalesce(matter_year, '')) ILIKE $${paramIdx}
+        summary ILIKE $${paramIdx} ESCAPE '\\' OR
+        matter_type ILIKE $${paramIdx} ESCAPE '\\' OR
+        current_status ILIKE $${paramIdx} ESCAPE '\\' OR
+        current_organ ILIKE $${paramIdx} ESCAPE '\\' OR
+        (matter_type || ' ' || matter_number || '/' || coalesce(matter_year, '')) ILIKE $${paramIdx} ESCAPE '\\'
       )`);
-      params.push(`%${term}%`);
+      params.push(`%${escapeLikePattern(term)}%`);
       paramIdx++;
     }
     whereClauses.push(`(${termClauses.join(" OR ")})`);
@@ -54,21 +55,21 @@ export async function listLegislativeMatters(filters: {
   }
 
   if (filters.status) {
-    whereClauses.push(`current_status ILIKE $${paramIdx}`);
-    params.push(`%${filters.status}%`);
+    whereClauses.push(`current_status ILIKE $${paramIdx} ESCAPE '\\'`);
+    params.push(`%${escapeLikePattern(filters.status)}%`);
     paramIdx++;
   }
 
   if (filters.organ) {
-    whereClauses.push(`current_organ ILIKE $${paramIdx}`);
-    params.push(`%${filters.organ}%`);
+    whereClauses.push(`current_organ ILIKE $${paramIdx} ESCAPE '\\'`);
+    params.push(`%${escapeLikePattern(filters.organ)}%`);
     paramIdx++;
   }
 
   if (filters.author) {
     // authors is a jsonb array `[{ "nome": "..." }]`
-    whereClauses.push(`authors::text ILIKE $${paramIdx}`);
-    params.push(`%${filters.author}%`);
+    whereClauses.push(`authors::text ILIKE $${paramIdx} ESCAPE '\\'`);
+    params.push(`%${escapeLikePattern(filters.author)}%`);
     paramIdx++;
   }
 

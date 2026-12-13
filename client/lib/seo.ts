@@ -8,6 +8,7 @@
  * públicas é a lacuna que fecha isso de vez (fora desta rodada).
  */
 import {
+  breadcrumbJsonLd,
   OG_IMAGEM_ALT,
   OG_IMAGEM_ALTURA,
   OG_IMAGEM_CAMINHO,
@@ -99,11 +100,10 @@ export function aplicarSeo(pathname: string, override: SeoOverride = {}): void {
   definirMeta('meta[property="og:image:width"]', metaPropriedade("og:image:width"), String(OG_IMAGEM_LARGURA));
   definirMeta('meta[property="og:image:height"]', metaPropriedade("og:image:height"), String(OG_IMAGEM_ALTURA));
   definirMeta('meta[property="og:image:alt"]', metaPropriedade("og:image:alt"), OG_IMAGEM_ALT);
+  definirMeta('meta[property="og:image:type"]', metaPropriedade("og:image:type"), "image/png");
 
-  // A imagem existente é quadrada (512×512): "summary" é o cartão
-  // honesto para ela. summary_large_image pede 1200×630, que não existe
-  // no repo — lacuna registrada em docs/LISTA5_RODADA3.md.
-  definirMeta('meta[name="twitter:card"]', metaNome("twitter:card"), "summary");
+  // og-image.png é 1200×630 (check-up SEO 2026-12-13): cartão grande.
+  definirMeta('meta[name="twitter:card"]', metaNome("twitter:card"), "summary_large_image");
   definirMeta('meta[name="twitter:title"]', metaNome("twitter:title"), titulo);
   definirMeta('meta[name="twitter:description"]', metaNome("twitter:description"), descricao);
   definirMeta('meta[name="twitter:image"]', metaNome("twitter:image"), imagem);
@@ -113,6 +113,7 @@ export function aplicarSeo(pathname: string, override: SeoOverride = {}): void {
   definirJsonLd("organizacao", caminho === "/" || caminho === "/como-trabalhamos" ? organizacaoJsonLd(origem) : null);
   definirJsonLd("website", caminho === "/" ? websiteJsonLd(origem) : null);
   definirJsonLd("faq", caminho === "/como-trabalhamos" ? faqJsonLd() : null);
+  definirJsonLd("breadcrumb", breadcrumbJsonLd(caminho, origem));
   if (override.jsonLdExtra !== undefined) definirJsonLd("extra", override.jsonLdExtra);
   else if (!caminho.startsWith("/blog/")) definirJsonLd("extra", null);
 }

@@ -1,3 +1,4 @@
+import { safeHref } from "@shared/safe-url";
 import { formatDateTimeBR } from "@/lib/format";
 import { LegislativeSourceReference } from "@shared/api";
 import { Badge } from "@/components/ui/badge";
@@ -46,7 +47,7 @@ export default function SourceTransparencyCard({
           {links.map((link) => (
             <a
               key={link.url}
-              href={link.url}
+              href={safeHref(link.url)}
               target="_blank"
               rel="noreferrer"
               className="rounded-full border border-border px-3 py-1.5 text-xs font-medium text-foreground transition hover:border-primary hover:text-primary"

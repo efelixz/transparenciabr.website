@@ -175,7 +175,7 @@ export function ConnectionGraph({ envolvidos, tituloCaso, graphData, highlightFi
           }
         }}
       />
-      <div className="p-3 flex flex-wrap gap-4 justify-center text-[10px] bg-black/20 border-t border-border/20">
+      <div className="p-3 flex flex-wrap gap-4 justify-center text-xs bg-black/20 border-t border-border/20">
         {legendItems.map((item) => (
           <div key={item.label} className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{ backgroundColor: item.color }}></span> {item.label}</div>
         ))}

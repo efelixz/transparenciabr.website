@@ -303,7 +303,7 @@ export default function Explore() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <Header />
-      <main className="pt-24 md:pt-28">
+      <main id="main-content" className="pt-24 md:pt-28">
 
         {/* Hero */}
         <section className="border-b border-border/50 bg-secondary/20">
@@ -328,12 +328,12 @@ export default function Explore() {
                   </Card>
                   <Card className="border-border/70 bg-card/80 p-4">
                     <div className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Fontes ativas</div>
-                    <div className="mt-2 text-3xl font-semibold">{data?.sync.sources.filter((s) => s.active).length ?? 0}</div>
+                    <div className="mt-2 text-3xl font-semibold">{data?.sync?.sources?.filter((s) => s.active).length ?? 0}</div>
                   </Card>
                   <Card className="border-border/70 bg-card/80 p-4">
                     <div className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Última atualização</div>
                     <div className="mt-2 text-sm font-medium">
-                      {data?.sync.updatedAt ? formatDateTimeBR(data.sync.updatedAt) : "indisponível"}
+                      {data?.sync?.updatedAt ? formatDateTimeBR(data.sync.updatedAt) : "indisponível"}
                     </div>
                   </Card>
                 </div>
@@ -347,7 +347,7 @@ export default function Explore() {
                   <Database className="h-5 w-5 text-primary" />
                 </div>
                 <div className="space-y-3">
-                  {(data?.sync.sources ?? []).map((source) => (
+                  {(data?.sync?.sources ?? []).map((source) => (
                     <div key={source.id} className="rounded-2xl border border-border/70 bg-background/70 p-3">
                       <div className="flex items-center justify-between gap-3">
                         <div>
@@ -388,7 +388,7 @@ export default function Explore() {
                   <div className="absolute left-0 right-0 top-[calc(100%+0.5rem)] z-50 rounded-2xl border border-border/70 bg-popover shadow-2xl">
                     {suggestionsQuery.isLoading ? (
                       <div className="space-y-3 p-4">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-10 w-full rounded-xl" />)}</div>
-                    ) : suggestionsQuery.data?.suggestions.length ? (
+                    ) : suggestionsQuery.data?.suggestions?.length ? (
                       <div className="max-h-[26rem] overflow-auto p-2">
                         {suggestionsQuery.data.suggestions.map((s) => (
                           <button key={s.id} type="button" onClick={() => selectSuggestion(s.label, s.href)}
@@ -413,23 +413,23 @@ export default function Explore() {
             <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-6">
               <label className="block text-sm font-medium" htmlFor="explorar-entity">Tipo<select id="explorar-entity" value={searchParams.get("entity") || "all"} onChange={(e) => setParam("entity", e.target.value === "all" ? "" : e.target.value)} className="mt-1 block h-11 w-full rounded-xl border border-input bg-background px-3 text-sm" aria-label="Filtrar por tipo">
                 <option value="all">Tudo</option>
-                {data?.facets.resultTypes.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+                {(data?.facets?.resultTypes ?? []).map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
               </select></label>
               <label className="block text-sm font-medium" htmlFor="explorar-house">Casa<select id="explorar-house" value={searchParams.get("house") || ""} onChange={(e) => setParam("house", e.target.value)} className="mt-1 block h-11 w-full rounded-xl border border-input bg-background px-3 text-sm" aria-label="Filtrar por casa">
                 <option value="">Todas as casas</option>
-                {data?.facets.houses.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+                {(data?.facets?.houses ?? []).map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
               </select></label>
               <label className="block text-sm font-medium" htmlFor="explorar-party">Partido<select id="explorar-party" value={searchParams.get("party") || ""} onChange={(e) => setParam("party", e.target.value)} className="mt-1 block h-11 w-full rounded-xl border border-input bg-background px-3 text-sm" aria-label="Filtrar por partido">
                 <option value="">Todos os partidos</option>
-                {data?.facets.parties.slice(0, 80).map((p) => <option key={p} value={p}>{p}</option>)}
+                {(data?.facets?.parties ?? []).slice(0, 80).map((p) => <option key={p} value={p}>{p}</option>)}
               </select></label>
               <label className="block text-sm font-medium" htmlFor="explorar-state">UF<select id="explorar-state" value={searchParams.get("state") || ""} onChange={(e) => setParam("state", e.target.value)} className="mt-1 block h-11 w-full rounded-xl border border-input bg-background px-3 text-sm" aria-label="Filtrar por UF">
                 <option value="">Todas as UFs</option>
-                {data?.facets.states.map((s) => <option key={s} value={s}>{s}</option>)}
+                {(data?.facets?.states ?? []).map((s) => <option key={s} value={s}>{s}</option>)}
               </select></label>
               <label className="block text-sm font-medium" htmlFor="explorar-organ">Órgão<select id="explorar-organ" value={searchParams.get("organ") || ""} onChange={(e) => setParam("organ", e.target.value)} className="mt-1 block h-11 w-full rounded-xl border border-input bg-background px-3 text-sm" aria-label="Filtrar por órgão">
                 <option value="">Todos os órgãos</option>
-                {data?.facets.organs.slice(0, 80).map((o) => <option key={o} value={o}>{o}</option>)}
+                {(data?.facets?.organs ?? []).slice(0, 80).map((o) => <option key={o} value={o}>{o}</option>)}
               </select></label>
               <label className="block text-sm font-medium" htmlFor="explorar-sort">Ordenar<select id="explorar-sort" value={searchParams.get("sort") || "relevance"} onChange={(e) => setParam("sort", e.target.value)} className="mt-1 block h-11 w-full rounded-xl border border-input bg-background px-3 text-sm" aria-label="Ordenar">
                 <option value="relevance">Relevância</option>
@@ -449,7 +449,7 @@ export default function Explore() {
                   <div className="text-sm text-muted-foreground">
                     {query ? `Busca atual: "${query}"` : "Resultados com dados oficiais carregados para descoberta."}
                   </div>
-                  <div className="mt-1 text-lg font-semibold">
+                  <div role="status" aria-live="polite" className="mt-1 text-lg font-semibold">
                     {resultsQuery.isLoading ? "Consultando fontes..." : `${data?.total ?? 0} resultado(s) neste recorte`}
                   </div>
                 </div>
@@ -493,7 +493,7 @@ export default function Explore() {
                 </div>
               ) : resultsQuery.isError ? (
                 <Card className="border-rose-500/30 bg-rose-500/10 p-6">
-                  <div className="text-lg font-semibold text-rose-100">Falha ao carregar a experiência Explorar</div>
+                  <div role="alert" className="text-lg font-semibold text-rose-100">Falha ao carregar a experiência Explorar</div>
                   <p className="mt-2 text-sm text-rose-50/90">{(resultsQuery.error as Error).message}</p>
                 </Card>
               ) : !data?.groups.length ? (
@@ -552,7 +552,7 @@ export default function Explore() {
                 <div className="text-xs uppercase tracking-[0.22em] text-muted-foreground">Temas e filtros úteis</div>
                 <div className="mt-1 text-lg font-semibold">Sugestões derivadas do recorte atual</div>
                 <div className="mt-4 flex flex-wrap gap-2">
-                  {(data?.facets.topics.slice(0, 12) ?? []).map((topic) => (
+                  {(data?.facets?.topics?.slice(0, 12) ?? []).map((topic) => (
                     <button key={topic} type="button" onClick={() => setParam("topic", topic)}
                       className="rounded-full border border-border/70 bg-background/70 px-3 py-1.5 text-sm transition hover:border-primary/40 hover:text-primary">
                       {topic}

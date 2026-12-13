@@ -1,3 +1,4 @@
+import { safeHref } from "@shared/safe-url";
 import { ROTULO_TIPO_FONTE, type DiscursoVotoExibicao, type FonteExibicao } from "./tipos";
 
 const ROTULO_SENTIDO: Record<string, string> = {
@@ -17,7 +18,7 @@ function Fonte({ fonte }: { fonte: FonteExibicao }) {
   return (
     <p className="mt-1 text-xs text-muted-foreground">
       {ROTULO_TIPO_FONTE[fonte.tipo]}:{" "}
-      <a className="text-primary underline" href={fonte.url} target="_blank" rel="noreferrer">
+      <a className="text-primary underline" href={safeHref(fonte.url)} target="_blank" rel="noreferrer">
         {fonte.nome}
       </a>
     </p>

@@ -120,6 +120,7 @@ export async function backfillTseBio(year: number, options: TseBioOptions = {}) 
     if (!entries.length) throw new Error(`Nenhum CSV estadual no consulta_cand_${year}.zip`);
     const records = new Map<string, TseBioFields>();
     for (const entry of entries) {
+      if (entry.header.size > 200 * 1024 * 1024) continue;
       const lines = entry.getData().toString("latin1").split(/\r?\n/).filter(Boolean);
       if (lines.length < 2) continue;
       const header = splitTseCsvLine(lines[0]);

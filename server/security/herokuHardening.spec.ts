@@ -40,7 +40,8 @@ describe("Heroku and security hardening", () => {
       DATABASE_URL: "postgres://user:pass@ec2-host.compute-1.amazonaws.com:5432/dbname",
     });
     expect(cloudProd.connectionString).toContain("ec2-host.compute-1.amazonaws.com");
-    expect(cloudProd.ssl).toEqual({ rejectUnauthorized: false });
+    // Seguro por padrão: certificado verificado sem precisar de flag.
+    expect(cloudProd.ssl).toEqual({ rejectUnauthorized: true });
     expect(cloudProd.max).toBe(10);
 
     const coolifyInternal = resolvePgConnectionConfig({
@@ -53,7 +54,15 @@ describe("Heroku and security hardening", () => {
       NODE_ENV: "production",
       DATABASE_URL: "postgresql://transbrasil:secret@db.interno:5432/transbrasil?sslmode=require",
     });
-    expect(explicitSslMode.ssl).toEqual({ rejectUnauthorized: false });
+    expect(explicitSslMode.ssl).toEqual({ rejectUnauthorized: true });
+
+    // Opt-out explícito continua possível (certificado autoassinado).
+    const selfSigned = resolvePgConnectionConfig({
+      NODE_ENV: "production",
+      DATABASE_URL: "postgresql://transbrasil:secret@ec2-host.compute-1.amazonaws.com:5432/transbrasil",
+      POSTGRES_SSL_REJECT_UNAUTHORIZED: "false",
+    });
+    expect(selfSigned.ssl).toEqual({ rejectUnauthorized: false });
 
     const strictSsl = resolvePgConnectionConfig({
       NODE_ENV: "production",
@@ -66,8 +75,22 @@ describe("Heroku and security hardening", () => {
       NODE_ENV: "development",
       POSTGRES_URL: "postgresql://transbrasil:secret@127.0.0.1:5432/transbrasil",
     });
-    expect(localDev.connectionString).toContain("127.0.0.1");
     expect(localDev.ssl).toBe(false);
+
+    // Sem URL: campos discretos, senha nunca interpolada em connection
+    // string (caractere especial na senha nao quebra nem muda o host).
+    const discrete = resolvePgConnectionConfig({
+      NODE_ENV: "production",
+      POSTGRES_HOST: "postgres",
+      POSTGRES_USER: "transbrasil",
+      POSTGRES_PASSWORD: "s3nha@com:caracteres/especiais",
+      POSTGRES_DB: "transbrasil",
+      POSTGRES_SSL: "false",
+    });
+    expect(discrete.connectionString).toBeUndefined();
+    expect(discrete.host).toBe("postgres");
+    expect(discrete.password).toBe("s3nha@com:caracteres/especiais");
+    expect(discrete.ssl).toBe(false);
   });
 
   it("resolves Heroku REDIS_TLS_URL with TLS socket options", () => {
@@ -78,7 +101,7 @@ describe("Heroku and security hardening", () => {
     expect(tlsOptions).toEqual({
       url: "rediss://:pass@ec2-redis.compute-1.amazonaws.com:12345",
       password: "pass",
-      socket: { tls: true, rejectUnauthorized: false, connectTimeout: 5000 },
+      socket: { tls: true, rejectUnauthorized: true, connectTimeout: 5000 },
     });
 
     const plainOptions = resolveRedisClientOptions({

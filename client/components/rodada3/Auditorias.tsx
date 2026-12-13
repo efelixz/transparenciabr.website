@@ -4,6 +4,7 @@
  * neutro vem do servidor (rotuloPublico). Auditoria não é condenação.
  * Ligação: GET /api/rodada3/auditorias?orgao=
  */
+import { safeHref } from "@shared/safe-url";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EstadoCarregando, LinhaFonte, formatarData, type FonteOficial } from "./comum";
 
@@ -74,7 +75,7 @@ export default function Auditorias({
                   {a.contraditorio.url && (
                     <>
                       {" "}
-                      <a className="underline" href={a.contraditorio.url} target="_blank" rel="noreferrer">
+                      <a className="underline" href={safeHref(a.contraditorio.url)} target="_blank" rel="noreferrer">
                         ler manifestação
                       </a>
                     </>
@@ -83,7 +84,7 @@ export default function Auditorias({
                 {a.documentoPrimario && (
                   <p className="mt-1">
                     Documento primário:{" "}
-                    <a className="underline" href={a.documentoPrimario.url} target="_blank" rel="noreferrer">
+                    <a className="underline" href={safeHref(a.documentoPrimario.url)} target="_blank" rel="noreferrer">
                       {a.documentoPrimario.titulo}
                     </a>{" "}
                     ({formatarData(a.documentoPrimario.data)})

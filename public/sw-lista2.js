@@ -33,7 +33,11 @@ function respostaCacheavel(resposta) {
   if (!resposta || resposta.status !== 200 || resposta.type !== "basic") return false;
   if (resposta.headers.get("set-cookie")) return false;
   var cc = (resposta.headers.get("cache-control") || "").toLowerCase();
-  return cc.indexOf("no-store") === -1 && cc.indexOf("private") === -1;
+  if (cc.indexOf("no-store") !== -1 || cc.indexOf("private") !== -1 || cc.indexOf("no-cache") !== -1) {
+    return false;
+  }
+  var vary = (resposta.headers.get("vary") || "").toLowerCase();
+  return vary.indexOf("*") === -1 && vary.indexOf("cookie") === -1 && vary.indexOf("authorization") === -1;
 }
 
 self.addEventListener("install", function (event) {

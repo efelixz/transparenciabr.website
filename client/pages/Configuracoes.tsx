@@ -107,7 +107,7 @@ export default function Configuracoes() {
     <div className="min-h-screen bg-background text-foreground">
       <Header />
 
-      <main className="mx-auto max-w-5xl px-4 pb-12 pt-24 md:px-6 md:pt-28">
+      <main id="main-content" className="mx-auto max-w-5xl px-4 pb-12 pt-24 md:px-6 md:pt-28">
         <section className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="text-3xl font-bold tracking-tight">Configurações</h1>
@@ -119,7 +119,7 @@ export default function Configuracoes() {
         </section>
 
         {error ? (
-          <div className="mb-4 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-sm text-destructive">
+          <div role="alert" className="mb-4 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-sm text-destructive">
             {error}
           </div>
         ) : null}

@@ -1,3 +1,4 @@
+import { safeHref } from "@shared/safe-url";
 import { LOCALIDADE_PILOTO } from "@/lib/localidade";
 import { prepararMunicipio, type CargoMunicipalExibicao, type DadosMunicipio } from "./municipioModelo";
 import { ROTULO_TIPO_FONTE } from "@/components/rodada2/tipos";
@@ -14,7 +15,7 @@ function LinhaCargo({ cargo }: { cargo: CargoMunicipalExibicao }) {
       {cargo.mandatoInicio ? ` · mandato desde ${cargo.mandatoInicio}` : ""}
       <span className="block text-xs text-muted-foreground">
         {ROTULO_TIPO_FONTE[cargo.fonte.tipo]}:{" "}
-        <a className="text-primary underline" href={cargo.fonte.url} target="_blank" rel="noreferrer">
+        <a className="text-primary underline" href={safeHref(cargo.fonte.url)} target="_blank" rel="noreferrer">
           {cargo.fonte.nome}
         </a>
       </span>
@@ -101,7 +102,7 @@ export function MunicipioView({ dados }: { dados: DadosMunicipio }) {
                 )}
                 <span className="block text-xs text-muted-foreground">
                   {ROTULO_TIPO_FONTE[contrato.fonte.tipo]}:{" "}
-                  <a className="text-primary underline" href={contrato.fonte.url} target="_blank" rel="noreferrer">
+                  <a className="text-primary underline" href={safeHref(contrato.fonte.url)} target="_blank" rel="noreferrer">
                     {contrato.fonte.nome}
                   </a>
                 </span>
@@ -128,7 +129,7 @@ export function MunicipioView({ dados }: { dados: DadosMunicipio }) {
                 {indicador.ano ? ` · ${indicador.ano}` : " · ano não informado"}
                 <span className="block text-xs text-muted-foreground">
                   {ROTULO_TIPO_FONTE[indicador.fonte.tipo]}:{" "}
-                  <a className="text-primary underline" href={indicador.fonte.url} target="_blank" rel="noreferrer">
+                  <a className="text-primary underline" href={safeHref(indicador.fonte.url)} target="_blank" rel="noreferrer">
                     {indicador.fonte.nome}
                   </a>
                 </span>

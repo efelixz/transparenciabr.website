@@ -1,3 +1,4 @@
+import { safeHref } from "@shared/safe-url";
 /** Lista 3 · Rodada 3 · Item 12 — Calendário eleitoral (só TSE/TRE). */
 export interface EventoEleitoralDados {
   id: string;
@@ -38,7 +39,7 @@ export function CalendarioEleitoral({ dados }: { dados: CalendarioEleitoralDados
               ) : null}
               <p className="text-xs text-muted-foreground">
                 Fonte oficial:{" "}
-                <a className="text-primary underline" href={evento.fonte.url} target="_blank" rel="noreferrer">
+                <a className="text-primary underline" href={safeHref(evento.fonte.url)} target="_blank" rel="noreferrer">
                   {evento.fonte.nome}
                 </a>
               </p>

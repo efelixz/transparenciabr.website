@@ -3,6 +3,7 @@
  * Cascata progressiva de busca: banco local -> aliases -> fuzzy -> oficiais -> web -> scraping -> semântica
  */
 
+import { escapeLikePattern } from "../security/sqlLike";
 import axios from "axios";
 import { createHash } from "crypto";
 import { getPgPool } from "../postgres/client";
@@ -178,11 +179,11 @@ export const AliasStrategy: FieldResolutionStrategy = {
               `
                 SELECT DISTINCT ${field} as value
                 FROM politicians
-                WHERE display_name ILIKE $1
+                WHERE display_name ILIKE $1 ESCAPE '\\'
                   AND ${field} IS NOT NULL
                 LIMIT 1
               `,
-              [`%${variation}%`],
+              [`%${escapeLikePattern(variation)}%`],
             );
 
             const value = result.rows[0]?.value;

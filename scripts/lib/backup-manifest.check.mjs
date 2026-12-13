@@ -85,6 +85,19 @@ assert.ok(restoreGuard({ target: "production", confirm: "restaurar-staging", dat
 assert.ok(restoreGuard({ target: "staging", confirm: "", databaseName: "transbrasil_staging" }).length > 0);
 assert.ok(restoreGuard({ target: "staging", confirm: "restaurar-staging", databaseName: "transbrasil_prod" }).length > 0);
 assert.ok(restoreGuard({ target: "staging", confirm: "restaurar-staging", databaseName: "" }).length > 0);
+// Banco de produção chama-se "transbrasil": remoto sem marca de staging recusa.
+assert.ok(restoreGuard({ target: "staging", confirm: "restaurar-staging", databaseName: "transbrasil", hostname: "db.exemplo.com" }).length > 0);
+// Loopback (restore local de teste) e host de staging são aceitos.
+assert.deepEqual(
+  restoreGuard({ target: "staging", confirm: "restaurar-staging", databaseName: "transbrasil", hostname: "127.0.0.1" }),
+  [],
+);
+assert.deepEqual(
+  restoreGuard({ target: "staging", confirm: "restaurar-staging", databaseName: "transbrasil", hostname: "staging.exemplo.com" }),
+  [],
+);
+// Mesmo host/banco da produção configurada recusa mesmo com nome staging.
+assert.ok(restoreGuard({ target: "staging", confirm: "restaurar-staging", databaseName: "transbrasil_staging", hostname: "db.exemplo.com", sameAsProduction: true }).length > 0);
 
 // Retenção: mantém os mais recentes, ignora arquivo estranho.
 const names = [

@@ -1,3 +1,4 @@
+import { safeHref } from "@shared/safe-url";
 import { useMemo, useState } from "react";
 import {
   TIMELINE_KIND_LABEL,
@@ -53,7 +54,7 @@ function EventItem({ event }: { event: TimelineEvent }) {
         Fonte:{" "}
         {event.source.url ? (
           <a
-            href={event.source.url}
+            href={safeHref(event.source.url)}
             target="_blank"
             rel="noreferrer"
             className={`inline-flex min-h-11 items-center rounded-md text-primary underline ${FOCUS_VISIBLE_CLASS}`}

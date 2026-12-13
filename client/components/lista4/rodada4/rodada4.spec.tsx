@@ -63,6 +63,8 @@ describe("18 exportar ficha (cliente)", () => {
     expect(csv).toContain("'=1+1");
     expect(csv).toContain("Data de coleta: 2026-12-13");
     expect(() => gerarCsvLocal({ titulo: "F", colunas: ["A"], linhas: [], fonte: { nome: "x", url: "https://exemplo.com/", coletadoEm: "2026-12-13" } })).toThrow();
+    expect(() => gerarCsvLocal({ titulo: "F", colunas: ["cpf"], linhas: [["123"]], fonte })).toThrow(/sensível/);
+    expect(gerarCsvLocal({ titulo: "F", colunas: ["obs"], linhas: [["doc 123.456.789-09"]], fonte })).not.toContain("123.456.789-09");
   });
 });
 

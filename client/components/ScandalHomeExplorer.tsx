@@ -539,7 +539,7 @@ function CaseCard({
         </Button>
       </div>
 
-      <div className="mt-4 flex flex-wrap gap-2 text-[11px] text-muted-foreground">
+      <div className="mt-4 flex flex-wrap gap-2 text-xs text-muted-foreground">
         {caseItem.orgaosEnvolvidos.slice(0, 3).map((orgao) => (
           <span key={orgao} className="rounded-full border border-border/50 bg-secondary/20 px-2.5 py-1">
             {orgao}

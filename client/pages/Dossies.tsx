@@ -78,7 +78,7 @@ export default function Dossies() {
   if (forbidden) {
     return (
       <div className="min-h-screen bg-background text-foreground"><Header />
-        <main className="mx-auto max-w-3xl px-4 pb-16 pt-28"><Card className="p-8">Esta área é restrita a administradores. Entre com uma conta administrativa.</Card></main>
+        <main id="main-content" className="mx-auto max-w-3xl px-4 pb-16 pt-28"><Card className="p-8">Esta área é restrita a administradores. Entre com uma conta administrativa.</Card></main>
       </div>
     );
   }

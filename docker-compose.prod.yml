@@ -64,11 +64,18 @@ services:
       PORT: "3000"
       DB_PROVIDER: postgres
       RUN_MIGRATIONS_ON_START: "true"
-      POSTGRES_URL: postgresql://${POSTGRES_USER:-transbrasil}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-transbrasil}
+      # Campos discretos: senha nunca interpolada em URL (caractere especial
+      # como @, : ou / quebraria a connection string).
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: ${POSTGRES_USER:-transbrasil}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD forte fora do repositório}
+      POSTGRES_DB: ${POSTGRES_DB:-transbrasil}
       POSTGRES_SSL: "false"
       POSTGRES_POOL_MAX: "10"
       REDIS_ENABLED: "true"
-      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+      REDIS_URL: redis://redis:6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Defina REDIS_PASSWORD forte fora do repositório}
       CORS_ORIGINS: ${CORS_ORIGINS:?Defina CORS_ORIGINS com a URL HTTPS do site}
       CPF_HASH_SECRET: ${CPF_HASH_SECRET:?Defina CPF_HASH_SECRET}
       ENABLE_DEMO_DATA: "false"
@@ -119,11 +126,18 @@ services:
       NODE_ENV: production
       TZ: America/Sao_Paulo
       DB_PROVIDER: postgres
-      POSTGRES_URL: postgresql://${POSTGRES_USER:-transbrasil}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-transbrasil}
+      # Campos discretos: senha nunca interpolada em URL (caractere especial
+      # como @, : ou / quebraria a connection string).
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: ${POSTGRES_USER:-transbrasil}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD forte fora do repositório}
+      POSTGRES_DB: ${POSTGRES_DB:-transbrasil}
       POSTGRES_SSL: "false"
       POSTGRES_POOL_MAX: "5"
       REDIS_ENABLED: "true"
-      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+      REDIS_URL: redis://redis:6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Defina REDIS_PASSWORD forte fora do repositório}
       CPF_HASH_SECRET: ${CPF_HASH_SECRET:?Defina CPF_HASH_SECRET}
       AUTO_SYNC_ENABLED: ${AUTO_SYNC_ENABLED:-true}
       AUTO_SYNC_BOOTSTRAP_ON_EMPTY: ${AUTO_SYNC_BOOTSTRAP_ON_EMPTY:-true}

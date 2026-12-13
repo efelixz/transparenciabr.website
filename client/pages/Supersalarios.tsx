@@ -1,3 +1,4 @@
+import { safeHref } from "@shared/safe-url";
 import { useEffect, useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import Header from "@/components/Header";
@@ -97,7 +98,7 @@ export default function Supersalarios() {
                   <p>Indenizações: <span className="text-foreground">{money(item.indemnityCents)}</span></p>
                   <p>Total considerado: <span className="text-foreground">{money(item.evaluation.totalCents)}</span></p>
                 </div>
-                <a className="mt-4 inline-block text-sm text-primary hover:underline" href={item.sourceUrl} target="_blank" rel="noreferrer">Ver fonte oficial</a>
+                <a className="mt-4 inline-block text-sm text-primary hover:underline" href={safeHref(item.sourceUrl)} target="_blank" rel="noreferrer">Ver fonte oficial</a>
               </Card>
             ))}
           </div>

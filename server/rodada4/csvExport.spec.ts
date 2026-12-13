@@ -29,6 +29,19 @@ describe("export CSV seguro", () => {
     expect(result.csv).toContain("***.***.***-**");
   });
 
+  it("neutraliza fórmula após quebra de linha/BOM e mascara CPF embutido", () => {
+    expect(escapeCsvCell("\n=cmd|calc")).toContain("'\n=cmd");
+    expect(escapeCsvCell("\uFEFF@SUM(A1)")).toContain("'\uFEFF@SUM");
+    expect(escapeCsvCell("doc 123.456.789-09 fim")).toBe("doc ***.***.***-** fim");
+  });
+
+  it("remove colunas pessoais (email, rg, nascimento) do export público", () => {
+    const result = rowsToCsv([{ nome: "a", email: "x@y.z", rg: "1", data_nascimento: "2000-01-01", telefone: "9" }]);
+    expect(result.columns).toEqual(["nome"]);
+    expect(result.csv).not.toContain("x@y.z");
+    expect(result.csv).not.toContain("2000-01-01");
+  });
+
   it("nulo vira vazio e data vira ISO", () => {
     expect(escapeCsvCell(null)).toBe("");
     expect(escapeCsvCell(new Date("2025-01-02T03:04:05Z"))).toBe("2025-01-02T03:04:05.000Z");

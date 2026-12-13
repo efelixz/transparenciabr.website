@@ -4,6 +4,7 @@
  * o texto da UI diz que nenhum e-mail/push é enviado. Quem chama a API é a
  * página (POST/DELETE /api/rodada3/alertas/*); aqui só apresentação/ações.
  */
+import { safeHref } from "@shared/safe-url";
 import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -137,7 +138,7 @@ export default function Alertas({
                   {notificacoes.map((n) => (
                     <li key={n.id} className={n.status === "lida" ? "text-muted-foreground" : ""}>
                       {n.href ? (
-                        <a className="underline" href={n.href}>
+                        <a className="underline" href={safeHref(n.href)}>
                           {n.titulo}
                         </a>
                       ) : (

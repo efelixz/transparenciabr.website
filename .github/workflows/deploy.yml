@@ -6,6 +6,9 @@ name: Deploy
 #   COOLIFY_TOKEN       - token de API do Coolify (nunca commitar o valor)
 # Sem os secrets, o job falha com mensagem clara e nada e publicado.
 
+# Sem checkout: o job só chama o webhook; nenhum acesso ao repositório.
+permissions: {}
+
 on:
   workflow_run:
     workflows: [CI]

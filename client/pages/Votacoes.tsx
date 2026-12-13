@@ -1,3 +1,4 @@
+import { safeHref } from "@shared/safe-url";
 import {formatDateBR, formatDateTimeBR, labelCasa } from "@/lib/format";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -408,7 +409,7 @@ export default function Votacoes() {
                         </div>
                         {event.linksOficiais[0] ? (
                           <a
-                            href={event.linksOficiais[0].url}
+                            href={safeHref(event.linksOficiais[0].url)}
                             target="_blank"
                             rel="noreferrer"
                             className="mt-3 inline-flex text-sm font-medium text-primary hover:underline"

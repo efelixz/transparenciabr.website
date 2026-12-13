@@ -63,4 +63,29 @@ describe("correção cidadã com prova", () => {
     expect(accepted.request.trail[accepted.request.trail.length - 1]?.detail).toContain("não publica sozinho");
     expect((await decideCorrection(store, id, "rejeitada", "tarde", NOW + 2)).ok).toBe(false);
   });
+
+  it("JSON com tipo errado não derruba a validação (sem TypeError/500)", () => {
+    const malicioso = { pageUrl: 123, fieldDescription: { x: 1 }, proposedValue: ["y"], evidenceUrl: null, relationship: "cidadao" } as never;
+    expect(validateCorrection(malicioso, NOW).ok).toBe(false);
+    expect(validateCorrection(null as never, NOW).ok).toBe(false);
+  });
+
+  it("recusa página //host disfarçada e prova com credenciais embutidas", () => {
+    expect(validateCorrection({ ...valid, pageUrl: "//evil.example/x" }, NOW).ok).toBe(false);
+    expect(validateCorrection({ ...valid, pageUrl: "/\\evil.example" }, NOW).ok).toBe(false);
+    expect(validateCorrection({ ...valid, evidenceUrl: "https://user:pass@tse.jus.br/" }, NOW).ok).toBe(false);
+  });
+
+  it("campo extra do JSON não entra no registro (mass assignment/prototype)", async () => {
+    const store = new InMemoryCorrectionStore();
+    const payload = JSON.parse(JSON.stringify({ ...valid, status: "aceita", trail: [], admin: true }));
+    payload["__proto__"] = { poluido: true };
+    const result = await submitCorrection(store, new SlidingWindowRateLimiter(), "k", payload, NOW);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.request.status).toBe("pendente");
+    expect(result.request.trail).toHaveLength(1);
+    expect((result.request as unknown as Record<string, unknown>).admin).toBeUndefined();
+    expect(({} as Record<string, unknown>).poluido).toBeUndefined();
+  });
 });

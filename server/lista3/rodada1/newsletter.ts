@@ -4,7 +4,7 @@ import {
   type ConteudoAprovado,
   type ConteudoEntrada,
 } from "./conteudo";
-import { dataIsoValida, escaparXml, normalizarTexto, slug, type Envelope } from "./tipos";
+import { dataIsoValida, escaparXml, fonteHttpsUrl, normalizarTexto, slug, type Envelope } from "./tipos";
 
 /**
  * Item 1 — Newsletter da cidade.
@@ -207,7 +207,8 @@ export function gerarEdicaoNewsletter(
       .map(
         (i) =>
           `<article><h2>${escaparXml(i.titulo)}</h2><p>${escaparXml(i.resumo)}</p>` +
-          `<p>Fonte: <a href="${escaparXml(i.fonteUrl)}">${escaparXml(i.fonteNome)}</a></p></article>`,
+          // href só https validado: escaparXml não neutraliza javascript:
+          `<p>Fonte: <a href="${escaparXml(fonteHttpsUrl(i.fonteUrl) ?? "#")}">${escaparXml(i.fonteNome)}</a></p></article>`,
       )
       .join("") +
     `<p>Você recebe porque deu opt-in explícito. Para descadastrar, use o link de descadastro da edição.</p>`;

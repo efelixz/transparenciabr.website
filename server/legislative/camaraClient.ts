@@ -7,10 +7,22 @@ const DEFAULT_HEADERS = {
 };
 
 async function get<T>(path: string, params?: Record<string, string | number | undefined | null>) {
+  // Host é fixo; o teto e o redirect preso ao mesmo host evitam que uma
+  // resposta/redirect anômalo da fonte vire download sem limite ou SSRF.
   const response = await axios.get<T>(`${CAMARA_API}${path}`, {
     params,
     timeout: 25000,
     headers: DEFAULT_HEADERS,
+    maxContentLength: 10 * 1024 * 1024,
+    maxBodyLength: 10 * 1024 * 1024,
+    maxRedirects: 3,
+    proxy: false,
+    beforeRedirect: (options: { href?: string }) => {
+      const target = options.href ? new URL(options.href) : null;
+      if (!target || target.protocol !== "https:" || target.hostname !== "dadosabertos.camara.leg.br") {
+        throw new Error("Redirect da Câmara fora do host oficial.");
+      }
+    },
   });
   return response.data;
 }

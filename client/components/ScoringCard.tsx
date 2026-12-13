@@ -3,6 +3,7 @@
  * Integridade é lista factual fora da nota; comportamento é indicador à parte.
  */
 
+import { safeHref } from "@shared/safe-url";
 import { formatDateTimeBR } from "@/lib/format";
 import {
   SCORE_CAPS,
@@ -429,7 +430,7 @@ export const ScoringCard: React.FC<ScoringCardProps> = ({ slug, onRefresh }) => 
                   {" · status processual: "}{record.procedural_status ?? "não classificado na coleta"}
                   {" · fonte: "}
                   {record.source_url ? (
-                    <a className="underline" href={record.source_url} target="_blank" rel="noreferrer">
+                    <a className="underline" href={safeHref(record.source_url)} target="_blank" rel="noreferrer">
                       {record.source_name ?? record.source_url}
                     </a>
                   ) : (
@@ -463,7 +464,7 @@ export const ScoringCard: React.FC<ScoringCardProps> = ({ slug, onRefresh }) => 
                   {" · período: "}{indicator.reference_period ?? "não informado na coleta"}
                   {" · fonte: "}
                   {indicator.source_url ? (
-                    <a className="underline" href={indicator.source_url} target="_blank" rel="noreferrer">
+                    <a className="underline" href={safeHref(indicator.source_url)} target="_blank" rel="noreferrer">
                       {indicator.source_name ?? indicator.source_url}
                     </a>
                   ) : (

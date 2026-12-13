@@ -4,23 +4,30 @@
  * rota), servidor (sitemap.xml/robots.txt) e testes leem daqui, para a
  * lista de rotas não divergir entre App.tsx, sitemap e robots.
  *
- * Honestidade: nenhum rating/avaliação é emitido (não existe), nenhuma
+ * Honestidade: nenhum rating/avaliação é emitido (não existe) e nenhuma
  * data de atualização é inventada para página estática (lastmod só em
- * post publicado, com a data real do post) e a imagem OG é o asset já
- * existente no repo (`public/icon-512.png`, quadrado 512×512) — não há
- * imagem 1200×630 no repo; essa é uma lacuna registrada, não preenchida
- * com arte inventada.
+ * post publicado, com a data real do post).
+ *
+ * Check-up SEO/AEO 2026-12-13 (docs/CHECKUP_SEO.md): imagem OG 1200×630
+ * gerada do logotipo do repo (scripts/gerar-og-image.py), títulos com a
+ * intenção real de cada rota, BreadcrumbList, SearchAction apontando
+ * para a busca real (/explorar?q=) e builders de título/descrição por
+ * entidade (político, votação, município, caso) para as páginas
+ * dinâmicas deixarem de compartilhar um título genérico.
  */
 
 export const SITE_NAME = "TransparênciaBR";
 export const SITE_URL_PADRAO = "https://transparenciabr.website";
 export const SITE_DESCRICAO =
-  "TransparênciaBR — plataforma de transparência política e econômica. Acompanhe votações da Câmara e do Senado, fichas de políticos, indicadores econômicos e casos em monitoramento, com fontes oficiais verificáveis.";
-/** Asset existente no repo. Lacuna: não é 1200×630 (é quadrado 512×512). */
-export const OG_IMAGEM_CAMINHO = "/icon-512.png";
-export const OG_IMAGEM_LARGURA = 512;
-export const OG_IMAGEM_ALTURA = 512;
-export const OG_IMAGEM_ALT = "Logotipo do TransparênciaBR";
+  "Acompanhe votações da Câmara e do Senado, fichas de políticos, contratos públicos e indicadores econômicos, com fontes oficiais verificáveis.";
+/** Imagem social 1200×630 (public/og-image.png, gerada do logotipo). */
+export const OG_IMAGEM_CAMINHO = "/og-image.png";
+export const OG_IMAGEM_LARGURA = 1200;
+export const OG_IMAGEM_ALTURA = 630;
+export const OG_IMAGEM_ALT =
+  "TransparênciaBR — quem decide, como vota e quanto custa. Dados públicos oficiais, com fonte e data.";
+/** Logotipo quadrado, usado como logo no schema Organization. */
+export const LOGO_CAMINHO = "/icon-512.png";
 
 export interface RotaPublicaSeo {
   path: string;
@@ -32,24 +39,24 @@ export interface RotaPublicaSeo {
 
 /** Rotas públicas indexáveis — espelha as rotas públicas de client/App.tsx. */
 export const ROTAS_PUBLICAS: readonly RotaPublicaSeo[] = [
-  { path: "/", titulo: "TransparênciaBR — Inteligência de Dados & Transparência", descricao: SITE_DESCRICAO, prioridade: 1 },
-  { path: "/explorar", titulo: "Explorar — TransparênciaBR", descricao: "Busque políticos, votações, contratos e indicadores públicos com fonte oficial identificada.", prioridade: 0.8 },
-  { path: "/politicos", titulo: "Políticos — TransparênciaBR", descricao: "Fichas de deputados, senadores e demais agentes públicos com cargo, partido, votos e gastos, sempre com a fonte de cada dado.", prioridade: 0.9 },
-  { path: "/votacoes", titulo: "Votações — TransparênciaBR", descricao: "Votações da Câmara e do Senado: pauta, resultado e como cada parlamentar votou, a partir dos dados abertos das duas casas.", prioridade: 0.9 },
-  { path: "/radar-regional", titulo: "Radar regional — TransparênciaBR", descricao: "Indicadores e dados públicos por estado e município, com fonte, período e limitações de cada série.", prioridade: 0.7 },
-  { path: "/verificador", titulo: "Verificador — TransparênciaBR", descricao: "Busca determinística em fontes oficiais para conferir proposições e afirmações. Sem IA: o resultado mostra onde foi procurado.", prioridade: 0.7 },
-  { path: "/economia", titulo: "Economia — TransparênciaBR", descricao: "Indicadores econômicos oficiais (Banco Central e IBGE) com série, data e fonte de cada número.", prioridade: 0.8 },
-  { path: "/contratos", titulo: "Contratos públicos — TransparênciaBR", descricao: "Contratos e compras públicas do PNCP com órgão, fornecedor, valor e período. Contrato não é irregularidade.", prioridade: 0.8 },
-  { path: "/supersalarios", titulo: "Supersalários — TransparênciaBR", descricao: "Remunerações acima do teto constitucional a partir de dados oficiais de folha, com período e fonte.", prioridade: 0.6 },
-  { path: "/simulador", titulo: "Simulador — TransparênciaBR", descricao: "Simulações rotuladas como simulação, com premissas visíveis. Resultado de simulação não é previsão nem dado oficial.", prioridade: 0.5 },
-  { path: "/escandalos", titulo: "Casos e dossiês — TransparênciaBR", descricao: "Casos em monitoramento e dossiês com documento vinculado. Monitoramento não é acusação; investigação não é condenação.", prioridade: 0.8 },
-  { path: "/jovem-cidadao", titulo: "Jovem cidadão — TransparênciaBR", descricao: "Transparência pública em linguagem simples para quem está começando a acompanhar política e dinheiro público.", prioridade: 0.6 },
-  { path: "/blog", titulo: "Blog — TransparênciaBR", descricao: "Notícias coletadas de fontes identificadas, com resumo automático rotulado e revisão editorial antes de publicar.", prioridade: 0.7 },
-  { path: "/como-trabalhamos", titulo: "Como trabalhamos — TransparênciaBR", descricao: "Metodologia, fontes oficiais, gate editorial, correções e contato do TransparênciaBR em linguagem simples.", prioridade: 0.6 },
-  { path: "/cobertura", titulo: "Status de cobertura — TransparênciaBR", descricao: "O que está integrado, o que é código local ainda não publicado e o que é lacuna, módulo a módulo, com a data da última verificação.", prioridade: 0.6 },
-  { path: "/correcao", titulo: "Correção e contestação — TransparênciaBR", descricao: "Como pedir correção ou contestar um dado do TransparênciaBR, com documento ou fonte oficial.", prioridade: 0.5 },
-  { path: "/termos", titulo: "Termos de uso — TransparênciaBR", descricao: "Termos de uso da plataforma TransparênciaBR.", prioridade: 0.3 },
-  { path: "/privacidade", titulo: "Privacidade — TransparênciaBR", descricao: "Política de privacidade e direitos previstos na LGPD na plataforma TransparênciaBR.", prioridade: 0.3 },
+  { path: "/", titulo: "TransparênciaBR — Quem decide, como vota e quanto custa", descricao: SITE_DESCRICAO, prioridade: 1 },
+  { path: "/explorar", titulo: "Explorar políticos, votações e contratos — TransparênciaBR", descricao: "Busque políticos, votações, contratos e indicadores públicos em um só lugar, sempre com a fonte oficial de cada dado identificada.", prioridade: 0.8 },
+  { path: "/politicos", titulo: "Políticos: ficha, votos e gastos — TransparênciaBR", descricao: "Fichas de deputados, senadores e demais agentes públicos com cargo, partido, votos e gastos, sempre com a fonte de cada dado.", prioridade: 0.9 },
+  { path: "/votacoes", titulo: "Votações da Câmara e do Senado — TransparênciaBR", descricao: "Votações da Câmara e do Senado: pauta, resultado e como cada parlamentar votou, a partir dos dados abertos das duas casas.", prioridade: 0.9 },
+  { path: "/radar-regional", titulo: "Radar regional: dados por estado e cidade — TransparênciaBR", descricao: "Indicadores e dados públicos por estado e município, com fonte, período e limitações de cada série.", prioridade: 0.7 },
+  { path: "/verificador", titulo: "Verificador em fontes oficiais — TransparênciaBR", descricao: "Busca determinística em fontes oficiais para conferir proposições e afirmações. Sem IA: o resultado mostra onde foi procurado.", prioridade: 0.7 },
+  { path: "/economia", titulo: "Economia: indicadores do BC e do IBGE — TransparênciaBR", descricao: "Indicadores econômicos oficiais (Banco Central e IBGE) com série, data e fonte de cada número.", prioridade: 0.8 },
+  { path: "/contratos", titulo: "Contratos públicos do PNCP — TransparênciaBR", descricao: "Contratos e compras públicas do PNCP com órgão, fornecedor, valor e período. Contrato não é irregularidade.", prioridade: 0.8 },
+  { path: "/supersalarios", titulo: "Supersalários e o teto constitucional — TransparênciaBR", descricao: "Remunerações acima do teto constitucional a partir de dados oficiais de folha, com período e fonte.", prioridade: 0.6 },
+  { path: "/simulador", titulo: "Simulador com premissas visíveis — TransparênciaBR", descricao: "Simulações rotuladas como simulação, com premissas visíveis. Resultado de simulação não é previsão nem dado oficial.", prioridade: 0.5 },
+  { path: "/escandalos", titulo: "Casos e dossiês em monitoramento — TransparênciaBR", descricao: "Casos em monitoramento e dossiês com documento vinculado. Monitoramento não é acusação; investigação não é condenação.", prioridade: 0.8 },
+  { path: "/jovem-cidadao", titulo: "Jovem cidadão, em linguagem simples — TransparênciaBR", descricao: "Transparência pública em linguagem simples para quem está começando a acompanhar política e dinheiro público.", prioridade: 0.6 },
+  { path: "/blog", titulo: "Blog com fonte e revisão editorial — TransparênciaBR", descricao: "Notícias coletadas de fontes identificadas, com resumo automático rotulado como automático e revisão editorial registrada antes de publicar.", prioridade: 0.7 },
+  { path: "/como-trabalhamos", titulo: "Como trabalhamos: fontes e metodologia — TransparênciaBR", descricao: "Metodologia, fontes oficiais, gate editorial, correções e contato do TransparênciaBR em linguagem simples.", prioridade: 0.6 },
+  { path: "/cobertura", titulo: "Status de cobertura dos dados — TransparênciaBR", descricao: "O que está integrado, o que é código local ainda não publicado e o que é lacuna, módulo a módulo, com a data da última verificação.", prioridade: 0.6 },
+  { path: "/correcao", titulo: "Correção e contestação de dados — TransparênciaBR", descricao: "Como pedir correção ou contestar um dado do TransparênciaBR, com documento ou fonte oficial.", prioridade: 0.5 },
+  { path: "/termos", titulo: "Termos de uso — TransparênciaBR", descricao: "Termos de uso da plataforma TransparênciaBR: regras de uso, conta, conteúdo publicado e o canal de contato oficial do site.", prioridade: 0.3 },
+  { path: "/privacidade", titulo: "Privacidade e LGPD — TransparênciaBR", descricao: "Política de privacidade do TransparênciaBR: quais dados são tratados, direitos do titular previstos na LGPD e como exercê-los.", prioridade: 0.3 },
 ];
 
 /**
@@ -133,20 +140,50 @@ export interface PostParaSitemap {
   updatedAt?: string | null;
 }
 
+export interface UrlExtraSitemap {
+  /** Caminho público (ex.: "/politicos/123"); admin/API/conta são recusados. */
+  caminho: string;
+  /** Só data real de atualização do registro; nunca inventar. */
+  lastmod?: string | null;
+  prioridade?: number;
+}
+
 /**
- * Sitemap completo: todas as rotas públicas + posts do blog publicados.
- * Rascunho/em revisão nunca entra; lastmod só com data real do post.
+ * Sitemap completo: todas as rotas públicas + posts do blog publicados
+ * + URLs dinâmicas que o chamador fornecer (fichas, votações, municípios).
+ * Rascunho/em revisão nunca entra; lastmod só com data real. Hoje o
+ * servidor só passa posts (limite de 100 em server/blog/routes.ts) —
+ * entidades dinâmicas dependem de consulta à base, ver CHECKUP_SEO.md.
  */
-export function montarSitemapXml(posts: readonly PostParaSitemap[], siteUrl: string = SITE_URL_PADRAO): string {
+export function montarSitemapXml(
+  posts: readonly PostParaSitemap[],
+  siteUrl: string = SITE_URL_PADRAO,
+  extras: readonly UrlExtraSitemap[] = [],
+): string {
   const entradas: Array<{ loc: string; lastmod?: string; prioridade: number }> = ROTAS_PUBLICAS.map((r) => ({
     loc: urlCanonica(r.path, siteUrl),
     prioridade: r.prioridade,
   }));
+  const vistos = new Set(entradas.map((e) => e.loc));
+  const adicionar = (loc: string, lastmod: string | undefined, prioridade: number) => {
+    if (vistos.has(loc)) return;
+    vistos.add(loc);
+    entradas.push({ loc, lastmod, prioridade });
+  };
   for (const post of posts) {
     if (post.status !== "publicado" || !post.slug) continue;
     const dataReal = post.updatedAt || post.publishedAt;
     const lastmod = dataReal && !Number.isNaN(Date.parse(dataReal)) ? new Date(dataReal).toISOString().slice(0, 10) : undefined;
-    entradas.push({ loc: urlCanonica(`/blog/${post.slug}`, siteUrl), lastmod, prioridade: 0.6 });
+    adicionar(urlCanonica(`/blog/${post.slug}`, siteUrl), lastmod, 0.6);
+  }
+  for (const extra of extras) {
+    const caminho = normalizarCaminho(extra.caminho);
+    if (!resolverSeo(caminho).indexavel || caminho.startsWith("/api/")) continue;
+    const lastmod =
+      extra.lastmod && !Number.isNaN(Date.parse(extra.lastmod))
+        ? new Date(extra.lastmod).toISOString().slice(0, 10)
+        : undefined;
+    adicionar(urlCanonica(caminho, siteUrl), lastmod, extra.prioridade ?? 0.6);
   }
   const urls = entradas
     .map((e) => `  <url><loc>${xmlEscape(e.loc)}</loc>${e.lastmod ? `<lastmod>${e.lastmod}</lastmod>` : ""}<priority>${e.prioridade.toFixed(1)}</priority></url>`)
@@ -163,6 +200,7 @@ export function montarRobotsTxt(siteUrl: string = SITE_URL_PADRAO): string {
   const bloqueios = [...ROTAS_NAO_INDEXAVEIS, "/api/"].map((r) => `Disallow: ${r}`).join("\n");
   return [
     "# TransparênciaBR — conteúdo público liberado; conta, admin e API fora dos buscadores.",
+    "# Resumo factual para assistentes de IA: /llms.txt",
     "User-agent: *",
     "Allow: /",
     "Allow: /api/publico/",
@@ -184,7 +222,7 @@ export function organizacaoJsonLd(siteUrl: string = SITE_URL_PADRAO): Record<str
     "@type": "Organization",
     name: SITE_NAME,
     url: urlCanonica("/", siteUrl),
-    logo: urlCanonica(OG_IMAGEM_CAMINHO, siteUrl),
+    logo: urlCanonica(LOGO_CAMINHO, siteUrl),
     description: SITE_DESCRICAO,
   };
 }
@@ -197,6 +235,111 @@ export function websiteJsonLd(siteUrl: string = SITE_URL_PADRAO): Record<string,
     url: urlCanonica("/", siteUrl),
     inLanguage: "pt-BR",
     publisher: { "@type": "Organization", name: SITE_NAME, url: urlCanonica("/", siteUrl) },
+    // Busca real do site: /explorar lê o parâmetro q (client/pages/Explore.tsx).
+    potentialAction: {
+      "@type": "SearchAction",
+      target: { "@type": "EntryPoint", urlTemplate: `${urlCanonica("/explorar", siteUrl)}?q={search_term_string}` },
+      "query-input": "required name=search_term_string",
+    },
+  };
+}
+
+/**
+ * BreadcrumbList factual, derivado da hierarquia real de rotas.
+ * Home, conta/admin e 404 não emitem (nada a declarar). Em rota
+ * dinâmica, a folha usa o rótulo genérico da seção — o nome da
+ * entidade só entra quando a página o fornecer via override.
+ */
+export function breadcrumbJsonLd(pathname: string, siteUrl: string = SITE_URL_PADRAO): Record<string, unknown> | null {
+  const caminho = normalizarCaminho(pathname);
+  const seo = resolverSeo(caminho);
+  if (!seo.indexavel || caminho === "/") return null;
+  const nomeDaRota = (path: string) => {
+    const rota = ROTAS_PUBLICAS.find((r) => r.path === path);
+    return rota ? rota.titulo.split(" — ")[0].split(":")[0] : null;
+  };
+  const itens: Array<{ name: string; item: string }> = [{ name: "Início", item: urlCanonica("/", siteUrl) }];
+  const exata = ROTAS_PUBLICAS.find((r) => r.path === caminho);
+  if (exata) {
+    itens.push({ name: nomeDaRota(caminho) ?? caminho, item: urlCanonica(caminho, siteUrl) });
+  } else {
+    const dinamica = DINAMICAS.find((d) => caminho.startsWith(d.prefixo));
+    if (!dinamica) return null;
+    const secao = dinamica.prefixo.replace(/\/$/, "");
+    const nomeSecao = nomeDaRota(secao);
+    if (nomeSecao) itens.push({ name: nomeSecao, item: urlCanonica(secao, siteUrl) });
+    itens.push({ name: dinamica.titulo.split(" — ")[0], item: urlCanonica(caminho, siteUrl) });
+  }
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: itens.map((item, i) => ({
+      "@type": "ListItem",
+      position: i + 1,
+      name: item.name,
+      item: item.item,
+    })),
+  };
+}
+
+/* -------- Título/descrição por entidade (páginas dinâmicas) --------
+ * Sem isto, toda ficha de político compartilha "Ficha do político —
+ * TransparênciaBR" e o buscador não distingue uma da outra. As páginas
+ * chamam aplicarSeo(caminho, seoFichaPolitico({...})) quando o dado
+ * carrega — mesmo padrão já usado pelo post do blog. Campo ausente é
+ * omitido, nunca preenchido com chute. */
+
+function limpar(valor: string | null | undefined): string {
+  return (valor ?? "").replace(/\s+/g, " ").trim();
+}
+
+export interface SeoEntidade {
+  titulo: string;
+  descricao: string;
+}
+
+export function seoFichaPolitico(dados: {
+  nome?: string | null;
+  cargo?: string | null;
+  partido?: string | null;
+  uf?: string | null;
+}): SeoEntidade {
+  const nome = limpar(dados.nome);
+  if (!nome) return { titulo: DINAMICAS[0].titulo, descricao: DINAMICAS[0].descricao };
+  const cargo = limpar(dados.cargo);
+  const partidoUf = [limpar(dados.partido), limpar(dados.uf)].filter(Boolean).join("/");
+  const titulo = `${nome}${cargo ? `, ${cargo.toLowerCase()}` : ""}: votos e gastos — ${SITE_NAME}`;
+  const descricao = `Ficha de ${nome}${partidoUf ? ` (${partidoUf})` : ""}: cargo, votos, gastos e fontes oficiais de cada dado. Ausência de dado não é zero.`;
+  return { titulo, descricao };
+}
+
+export function seoDetalheVotacao(dados: { titulo?: string | null; casa?: string | null }): SeoEntidade {
+  const titulo = limpar(dados.titulo);
+  if (!titulo) return { titulo: DINAMICAS[1].titulo, descricao: DINAMICAS[1].descricao };
+  const casa = limpar(dados.casa);
+  return {
+    titulo: `${titulo} — Votações ${SITE_NAME}`,
+    descricao: `Resultado e votos nominais desta votação${casa ? ` na ${casa}` : ""}, a partir dos dados abertos oficiais. Veja como cada parlamentar votou.`,
+  };
+}
+
+export function seoCaso(dados: { titulo?: string | null }): SeoEntidade {
+  const titulo = limpar(dados.titulo);
+  if (!titulo) return { titulo: DINAMICAS[2].titulo, descricao: DINAMICAS[2].descricao };
+  return {
+    titulo: `${titulo} — Casos e dossiês ${SITE_NAME}`,
+    descricao:
+      "Status editorial, fontes e documentos deste caso. Monitoramento não é acusação; investigação não é condenação.",
+  };
+}
+
+export function seoMunicipio(dados: { nome?: string | null; uf?: string | null }): SeoEntidade {
+  const nome = limpar(dados.nome);
+  if (!nome) return { titulo: DINAMICAS[4].titulo, descricao: DINAMICAS[4].descricao };
+  const uf = limpar(dados.uf).toUpperCase();
+  return {
+    titulo: `${nome}${uf ? ` (${uf})` : ""}: dados públicos do município — ${SITE_NAME}`,
+    descricao: `Indicadores e dados públicos de ${nome}${uf ? `/${uf}` : ""} com fonte, período e lacunas nomeadas. Ausência de dado não é zero.`,
   };
 }
 
@@ -257,6 +400,11 @@ export const COMO_TRABALHAMOS_FAQ: readonly { pergunta: string; resposta: string
     pergunta: "Como um post do blog é publicado?",
     resposta:
       "O post nasce como rascunho coletado de fonte identificada, com resumo automático rotulado. Ele só é publicado depois de revisão editorial registrada, com revisor identificado e data. Sem revisor, nada publica.",
+  },
+  {
+    pergunta: "O TransparênciaBR substitui as fontes oficiais?",
+    resposta:
+      "Não. A fonte oficial (Câmara, Senado, TSE, IBGE, Banco Central, PNCP e demais órgãos) é a referência final. Aqui, cada registro deve identificar a fonte, a data e as limitações para você conferir na origem; a página de cobertura mostra o que ainda não está integrado.",
   },
   {
     pergunta: "Encontrei um dado errado. Como peço correção?",

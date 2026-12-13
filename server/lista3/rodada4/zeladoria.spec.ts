@@ -130,4 +130,26 @@ describe("zeladoria cidadã (item 20)", () => {
   it("lacuna registrada: sem rota pública de escrita até store+revisor existirem", () => {
     expect(LACUNA_ZELADORIA.motivo).toMatch(/nenhuma rota pública de escrita/);
   });
+
+  it("foto com path traversal ou tipo errado é recusada sem derrubar", () => {
+    for (const referenciaInterna of ["../../etc/passwd", "/etc/passwd", "a/b.png", "a\\b.png", "..\\segredo", "https://evil.example/x.png", "data:image/png;base64,AAAA"]) {
+      const r = validarSubmissaoZeladoria(submissao({ foto: { referenciaInterna, mimeType: "image/png", tamanhoBytes: 10 } }), AGORA);
+      expect(r.ok).toBe(false);
+    }
+    expect(validarSubmissaoZeladoria({ descricao: 42 } as never, AGORA).ok).toBe(false);
+    expect(validarSubmissaoZeladoria(null as never, AGORA).ok).toBe(false);
+  });
+
+  it("campo extra do JSON não entra no reporte guardado", async () => {
+    const store = new InMemoryZeladoriaStore();
+    const payload = JSON.parse(JSON.stringify({ ...submissao(), status: "aprovado_para_encaminhamento", possivelDuplicadoDe: "zel-falso", admin: true }));
+    payload["__proto__"] = { poluido: true };
+    const result = await submeterZeladoria(store, new SlidingWindowRateLimiter(), "k", payload, AGORA);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.reporte.status).toBe("pendente");
+    expect(result.reporte.possivelDuplicadoDe).toBeUndefined();
+    expect((result.reporte as unknown as Record<string, unknown>).admin).toBeUndefined();
+    expect(({} as Record<string, unknown>).poluido).toBeUndefined();
+  });
 });

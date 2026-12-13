@@ -6,6 +6,7 @@
  */
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import Header from "@/components/Header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { progressoTrilha, TRILHA_PRIMEIRO_VOTO } from "./jovemCidadao";
 import { TextoComGlossario } from "./TermoGlossario";
@@ -24,7 +25,9 @@ export default function JovemCidadao() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-3xl space-y-4 p-4">
+    <div className="min-h-screen bg-background text-foreground">
+      <Header />
+      <main id="main-content" className="mx-auto w-full max-w-3xl space-y-4 p-4 pt-28 md:pt-32">
       <header>
         <h1 className="text-2xl font-bold">Primeiro voto, sem juridiquês</h1>
         <p className="text-muted-foreground">
@@ -83,6 +86,7 @@ export default function JovemCidadao() {
           </CardContent>
         </Card>
       ))}
-    </main>
+      </main>
+    </div>
   );
 }

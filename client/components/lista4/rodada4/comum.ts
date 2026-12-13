@@ -21,10 +21,14 @@ export function fonteValida(fonte: Fonte | null | undefined): boolean {
   }
 }
 
+const COLUNAS_SENSIVEIS_LOCAL =
+  /(^|_)(cpf|cnpj_pessoal|rg|documento|email|e_mail|senha|password|token|segredo|secret|hash|api_key|private|salt|telefone|celular|endereco|data_nascimento|nascimento|nome_mae|chave_pix)($|_)/i;
+
 export function celulaSegura(valor: string | number | null): string {
   if (valor === null) return "";
   if (typeof valor === "number") return Number.isFinite(valor) ? String(valor) : "";
-  return /^[\s\t\r]*[=+\-@|%]/.test(valor) ? `'${valor}` : valor;
+  const semCpf = valor.replace(/\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/g, "***.***.***-**");
+  return /^[\s\uFEFF]*[=+\-@|%]/.test(semCpf) ? `'${semCpf}` : semCpf;
 }
 
 export function gerarCsvLocal(ficha: {
@@ -34,6 +38,12 @@ export function gerarCsvLocal(ficha: {
   fonte: Fonte;
 }): string {
   if (!fonteValida(ficha.fonte)) throw new Error("export sem fonte oficial recusado");
+  for (const coluna of ficha.colunas) {
+    const normalizada = coluna.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9]+/g, "_");
+    if (COLUNAS_SENSIVEIS_LOCAL.test(normalizada)) {
+      throw new Error(`coluna sensível "${coluna}" não pode ser exportada`);
+    }
+  }
   const campo = (t: string) => (/[",\r\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t);
   const linhas = [
     ficha.colunas.map((c) => campo(celulaSegura(c))).join(","),

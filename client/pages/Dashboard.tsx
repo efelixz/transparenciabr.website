@@ -1,3 +1,4 @@
+import { safeImageSrc } from "@shared/safe-url";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Bell, CalendarClock, CheckCircle2, Eye, Filter, ShieldCheck, User } from "lucide-react";
@@ -108,7 +109,7 @@ export default function Dashboard() {
             <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-4">
                 <Avatar className="h-20 w-20 border border-border">
-                  <AvatarImage src={profile.avatar || undefined} alt={profile.nome} />
+                  <AvatarImage src={safeImageSrc(profile.avatar)} alt={profile.nome} />
                   <AvatarFallback className="bg-primary/10 text-primary text-xl font-semibold">{initials}</AvatarFallback>
                 </Avatar>
                 <div>

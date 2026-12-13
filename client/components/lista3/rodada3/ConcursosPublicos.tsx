@@ -1,3 +1,4 @@
+import { safeHref } from "@shared/safe-url";
 /** Lista 3 · Rodada 3 · Item 15 — Concursos e vagas públicas. */
 export interface ConcursoDados {
   id: string;
@@ -66,7 +67,7 @@ export function ConcursosPublicos({ dados }: { dados: ConcursosPublicosDados }) 
               {dados.concursos.map((concurso) => (
                 <tr key={concurso.id} className="border-t border-border/50 align-top">
                   <td className="py-2 pr-3">
-                    <a className="text-primary underline" href={concurso.linkEditalOficial} target="_blank" rel="noreferrer">
+                    <a className="text-primary underline" href={safeHref(concurso.linkEditalOficial)} target="_blank" rel="noreferrer">
                       {concurso.cargo}
                     </a>
                     <span className="block text-xs text-muted-foreground">

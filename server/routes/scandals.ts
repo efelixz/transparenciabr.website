@@ -6,6 +6,7 @@ import { getScandals, getScandalBySlug, Scandal } from "../postgres/scandalAdapt
 import { SCANDALS_FALLBACK } from "../data/scandalsFallback";
 import { normalizeScandalStatus } from "../postgres/scandalAdapter";
 import { getPgPool } from "../postgres/client";
+import { sessionUser } from "../security/auth";
 import { getScandalFeatureMetrics, recordScandalFeatureEvent } from "../observability/scandalFeatureTelemetry";
 import type {
   ScandalCaseDetail,
@@ -883,15 +884,14 @@ export const postScandalFeatureEvent: RequestHandler = async (req, res) => {
       return;
     }
 
-    if (!enforceUserHeaderConsistency(req, res, parsed.data.userId || "anon")) {
-      return;
-    }
-
+    // Identidade só da sessão: userId do corpo/header era forjável e
+    // atribuía eventos a qualquer usuário nas métricas do admin.
+    const session = await sessionUser(req).catch(() => null);
     recordScandalFeatureEvent({
       slug,
       feature: parsed.data.feature,
       action: parsed.data.action,
-      userId: parsed.data.userId || "anon",
+      userId: session?.id ?? "anon",
     });
 
     res.status(202).json({ success: true });

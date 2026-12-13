@@ -1,3 +1,4 @@
+import { safeImageSrc } from "@shared/safe-url";
 import { LayoutDashboard, LogOut, Menu, Search, Settings, Shield, User, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -199,7 +200,7 @@ export default function Header() {
                   title={userDisplayName}
                 >
                   <Avatar className="h-10 w-10 border border-border bg-secondary">
-                    <AvatarImage src={userPhotoSrc || undefined} alt={userDisplayName} />
+                    <AvatarImage src={safeImageSrc(userPhotoSrc)} alt={userDisplayName} />
                     <AvatarFallback className="bg-primary/15 text-primary text-xs font-semibold">
                       {userInitials}
                     </AvatarFallback>
@@ -242,7 +243,7 @@ export default function Header() {
                   title={userDisplayName}
                 >
                   <Avatar className="h-10 w-10 border border-border bg-secondary">
-                    <AvatarImage src={userPhotoSrc || undefined} alt={userDisplayName} />
+                    <AvatarImage src={safeImageSrc(userPhotoSrc)} alt={userDisplayName} />
                     <AvatarFallback className="bg-primary/15 text-primary text-xs font-semibold">
                       {userInitials}
                     </AvatarFallback>

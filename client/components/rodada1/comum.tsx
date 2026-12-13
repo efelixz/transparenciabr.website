@@ -1,3 +1,4 @@
+import { safeHref } from "@shared/safe-url";
 /** Rodada 1 — helpers compartilhados dos componentes novos. */
 export const BRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 export const moeda = (cents: number | null | undefined) =>
@@ -26,7 +27,7 @@ export function FonteLink({ nome, url }: { nome: string; url?: string | null }) 
     <p className="text-xs text-muted-foreground">
       Fonte oficial:{" "}
       {url ? (
-        <a className="underline" href={url} target="_blank" rel="noreferrer">
+        <a className="underline" href={safeHref(url)} target="_blank" rel="noreferrer">
           {nome}
         </a>
       ) : (

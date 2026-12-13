@@ -84,7 +84,7 @@ export function verifyBackup(manifest, actual) {
  * nunca sobre um banco cujo nome pareça produção. Retorna problemas[];
  * vazio = pode prosseguir. A decisão é do operador, a trava é do script.
  */
-export function restoreGuard({ target, confirm, databaseName }) {
+export function restoreGuard({ target, confirm, databaseName, hostname = "", sameAsProduction = false }) {
   const problems = [];
   if (target !== "staging") {
     problems.push('RESTORE_TARGET deve ser exatamente "staging" (restore direto em produção é proibido por este script)');
@@ -92,10 +92,25 @@ export function restoreGuard({ target, confirm, databaseName }) {
   if (confirm !== "restaurar-staging") {
     problems.push('confirme com RESTORE_CONFIRM="restaurar-staging"');
   }
+  if (sameAsProduction) {
+    problems.push("destino é o mesmo host/banco de DATABASE_URL/POSTGRES_URL — recusando");
+  }
   if (!databaseName) {
     problems.push("banco de destino não identificado na URL de staging");
-  } else if (/prod/i.test(databaseName)) {
-    problems.push(`banco de destino "${databaseName}" parece produção — recusando`);
+  } else if (/prod/i.test(databaseName) || /prod/i.test(hostname)) {
+    problems.push(`destino "${databaseName}" parece produção — recusando`);
+  } else if (
+    !/stag|homolog|test|dev/i.test(databaseName)
+    && !/stag|homolog|test|dev/i.test(hostname)
+    && !["127.0.0.1", "localhost", "::1"].includes(hostname)
+  ) {
+    // O banco de produção chama-se "transbrasil" (sem "prod" no nome):
+    // sem esta regra, apontar STAGING_DATABASE_URL para produção passava.
+    // Destino remoto precisa se declarar staging/test/dev no nome ou host;
+    // loopback é aceito para restore local de teste.
+    problems.push(
+      `destino remoto "${databaseName}" não se declara staging/test/dev no nome do banco nem no host — recusando`,
+    );
   }
   return problems;
 }

@@ -1,3 +1,4 @@
+import { safeHref } from "@shared/safe-url";
 import { formatDateTimeBR } from "@/lib/format";
 import { useState, useEffect } from "react";
 import {
@@ -744,7 +745,7 @@ export default function AdminDashboard() {
                         <Badge variant="outline">{item.payload_json?.status || "pending"}</Badge>
                       </div>
                       {item.payload_json?.reviewHistory?.length > 0 && <p className="mt-2 text-xs text-slate-500">Última decisão: {item.payload_json.reviewHistory[item.payload_json.reviewHistory.length - 1].from} → {item.payload_json.reviewHistory[item.payload_json.reviewHistory.length - 1].to} em {formatDateTimeBR(item.payload_json.reviewHistory[item.payload_json.reviewHistory.length - 1].at)}</p>}
-                      {item.payload_json?.link && <a className="mt-3 inline-block text-xs text-blue-300 underline" href={item.payload_json.link} target="_blank" rel="noreferrer">Abrir matéria original ↗</a>}
+                      {item.payload_json?.link && <a className="mt-3 inline-block text-xs text-blue-300 underline" href={safeHref(item.payload_json.link)} target="_blank" rel="noreferrer">Abrir matéria original ↗</a>}
                       <input aria-label="URLs de investigações e documentos" value={reviewLinks[item.id] || ""} onChange={(event) => setReviewLinks((current) => ({ ...current, [item.id]: event.target.value }))} placeholder="Cole URLs de processos ou documentos (separadas por espaço)" className="mt-3 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200" />
                       <div className="mt-4 flex flex-wrap gap-2">
                         <Button size="sm" onClick={() => handleReview(item.id, "approved")}>Aprovar</Button>

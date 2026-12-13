@@ -1,3 +1,4 @@
+import { safeHref } from "@shared/safe-url";
 import { formatDateTimeBR } from "@/lib/format";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -261,7 +262,7 @@ function IndicatorDetails({ series }: { series: EconomySeries }) {
           </p>
         )}
         <a
-          href={series.source.url}
+          href={safeHref(series.source.url)}
           target="_blank"
           rel="noopener noreferrer"
           className="inline-flex min-h-12 items-center gap-2 font-semibold text-primary underline underline-offset-4"
@@ -308,7 +309,7 @@ function Proposal({
           return (
             <a
               key={series.id}
-              href={series.source.url}
+              href={safeHref(series.source.url)}
               target="_blank"
               rel="noopener noreferrer"
               className="block min-h-11 py-2 text-sm leading-6 text-primary underline underline-offset-4"
@@ -762,7 +763,7 @@ export default function Economia() {
                     <a
                       key={source.url}
                       className="block min-h-11 py-2 text-primary underline"
-                      href={source.url}
+                      href={safeHref(source.url)}
                       target="_blank"
                       rel="noopener noreferrer"
                     >
@@ -820,7 +821,7 @@ export default function Economia() {
           {newsQuery.data?.items?.length ? (
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
               {newsQuery.data.items.map((item) => (
-                <a key={item.url} href={item.url} target="_blank" rel="noreferrer" className="group rounded-2xl border border-border bg-card p-5 transition hover:border-primary">
+                <a key={item.url} href={safeHref(item.url)} target="_blank" rel="noreferrer" className="group rounded-2xl border border-border bg-card p-5 transition hover:border-primary">
                   <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                     {item.domain}
                     {item.publishedAt ? ` · ${formatDateTimeBR(item.publishedAt)}` : " · data não informada pela fonte"}

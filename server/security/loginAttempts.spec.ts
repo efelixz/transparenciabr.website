@@ -11,6 +11,11 @@ const fake = vi.hoisted(() => {
     }),
     pTTL: vi.fn(async (key: string) => store.get(key)?.ttl ?? -2),
     del: vi.fn(async (key: string) => (store.delete(key) ? 1 : 0)),
+    set: vi.fn(async (key: string, _value: string, opts?: { NX?: boolean; PX?: number }) => {
+      if (opts?.NX && store.has(key)) return null;
+      store.set(key, { count: 1, ttl: opts?.PX ?? 0 });
+      return "OK";
+    }),
     eval: vi.fn(async (_script: string, opts: { keys: string[]; arguments: string[] }) => {
       const key = opts.keys[0];
       const entry = store.get(key) || { count: 0, ttl: Number(opts.arguments[0]) };
@@ -33,7 +38,9 @@ vi.mock("../cache/redis", () => ({
 }));
 
 import {
+  claimPasswordResetSlot,
   clearLoginFailures,
+  LOGIN_ACCOUNT_FAILURE_LIMIT,
   LOGIN_FAILURE_LIMIT,
   LoginAttemptStoreUnavailableError,
   readLoginFailure,
@@ -79,5 +86,40 @@ describe("loginAttempts with Redis", () => {
     expect((await readLoginFailure("dev-key"))?.count).toBe(1);
     await clearLoginFailures("dev-key");
     expect(await readLoginFailure("dev-key")).toBeUndefined();
+  });
+});
+
+describe("limite por conta e cooldown de recuperação", () => {
+  it("bloqueia pela conta somando IPs, com teto maior que o por IP", async () => {
+    process.env.NODE_ENV = "production";
+    let state;
+    for (let i = 0; i < LOGIN_ACCOUNT_FAILURE_LIMIT; i++) {
+      state = await recordLoginFailure("account:vitima@exemplo.org", LOGIN_ACCOUNT_FAILURE_LIMIT);
+    }
+    expect(state?.count).toBe(LOGIN_ACCOUNT_FAILURE_LIMIT);
+    expect(state!.blockedUntil).toBeGreaterThan(Date.now());
+    const read = await readLoginFailure("account:vitima@exemplo.org", LOGIN_ACCOUNT_FAILURE_LIMIT);
+    expect(read!.blockedUntil).toBeGreaterThan(Date.now());
+    // Abaixo do teto da conta não bloqueia, mesmo acima do teto por IP.
+    await clearLoginFailures("account:vitima@exemplo.org");
+    for (let i = 0; i < LOGIN_FAILURE_LIMIT + 2; i++) {
+      state = await recordLoginFailure("account:vitima@exemplo.org", LOGIN_ACCOUNT_FAILURE_LIMIT);
+    }
+    expect(state!.blockedUntil).toBe(0);
+  });
+
+  it("só reserva um e-mail de recuperação por cooldown e endereço", async () => {
+    process.env.NODE_ENV = "production";
+    expect(await claimPasswordResetSlot("vitima@exemplo.org")).toBe(true);
+    expect(await claimPasswordResetSlot("vitima@exemplo.org")).toBe(false);
+    expect(await claimPasswordResetSlot("outra@exemplo.org")).toBe(true);
+  });
+
+  it("cooldown falha fechado em produção sem Redis", async () => {
+    process.env.NODE_ENV = "production";
+    fake.state.mode = "down";
+    await expect(claimPasswordResetSlot("vitima@exemplo.org")).rejects.toBeInstanceOf(
+      LoginAttemptStoreUnavailableError,
+    );
   });
 });

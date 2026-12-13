@@ -19,8 +19,10 @@ describe("aplicarSeo", () => {
       `${window.location.origin}/politicos`,
     );
     expect(meta('meta[property="og:url"]')).toBe(`${window.location.origin}/politicos`);
-    expect(meta('meta[property="og:image"]')).toBe(`${window.location.origin}/icon-512.png`);
-    expect(meta('meta[name="twitter:card"]')).toBe("summary");
+    expect(meta('meta[property="og:image"]')).toBe(`${window.location.origin}/og-image.png`);
+    expect(meta('meta[property="og:image:width"]')).toBe("1200");
+    expect(meta('meta[property="og:image:height"]')).toBe("630");
+    expect(meta('meta[name="twitter:card"]')).toBe("summary_large_image");
     expect(meta('meta[name="robots"]')).toBe("index, follow");
   });
 
@@ -32,6 +34,12 @@ describe("aplicarSeo", () => {
     expect(document.head.querySelector('script[data-seo-jsonld="organizacao"]')).not.toBeNull();
     expect(document.head.querySelector('script[data-seo-jsonld="website"]')).not.toBeNull();
     expect(document.head.querySelector('script[data-seo-jsonld="faq"]')).toBeNull();
+
+    // Breadcrumb factual fora da home; home não emite.
+    expect(document.head.querySelector('script[data-seo-jsonld="breadcrumb"]')).toBeNull();
+    aplicarSeo("/politicos");
+    const breadcrumb = document.head.querySelector('script[data-seo-jsonld="breadcrumb"]');
+    expect(JSON.parse(breadcrumb!.textContent!)["@type"]).toBe("BreadcrumbList");
 
     aplicarSeo("/como-trabalhamos");
     const faq = document.head.querySelector('script[data-seo-jsonld="faq"]');

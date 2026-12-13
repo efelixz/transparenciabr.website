@@ -1,3 +1,4 @@
+import { safeHref } from "@shared/safe-url";
 /** Lista 3 · Rodada 3 · Item 11 — Alertas chuva/enchente (INMET/Defesa Civil). */
 export interface AlertaClimaDados {
   id: string;
@@ -61,7 +62,7 @@ function ListaAlertas({ titulo, alertas }: { titulo: string; alertas: AlertaClim
             ) : null}
             <p className="mt-1 text-xs text-muted-foreground">
               Fonte oficial:{" "}
-              <a className="text-primary underline" href={alerta.fonte.url} target="_blank" rel="noreferrer">
+              <a className="text-primary underline" href={safeHref(alerta.fonte.url)} target="_blank" rel="noreferrer">
                 {alerta.origem} — {alerta.fonte.nome}
               </a>
             </p>

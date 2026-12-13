@@ -3,10 +3,17 @@
  * Sistema agressivo de resolução de dados para políticos
  */
 
+import { escapeSparqlStringLiteral } from "../security/sparql";
 import axios, { AxiosInstance } from "axios";
+import { assertRedirectStaysPublicHttps } from "../security/safeUrl";
 
 const HTTP_CLIENT = axios.create({
   timeout: 10000,
+  maxContentLength: 10 * 1024 * 1024,
+  maxBodyLength: 10 * 1024 * 1024,
+  maxRedirects: 3,
+  proxy: false,
+  beforeRedirect: assertRedirectStaysPublicHttps,
   headers: {
     "User-Agent": "TransBrasil/1.0 (contato: dados-publicos)",
   },
@@ -360,7 +367,7 @@ export const StructuredDataSources = {
           ?item wdt:P27 wd:Q155 .
           ?item rdf:type wdno:P39 .
           ?item wdt:P17 wd:Q155 .
-          ?item rdfs:label "${politicianName}"@pt .
+          ?item rdfs:label "${escapeSparqlStringLiteral(politicianName)}"@pt .
           OPTIONAL { ?item wdt:P569 ?birthDate }
           OPTIONAL { ?item wdt:P19 ?birthPlace }
           OPTIONAL { ?item wdt:P106 ?occupation }

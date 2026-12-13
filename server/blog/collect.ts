@@ -14,13 +14,49 @@ import {
 } from "./core";
 import { BLOG_SOURCES } from "./sources";
 import { insertDraftIfNew, recordCollectionRun } from "./repository";
+import { assertPublicHttpsUrl, readTextCapped, type LookupImpl } from "../security/safeUrl";
 
 export interface CollectOptions {
   maxDraftsPerRun?: number;
   dryRun?: boolean;
   fetchImpl?: typeof fetch;
+  lookupImpl?: LookupImpl;
   sources?: BlogFeedSource[];
   now?: () => Date;
+}
+
+const MAX_FEED_BYTES = 2_000_000;
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+
+/**
+ * Busca o feed revalidando URL inicial e cada redirect como https
+ * público (redirect cego de fonte comprometida viraria SSRF interno)
+ * e lê com teto durante a leitura, não depois de encher a memória.
+ */
+async function fetchFeedXml(
+  feedUrl: string,
+  fetchImpl: typeof fetch,
+  lookupImpl?: LookupImpl,
+): Promise<string> {
+  const signal = AbortSignal.timeout(20_000);
+  let currentUrl = feedUrl;
+  for (let hop = 0; ; hop++) {
+    const parsed = await assertPublicHttpsUrl(currentUrl, lookupImpl);
+    const response = await fetchImpl(parsed.toString(), {
+      headers: { Accept: "application/rss+xml, application/xml, text/xml" },
+      redirect: "manual",
+      signal,
+    });
+    if (REDIRECT_STATUSES.has(response.status)) {
+      const location = response.headers.get("location");
+      await response.body?.cancel().catch(() => undefined);
+      if (!location || hop >= 3) throw new Error("redirect de feed inválido ou excessivo");
+      currentUrl = new URL(location, parsed).toString();
+      continue;
+    }
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return readTextCapped(response, MAX_FEED_BYTES);
+  }
 }
 
 export async function collectBlogDrafts(
@@ -46,12 +82,7 @@ export async function collectBlogDrafts(
   const gathered: Array<{ item: RawFeedItem; source: BlogFeedSource }> = [];
   for (const source of sources) {
     try {
-      const response = await fetchImpl(source.feedUrl, {
-        headers: { Accept: "application/rss+xml, application/xml, text/xml" },
-        signal: AbortSignal.timeout(20_000),
-      });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const xml = await response.text();
+      const xml = await fetchFeedXml(source.feedUrl, fetchImpl, options.lookupImpl);
       const items = parseFeed(xml);
       report.collected += items.length;
       for (const item of items) gathered.push({ item, source });

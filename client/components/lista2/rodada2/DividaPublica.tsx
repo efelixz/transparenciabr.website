@@ -1,3 +1,4 @@
+import { safeHref } from "@shared/safe-url";
 /** Lista 2 · Rodada 2 · Item 10 — Dívida pública e juros, com fórmula visível. */
 export interface ResumoDividaDados {
   estoque: {
@@ -17,7 +18,7 @@ const BRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL",
 
 function Fonte({ fonte }: { fonte: { nome: string; url: string } }) {
   return (
-    <a className="text-primary underline" href={fonte.url} target="_blank" rel="noreferrer">
+    <a className="text-primary underline" href={safeHref(fonte.url)} target="_blank" rel="noreferrer">
       {fonte.nome}
     </a>
   );

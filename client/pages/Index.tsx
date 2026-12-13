@@ -1,3 +1,4 @@
+import { safeHref } from "@shared/safe-url";
 import { formatDateBR, labelCasa, parseDateBR } from "@/lib/format";
 import { Suspense, lazy, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -110,7 +111,7 @@ function EcoCard({ indicator }: { indicator: EconomicIndicator }) {
       </p>
       {indicator.fonte?.link ? (
         <a
-          href={indicator.fonte.link}
+          href={safeHref(indicator.fonte.link)}
           target="_blank"
           rel="noreferrer"
           className="inline-flex min-h-11 items-center gap-1 rounded-md text-sm text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"

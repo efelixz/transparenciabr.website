@@ -44,7 +44,7 @@ export default function Login() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <Header />
-      <main className="flex min-h-[calc(100vh-4rem)] items-center justify-center pt-24 md:pt-28 pb-12">
+      <main id="main-content" className="flex min-h-[calc(100vh-4rem)] items-center justify-center pt-24 md:pt-28 pb-12">
         <section className="w-full max-w-md px-4 md:px-0">
           <Card className="border border-border p-8 shadow-xl md:p-10">
             {/* Header */}
@@ -141,7 +141,7 @@ export default function Login() {
               </div>
 
               {error && (
-                <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-sm text-destructive">
+                <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-sm text-destructive">
                   {error}
                 </div>
               )}

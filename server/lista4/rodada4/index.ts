@@ -63,7 +63,9 @@ export function createLista4Rodada4Router(deps: Lista4Rodada4Deps = {}): Router 
       if (!ficha) return res.status(404).json({ erro: "ficha não encontrada ou export ainda sem fonte ligada" });
       if (formato === "csv") {
         res.setHeader("Content-Type", "text/csv; charset=utf-8");
-        res.setHeader("Content-Disposition", `attachment; filename="${id}.csv"`);
+        // id vem da URL: nunca direto no header (aspas/CRLF quebrariam o filename).
+        const nomeArquivo = id.replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^\.+/, "") || "ficha";
+        res.setHeader("Content-Disposition", `attachment; filename="${nomeArquivo}.csv"`);
         return res.send(gerarCsv(ficha));
       }
       res.setHeader("Content-Type", "text/html; charset=utf-8");

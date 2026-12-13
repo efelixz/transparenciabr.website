@@ -116,6 +116,7 @@ describe("blog automatizado", () => {
       maxDraftsPerRun: 2,
       sources: [source],
       fetchImpl: async () => new Response(xml, { status: 200 }),
+      lookupImpl: async () => [{ address: "93.184.216.34", family: 4 }],
       now: () => new Date("2026-12-13T12:00:00.000Z"),
     });
     expect(report.collected).toBe(5);
@@ -135,5 +136,17 @@ describe("blog automatizado", () => {
     });
     expect(report.collected).toBe(0);
     expect(report.sourceErrors).toEqual({});
+  });
+
+  it("feed sem fechamento não trava em regex quadrática (ReDoS)", () => {
+    const xml = "<item>".repeat(20_000) + "x".repeat(200_000);
+    const inicio = Date.now();
+    expect(parseFeed(xml)).toEqual([]);
+    expect(Date.now() - inicio).toBeLessThan(1000);
+  });
+
+  it("link com credenciais embutidas é descartado", () => {
+    const xml = `<rss><channel><item><title>Política orçamento</title><link>https://user:pass@exemplo.com/x</link><description>Texto.</description></item></channel></rss>`;
+    expect(parseFeed(xml)).toEqual([]);
   });
 });

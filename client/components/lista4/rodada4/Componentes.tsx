@@ -1,3 +1,4 @@
+import { safeHref } from "@shared/safe-url";
 import { useState } from "react";
 import {
   ALVO, FOCO, avisosLocais, criarAssinaturaLocal, fonteValida, gerarCsvLocal,
@@ -53,7 +54,7 @@ export function ComparacaoCidades({
               <th scope="row">{l.municipio}/{l.uf}</th>
               <td>{l.periodo}</td>
               <td>{l.valor === null ? <span>sem dado na fonte (lacuna, não é zero){l.lacuna ? ` — ${l.lacuna}` : ""}</span> : l.valor.toLocaleString("pt-BR")}</td>
-              <td>{l.fonte ? <a className={FOCO} href={l.fonte.url}>{l.fonte.nome}</a> : "—"}</td>
+              <td>{l.fonte ? <a className={FOCO} href={safeHref(l.fonte.url)}>{l.fonte.nome}</a> : "—"}</td>
             </tr>
           ))}
         </tbody>
@@ -108,7 +109,7 @@ export function AlertasContrato({
             <ul>
               {avisos.map((a) => (
                 <li key={a.contratoId}>
-                  {a.titulo} — <a className={FOCO} href={a.fonteUrl}>fonte oficial</a>
+                  {a.titulo} — <a className={FOCO} href={safeHref(a.fonteUrl)}>fonte oficial</a>
                 </li>
               ))}
             </ul>

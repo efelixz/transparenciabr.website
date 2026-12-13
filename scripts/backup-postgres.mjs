@@ -23,11 +23,20 @@ if (!databaseUrl) {
 }
 const backupDir = process.env.BACKUP_DIR || path.join(process.cwd(), "backups");
 const keep = Number(process.env.BACKUP_KEEP || 7);
+if (!Number.isInteger(keep) || keep < 1) {
+  console.error("[backup] BACKUP_KEEP deve ser um inteiro >= 1; nada feito.");
+  process.exit(1);
+}
 fs.mkdirSync(backupDir, { recursive: true, mode: 0o700 });
+// Diretório já existente pode estar com permissão frouxa: aperta sempre.
+fs.chmodSync(backupDir, 0o700);
 
 const fileName = backupFileName();
 const dumpPath = path.join(backupDir, fileName);
 const manifestPath = `${dumpPath}.manifest.json`;
+// Pré-cria o dump 0600 para ele nunca existir com a permissão do umask
+// entre o pg_dump e o chmod posterior.
+fs.closeSync(fs.openSync(dumpPath, "wx", 0o600));
 
 // pg_dump recebe a URL por ambiente (PGDATABASE aceita connstring) para
 // ela não aparecer em `ps`/log de processo.
@@ -37,6 +46,7 @@ const dump = spawnSync("pg_dump", ["-Fc", "--no-owner", "--no-privileges", "-f",
 });
 if (dump.error?.code === "ENOENT") {
   console.error("[backup] pg_dump não encontrado neste ambiente (instale postgresql-client). Nada foi gerado.");
+  fs.rmSync(dumpPath, { force: true });
   process.exit(1);
 }
 if (dump.status !== 0) {
@@ -59,6 +69,7 @@ const manifest = buildManifest({
   database,
 });
 fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, { mode: 0o600 });
+fs.chmodSync(manifestPath, 0o600);
 
 // Auto-verificação imediata: backup que não verifica não conta como backup.
 const check = verifyBackup(manifest, {

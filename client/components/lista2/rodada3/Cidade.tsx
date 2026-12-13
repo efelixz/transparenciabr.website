@@ -1,3 +1,4 @@
+import { safeHref } from "@shared/safe-url";
 import { BlocoLacuna, LinhaFonte, Secao, dataBr, reais, type FonteIdentificada, type Lacuna } from "./comum";
 
 /** Itens 12–15 — apresentação pura dos dados das rotas; lacuna nunca vira número. */
@@ -41,7 +42,7 @@ export function CombustivelRanking({ dados }: { dados: RankingCombustivel }) {
           {dados.lacunas.map((l, i) => <BlocoLacuna key={i} lacuna={l} />)}
         </>)}
       <p className="text-xs text-muted-foreground">{dados.nota}</p>
-      <p className="text-xs text-muted-foreground">Fonte oficial: <a className="underline" href={dados.fonte.url} target="_blank" rel="noreferrer">{dados.fonte.nome}</a></p>
+      <p className="text-xs text-muted-foreground">Fonte oficial: <a className="underline" href={safeHref(dados.fonte.url)} target="_blank" rel="noreferrer">{dados.fonte.nome}</a></p>
     </Secao>
   );
 }
@@ -130,7 +131,7 @@ export function SaudePerto({ dados }: { dados: SaudeDados }) {
         ))}
       <p className="text-xs text-muted-foreground">Fontes oficiais:{" "}
         {dados.orientacaoFontes.map((f) => (
-          <a key={f.url} className="mr-2 underline" href={f.url} target="_blank" rel="noreferrer">{f.rotulo}</a>))}
+          <a key={f.url} className="mr-2 underline" href={safeHref(f.url)} target="_blank" rel="noreferrer">{f.rotulo}</a>))}
       </p>
     </Secao>
   );

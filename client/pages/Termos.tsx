@@ -7,7 +7,7 @@ export default function Termos() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <Header />
-      <main className="pt-24 md:pt-28">
+      <main id="main-content" className="pt-24 md:pt-28">
         <section className="mx-auto max-w-3xl px-4 py-12 md:px-6 md:py-16">
           {/* Título */}
           <div className="mb-10">

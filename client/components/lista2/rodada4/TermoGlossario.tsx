@@ -7,6 +7,7 @@
  * O atributo title é só reforço visual — a explicação nunca depende dele
  * (title não é acessível por teclado nem em toque).
  */
+import { safeHref } from "@shared/safe-url";
 import { useId, useState } from "react";
 import { ligarTermos, type TermoGlossario as Termo } from "./glossario";
 
@@ -37,7 +38,7 @@ export function TermoGlossario({ texto, termo }: { texto: string; termo: Termo }
           {termo.fonte ? (
             <>
               {" "}
-              <a className="underline" href={termo.fonte.url} target="_blank" rel="noreferrer">
+              <a className="underline" href={safeHref(termo.fonte.url)} target="_blank" rel="noreferrer">
                 Conferir em {termo.fonte.nome}
               </a>
               .

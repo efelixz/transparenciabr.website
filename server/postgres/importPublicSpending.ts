@@ -18,6 +18,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createInflateRaw } from "node:zlib";
 import AdmZip from "adm-zip";
+import { assertPublicHttpsUrl } from "../security/safeUrl";
 import { closePgPool, getPgPool } from "./client";
 import {
   aggregateCpgf,
@@ -74,12 +75,37 @@ async function downloadToCache(url: string, fileName: string, force: boolean): P
   }
   fs.mkdirSync(CACHE_DIR, { recursive: true });
   console.log(`[gastos] baixando ${url} -> ${target}`);
-  const response = await fetch(url);
+  // URL inicial e cada redirect validados como https público; timeout e
+  // teto de disco durante o streaming (antes: fetch sem prazo nem limite).
+  const MAX_DOWNLOAD_BYTES = 2 * 1024 ** 3;
+  const signal = AbortSignal.timeout(10 * 60 * 1000);
+  let currentUrl = url;
+  let response: Response | null = null;
+  for (let hop = 0; ; hop++) {
+    const parsed = await assertPublicHttpsUrl(currentUrl);
+    response = await fetch(parsed.toString(), { redirect: "manual", signal });
+    if (![301, 302, 303, 307, 308].includes(response.status)) break;
+    const location = response.headers.get("location");
+    await response.body?.cancel().catch(() => undefined);
+    if (!location || hop >= 3) throw new Error("Redirecionamento inválido ou excessivo no download de gastos.");
+    currentUrl = new URL(location, parsed).toString();
+  }
   if (!response.ok || !response.body) throw new Error(`Download falhou (${response.status}): ${url}`);
   const tmp = `${target}.part`;
   const out = fs.createWriteStream(tmp);
-  for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) out.write(chunk);
-  await new Promise<void>((resolve, reject) => out.end((err?: Error | null) => (err ? reject(err) : resolve())));
+  try {
+    let received = 0;
+    for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
+      received += chunk.byteLength;
+      if (received > MAX_DOWNLOAD_BYTES) throw new Error("Download de gastos acima do limite de 2 GB.");
+      if (!out.write(chunk)) await new Promise<void>((resolve) => out.once("drain", resolve));
+    }
+    await new Promise<void>((resolve, reject) => out.end((err?: Error | null) => (err ? reject(err) : resolve())));
+  } catch (error) {
+    out.destroy();
+    fs.rmSync(tmp, { force: true });
+    throw error;
+  }
   fs.renameSync(tmp, target);
   return target;
 }
@@ -223,7 +249,7 @@ async function runCpgf(args: Args, collectedAt: string) {
   const zipPath = await downloadToCache(sourceUrl, `cpgf-${args.cpgf}.zip`, args.forceDownload);
   const zip = new AdmZip(zipPath);
   const entry = zip.getEntries().find((e) => e.entryName.toLowerCase().endsWith(".csv"));
-  if (!entry) throw new Error(`Nenhum CSV no zip CPGF ${args.cpgf}.`);
+  if (!entry || entry.header.size > 500 * 1024 * 1024) throw new Error(`CSV ausente ou acima do limite no zip CPGF ${args.cpgf}.`);
   const rows = parseCpgfCsv(decodeLatin1(entry.getData()));
   const aggregation = aggregateCpgf(rows, { period, sourceUrl, collectedAt });
 

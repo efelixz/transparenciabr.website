@@ -76,10 +76,10 @@ export default function Blog() {
           />
         </label>
 
-        {state === "loading" && <p className="mt-8 text-muted-foreground">Carregando posts…</p>}
+        {state === "loading" && <p role="status" className="mt-8 text-muted-foreground">Carregando posts…</p>}
         {state === "error" && (
           <Card className="mt-8 border-border/60 p-6">
-            <p>Blog indisponível no momento. Nenhum post é exibido sem a base de dados.</p>
+            <p role="alert">Blog indisponível no momento. Nenhum post é exibido sem a base de dados.</p>
           </Card>
         )}
         {state === "ok" && posts.length === 0 && (

@@ -1,3 +1,4 @@
+import { escapeLikePattern } from "../security/sqlLike";
 import type { BlogPost } from "@shared/blog";
 import { getPgPool } from "../postgres/client";
 
@@ -33,11 +34,11 @@ export async function listPublishedPosts(filters: {
     `SELECT post FROM blog_posts
      WHERE status = 'publicado'
        AND ($1::text IS NULL OR category = $1)
-       AND ($2::text IS NULL OR post->>'title' ILIKE '%' || $2 || '%'
-            OR post->>'summary' ILIKE '%' || $2 || '%')
+       AND ($2::text IS NULL OR post->>'title' ILIKE '%' || $2 || '%' ESCAPE '\\'
+            OR post->>'summary' ILIKE '%' || $2 || '%' ESCAPE '\\')
      ORDER BY (post->>'publishedAt') DESC NULLS LAST, created_at DESC
      LIMIT $3`,
-    [filters.category ?? null, filters.search ?? null, limit],
+    [filters.category ?? null, filters.search ? escapeLikePattern(filters.search) : null, limit],
   );
   return result.rows.map((row) => row.post);
 }

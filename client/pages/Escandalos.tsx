@@ -1,3 +1,4 @@
+import { safeHref } from "@shared/safe-url";
 import { formatDateBR, formatDateTimeBR } from "@/lib/format";
 import { dedupeEditorialItems, editorialStageLabel, PRESUNCAO_INOCENCIA } from "@/lib/editorial";
 import { useEffect, useState } from "react";
@@ -528,7 +529,7 @@ function DossieDetalhe({ caso }: { caso: Escandalo }) {
                       </div>
                       {d.url && (
                         <a
-                          href={d.url}
+                          href={safeHref(d.url)}
                           target="_blank"
                           rel="noreferrer"
                           className="flex-none rounded border border-border/50 p-2 transition hover:border-primary/50 hover:text-primary"
@@ -924,7 +925,7 @@ export default function Escandalos() {
                 <div className="rounded-xl border border-border bg-secondary/20 p-4">
                   <h3 className="font-semibold">Fontes que trataram o mesmo caso</h3>
                   <ul className="mt-2 space-y-2 text-sm">
-                    {monitoramentoSelecionado.relatedLinks.map((link, index) => <li key={link}><a href={link} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-primary underline">Fonte {index + 1} ↗</a></li>)}
+                    {monitoramentoSelecionado.relatedLinks.map((link, index) => <li key={link}><a href={safeHref(link)} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-primary underline">Fonte {index + 1} ↗</a></li>)}
                   </ul>
                 </div>
               )}
@@ -949,13 +950,13 @@ export default function Escandalos() {
                 <div><h3 className="font-semibold">Entidades encontradas</h3><p className="mt-2 text-sm text-muted-foreground">{monitoramentoSelecionado.entities?.length ? monitoramentoSelecionado.entities.map((entity) => `${entity.name} (${entity.type})`).join(", ") : "Nenhuma entidade segura extraída."}</p></div>
                 <div><h3 className="font-semibold">Fontes oficiais relacionadas</h3><p className="mt-2 text-sm text-muted-foreground">{monitoramentoSelecionado.investigationLinks?.length ? `${monitoramentoSelecionado.investigationLinks.length} link(s) oficial(is) encontrado(s).` : "Nenhum link oficial encontrado na matéria."}</p></div>
               </div>
-              {monitoramentoSelecionado.officialSearches?.length ? <div><h3 className="font-semibold">Pesquisar documentos oficiais</h3><div className="mt-2 flex flex-wrap gap-2">{monitoramentoSelecionado.officialSearches.map((search) => <a key={search.source} href={search.url} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center rounded-full border border-border px-4 py-2 text-sm text-primary hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">{search.source} ↗</a>)}</div><p className="mt-2 text-xs text-muted-foreground">São buscas sugeridas; os resultados ainda não são evidência confirmada.</p></div> : null}
+              {monitoramentoSelecionado.officialSearches?.length ? <div><h3 className="font-semibold">Pesquisar documentos oficiais</h3><div className="mt-2 flex flex-wrap gap-2">{monitoramentoSelecionado.officialSearches.map((search) => <a key={search.source} href={safeHref(search.url)} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center rounded-full border border-border px-4 py-2 text-sm text-primary hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">{search.source} ↗</a>)}</div><p className="mt-2 text-xs text-muted-foreground">São buscas sugeridas; os resultados ainda não são evidência confirmada.</p></div> : null}
               <div><h3 className="font-semibold">Histórico da coleta</h3><ul className="mt-2 space-y-1 text-sm text-muted-foreground">{(monitoramentoSelecionado.timeline || []).map((event) => <li key={`${event.event}-${event.at}`}>{event.event} · {formatDateTimeBR(event.at)}</li>)}</ul></div>
               <div className="rounded-xl border border-border bg-secondary/20 p-4">
                 <h3 className="font-semibold">Próximas verificações</h3>
                 <p className="mt-2 text-muted-foreground">Identificar pessoas, processos e documentos oficiais antes de criar um dossiê confirmado.</p>
               </div>
-              <a href={monitoramentoSelecionado.link} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-2 text-primary underline">Abrir matéria original <ExternalLink className="h-4 w-4" /></a>
+              <a href={safeHref(monitoramentoSelecionado.link)} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-2 text-primary underline">Abrir matéria original <ExternalLink className="h-4 w-4" /></a>
             </div>
           )}
         </DialogContent>

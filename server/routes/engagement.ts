@@ -45,7 +45,7 @@ router.post("/reaction", requireUser, async (req: Request, res: Response) => {
     const { rows } = await pool.query(query, [userId, targetType, targetId, type]);
     return res.json({ reaction: rows[0] });
   } catch (err: any) {
-    console.error("[engagement] error setting reaction", err);
+    console.error("[engagement] error setting reaction", { name: err?.name, code: err?.code });
     return res.status(500).json({ error: "Internal server error" });
   }
 });
@@ -64,7 +64,7 @@ router.delete("/reaction", requireUser, async (req: Request, res: Response) => {
     );
     return res.json({ success: true });
   } catch (err: any) {
-    console.error("[engagement] error deleting reaction", err);
+    console.error("[engagement] error deleting reaction", { name: err?.name, code: err?.code });
     return res.status(500).json({ error: "Internal server error" });
   }
 });
@@ -101,7 +101,7 @@ router.get("/reactions/:targetType/:targetId", async (req: Request, res: Respons
 
     return res.json({ likes, dislikes, userVote });
   } catch (err: any) {
-    console.error("[engagement] error getting reactions", err);
+    console.error("[engagement] error getting reactions", { name: err?.name, code: err?.code });
     return res.status(500).json({ error: "Internal server error" });
   }
 });
@@ -133,7 +133,7 @@ router.post("/comment", requireUser, async (req: Request, res: Response) => {
       }
     });
   } catch (err: any) {
-    console.error("[engagement] error creating comment", err);
+    console.error("[engagement] error creating comment", { name: err?.name, code: err?.code });
     return res.status(500).json({ error: "Internal server error" });
   }
 });
@@ -171,7 +171,7 @@ router.get("/comments/:targetType/:targetId", async (req: Request, res: Response
 
     return res.json({ comments });
   } catch (err: any) {
-    console.error("[engagement] error getting comments", err);
+    console.error("[engagement] error getting comments", { name: err?.name, code: err?.code });
     return res.status(500).json({ error: "Internal server error" });
   }
 });

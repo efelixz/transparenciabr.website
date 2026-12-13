@@ -1,3 +1,4 @@
+import { safeHref } from "@shared/safe-url";
 /** Lista 4 · Rodada 3 — peças comuns (fonte, lacuna, formatação). */
 export interface FonteDados { nome: string; url: string; coletadoEm?: string }
 export interface LacunaDados { status: string; motivo: string }
@@ -13,7 +14,7 @@ export function FonteLinha({ fonte }: { fonte: FonteDados | null }) {
   return (
     <span>
       Fonte oficial:{" "}
-      <a className="text-primary underline" href={fonte.url} target="_blank" rel="noreferrer">{fonte.nome}</a>
+      <a className="text-primary underline" href={safeHref(fonte.url)} target="_blank" rel="noreferrer">{fonte.nome}</a>
       {fonte.coletadoEm ? <> · coletado em {fonte.coletadoEm}</> : null}
     </span>
   );

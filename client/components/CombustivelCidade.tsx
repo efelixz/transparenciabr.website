@@ -1,3 +1,4 @@
+import { safeHref } from "@shared/safe-url";
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
 
@@ -329,13 +330,13 @@ function FonteELimitacoes({ dados }: { dados: CombustivelCidadeDados }) {
       ) : null}
       <p className="mt-3 text-xs leading-5 text-muted-foreground">
         Fonte:{" "}
-        <a className="text-primary underline" href={dados.fonte.pagina} target="_blank" rel="noreferrer">
+        <a className="text-primary underline" href={safeHref(dados.fonte.pagina)} target="_blank" rel="noreferrer">
           {dados.fonte.nome}
         </a>
         {dados.serie[0]?.arquivoUrl ? (
           <>
             {" · "}
-            <a className="text-primary underline" href={dados.serie[0].arquivoUrl} target="_blank" rel="noreferrer">
+            <a className="text-primary underline" href={safeHref(dados.serie[0].arquivoUrl)} target="_blank" rel="noreferrer">
               arquivo CSV da coleta
             </a>
           </>

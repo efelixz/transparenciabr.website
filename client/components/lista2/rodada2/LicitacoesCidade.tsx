@@ -1,3 +1,4 @@
+import { safeHref } from "@shared/safe-url";
 /** Lista 2 · Rodada 2 · Item 7 — Licitações da cidade (PNCP). */
 export interface LicitacaoDados {
   id: string;
@@ -47,7 +48,7 @@ export function LicitacoesCidade({
               {licitacoes.map((lic) => (
                 <tr key={lic.id} className="border-t border-border/50 align-top">
                   <td className="py-2 pr-3">
-                    <a className="text-primary underline" href={lic.fonteUrl} target="_blank" rel="noreferrer">
+                    <a className="text-primary underline" href={safeHref(lic.fonteUrl)} target="_blank" rel="noreferrer">
                       {lic.objeto}
                     </a>
                     <span className="block text-xs text-muted-foreground">
@@ -62,7 +63,7 @@ export function LicitacoesCidade({
                     {lic.vencedor ? (
                       <>
                         {lic.vencedor.fornecedorNome}{" "}
-                        <a className="text-primary underline" href={lic.vencedor.fonte.url} target="_blank" rel="noreferrer">
+                        <a className="text-primary underline" href={safeHref(lic.vencedor.fonte.url)} target="_blank" rel="noreferrer">
                           ({lic.vencedor.fonte.nome})
                         </a>
                       </>

@@ -12,6 +12,11 @@ const NAV = [
   { to: "/economia", label: "Economia" },
   { to: "/contratos", label: "Contratos" },
   { to: "/verificador", label: "Verificador" },
+  // Check-up SEO 2026-12-13: estas três rotas públicas não tinham
+  // nenhum link interno (órfãs) — o rodapé é o link de todas as páginas.
+  { to: "/supersalarios", label: "Supersalários" },
+  { to: "/simulador", label: "Simulador" },
+  { to: "/jovem-cidadao", label: "Jovem cidadão" },
 ];
 
 const INSTITUCIONAL = [

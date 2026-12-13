@@ -1,3 +1,4 @@
+import { safeImageSrc } from "@shared/safe-url";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Header from "@/components/Header";
@@ -139,7 +140,7 @@ export default function Perfil() {
           <Card className="p-6 lg:col-span-1">
             <div className="flex flex-col items-center text-center">
               <Avatar className="h-24 w-24 border border-border">
-                <AvatarImage src={form.avatar || undefined} alt={form.nome} />
+                <AvatarImage src={safeImageSrc(form.avatar)} alt={form.nome} />
                 <AvatarFallback className="bg-primary/10 text-primary text-xl font-semibold">{initials}</AvatarFallback>
               </Avatar>
               <h2 className="mt-4 text-xl font-semibold">{form.nome || "Sem nome"}</h2>

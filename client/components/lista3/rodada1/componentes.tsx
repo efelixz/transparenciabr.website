@@ -1,3 +1,4 @@
+import { safeHref } from "@shared/safe-url";
 import { useId, useState } from "react";
 import { FonteLink, Lacunas, moeda } from "../../rodada1/comum";
 
@@ -55,7 +56,7 @@ export function NewsletterCidade({ env }: {
             {edicao.itens.map((i) => (
               <li key={i.id}>
                 {i.titulo} — fonte:{" "}
-                <a className="underline" href={i.fonteUrl} target="_blank" rel="noreferrer">
+                <a className="underline" href={safeHref(i.fonteUrl)} target="_blank" rel="noreferrer">
                   {i.fonteNome}
                 </a>
               </li>
@@ -132,7 +133,7 @@ export function PodcastDiario({ env, feedUrl }: {
                 {seg.fonteUrl && (
                   <>
                     {" "}
-                    <a className="underline" href={seg.fonteUrl} target="_blank" rel="noreferrer">
+                    <a className="underline" href={safeHref(seg.fonteUrl)} target="_blank" rel="noreferrer">
                       fonte
                     </a>
                   </>
@@ -142,7 +143,7 @@ export function PodcastDiario({ env, feedUrl }: {
           </ol>
           {feedUrl && (
             <p>
-              <a className="underline" href={feedUrl}>Assinar o feed RSS do podcast</a>
+              <a className="underline" href={safeHref(feedUrl)}>Assinar o feed RSS do podcast</a>
             </p>
           )}
         </div>
@@ -191,7 +192,7 @@ export function VideoCurtoDia({ env }: {
           </ol>
           <p>
             Fonte visível na tela:{" "}
-            <a className="underline" href={video.fonteUrl} target="_blank" rel="noreferrer">
+            <a className="underline" href={safeHref(video.fonteUrl)} target="_blank" rel="noreferrer">
               {video.fonteNome} ({video.fonteDominio})
             </a>
           </p>
@@ -269,7 +270,7 @@ export function MapaObrasCidade({ env }: {
                   <td className="pr-2">{o.prazoOficial ?? "não publicado"}</td>
                   <td className="pr-2">{o.situacaoRotulo}</td>
                   <td>
-                    <a className="underline" href={o.fonteUrl} target="_blank" rel="noreferrer">
+                    <a className="underline" href={safeHref(o.fonteUrl)} target="_blank" rel="noreferrer">
                       {o.fonteNome}
                     </a>
                   </td>
@@ -337,7 +338,7 @@ export function ComparadorSalariosCargos({ env }: {
                 </td>
                 <td>
                   {l.fonteUrl ? (
-                    <a className="underline" href={l.fonteUrl} target="_blank" rel="noreferrer">
+                    <a className="underline" href={safeHref(l.fonteUrl)} target="_blank" rel="noreferrer">
                       {l.fonteNome}
                     </a>
                   ) : (

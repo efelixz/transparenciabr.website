@@ -76,7 +76,9 @@ export function resolveRedisClientOptions(env: NodeJS.ProcessEnv = process.env) 
       ...auth,
       socket: {
         tls: true as const,
-        rejectUnauthorized: env.REDIS_TLS_REJECT_UNAUTHORIZED === "true",
+        // Seguro por padrão: só desliga a verificação do certificado com
+        // REDIS_TLS_REJECT_UNAUTHORIZED=false explícito (autoassinado).
+        rejectUnauthorized: env.REDIS_TLS_REJECT_UNAUTHORIZED !== "false",
         connectTimeout: 5_000,
       },
     };

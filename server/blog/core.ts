@@ -67,10 +67,54 @@ function tag(block: string, name: string): string | null {
   return match ? decodeEntities(match[1]).trim() : null;
 }
 
+export const MAX_FEED_CHARS = 2_000_000;
+const MAX_FEED_ITEMS = 200;
+const MAX_ITEM_CHARS = 128_000;
+
+/** Link de fonte: só https válido, sem credenciais embutidas nem controles. */
+export function isHttpsSourceUrl(value: unknown): boolean {
+  if (typeof value !== "string" || /[\u0000-\u0020\u007f\\]/.test(value)) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Extrai blocos <item>/<entry> com varredura linear (indexOf).
+ * Regex preguiçosa sobre feed sem fechamento era quadrática: 320 KB de
+ * "<item>" repetido levava ~6 s de CPU (ReDoS de fonte externa).
+ */
+function extractBlocks(xml: string, name: "item" | "entry"): string[] {
+  const lower = xml.toLowerCase();
+  const open = `<${name}`;
+  const close = `</${name}>`;
+  const blocks: string[] = [];
+  let cursor = 0;
+  while (blocks.length < MAX_FEED_ITEMS) {
+    const start = lower.indexOf(open, cursor);
+    if (start < 0) break;
+    const after = xml[start + open.length];
+    if (after !== ">" && !/\s/.test(after ?? "")) {
+      cursor = start + open.length;
+      continue;
+    }
+    const end = lower.indexOf(close, start + open.length);
+    if (end < 0) break;
+    if (end - start <= MAX_ITEM_CHARS) blocks.push(xml.slice(start, end + close.length));
+    cursor = end + close.length;
+  }
+  return blocks;
+}
+
 /** Parser RSS 2.0/Atom mínimo e defensivo; item sem título ou link é descartado. */
-export function parseFeed(xml: string): RawFeedItem[] {
+export function parseFeed(xmlInput: string): RawFeedItem[] {
   const items: RawFeedItem[] = [];
-  const blocks = xml.match(/<item[\s>][\s\S]*?<\/item>/gi) ?? xml.match(/<entry[\s>][\s\S]*?<\/entry>/gi) ?? [];
+  const xml = typeof xmlInput === "string" ? xmlInput.slice(0, MAX_FEED_CHARS) : "";
+  const itemBlocks = extractBlocks(xml, "item");
+  const blocks = itemBlocks.length ? itemBlocks : extractBlocks(xml, "entry");
   for (const block of blocks) {
     const title = stripHtml(tag(block, "title") ?? "");
     let link = stripHtml(tag(block, "link") ?? "");
@@ -78,7 +122,7 @@ export function parseFeed(xml: string): RawFeedItem[] {
       const href = block.match(/<link[^>]*href="([^"]+)"/i);
       link = href ? decodeEntities(href[1]) : "";
     }
-    if (!title || !/^https:\/\//.test(link)) continue;
+    if (!title || !isHttpsSourceUrl(link)) continue;
     const description = stripHtml(
       tag(block, "description") ?? tag(block, "summary") ?? tag(block, "content") ?? "",
     ).slice(0, 1200);
@@ -228,7 +272,7 @@ export function buildDraft(input: {
   const { item, source, collectedAt } = input;
   const category = classifyCategory(item);
   if (!category) return null;
-  if (!item.title || !/^https:\/\//.test(item.link)) return null;
+  if (!item.title || !isHttpsSourceUrl(item.link)) return null;
 
   const sentences = item.description
     .split(/(?<=[.!?])\s+/)
@@ -286,7 +330,7 @@ export function validatePublishable(post: BlogPost): string[] {
   if (!post.reviewerId) problems.push("sem revisor editorial registrado");
   if (!post.reviewedAt) problems.push("sem data de revisão");
   if (post.sources.length === 0) problems.push("sem fonte");
-  if (post.sources.some((source) => !/^https:\/\//.test(source.url))) {
+  if (post.sources.some((source) => !isHttpsSourceUrl(source.url))) {
     problems.push("fonte sem URL https");
   }
   if (!post.title.trim() || !post.summary.trim()) problems.push("título ou resumo vazio");

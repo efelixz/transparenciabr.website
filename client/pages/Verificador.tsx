@@ -1,3 +1,4 @@
+import { safeHref } from "@shared/safe-url";
 import { useState, useRef } from "react";
 import Header from "@/components/Header";
 import { Card } from "@/components/ui/card";
@@ -499,7 +500,7 @@ export default function Verificador() {
                         {f.url ? (
                           f.url.startsWith("/") ? (
                             <a
-                              href={f.url}
+                              href={safeHref(f.url)}
                               className="flex-none rounded px-3 py-1 text-xs font-medium text-primary transition hover:underline"
                               aria-label={`Abrir ${f.nome}`}
                             >
@@ -507,7 +508,7 @@ export default function Verificador() {
                             </a>
                           ) : (
                             <a
-                              href={f.url}
+                              href={safeHref(f.url)}
                               target="_blank"
                               rel="noreferrer"
                               className="flex flex-none items-center gap-1 rounded px-3 py-1 text-xs font-medium text-primary transition hover:underline"
@@ -531,7 +532,7 @@ export default function Verificador() {
               {resultado.tipo === "politico" && resultado.fontes[0]?.url?.startsWith("/") && (
                 <div className="text-center">
                   <Button asChild>
-                    <a href={resultado.fontes[0].url}>Ver dossiê completo do político</a>
+                    <a href={safeHref(resultado.fontes[0].url)}>Ver dossiê completo do político</a>
                   </Button>
                 </div>
               )}

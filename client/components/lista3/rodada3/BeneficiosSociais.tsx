@@ -1,3 +1,4 @@
+import { safeHref } from "@shared/safe-url";
 /** Lista 3 · Rodada 3 · Item 14 — Benefícios sociais (triagem orientativa). */
 export interface ResultadoBeneficioDados {
   beneficioId: string;
@@ -40,11 +41,11 @@ export function BeneficiosSociais({ dados }: { dados: BeneficiosSociaisDados }) 
               <p className="text-sm font-medium">{ROTULO_RESULTADO[resultado.resultado]}.</p>
               <p className="mt-1 text-sm">Regra oficial (resumo citado): {resultado.regraOficialResumo}</p>
               <p className="mt-1 text-sm">
-                <a className="text-primary underline" href={resultado.linkOficial} target="_blank" rel="noreferrer">
+                <a className="text-primary underline" href={safeHref(resultado.linkOficial)} target="_blank" rel="noreferrer">
                   Inscrição/informação no órgão oficial
                 </a>{" "}
                 · Fonte da regra:{" "}
-                <a className="text-primary underline" href={resultado.fonte.url} target="_blank" rel="noreferrer">
+                <a className="text-primary underline" href={safeHref(resultado.fonte.url)} target="_blank" rel="noreferrer">
                   {resultado.fonte.nome}
                 </a>
               </p>

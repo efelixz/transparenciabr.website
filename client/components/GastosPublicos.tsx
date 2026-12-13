@@ -1,3 +1,4 @@
+import { safeHref } from "@shared/safe-url";
 import { useEffect, useMemo, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { formatDateBR } from "@/lib/format";
@@ -88,7 +89,7 @@ function SourceLine({
     <span className="block text-xs leading-5 text-muted-foreground">
       Fonte oficial:{" "}
       {url ? (
-        <a className="text-primary underline" href={url} target="_blank" rel="noreferrer">
+        <a className="text-primary underline" href={safeHref(url)} target="_blank" rel="noreferrer">
           {sourceName || url}
         </a>
       ) : (
@@ -277,7 +278,7 @@ function PressItem({ item }: { item: PressLayerItem }) {
       </div>
       <p className="mt-2 break-words font-semibold leading-6">
         {url ? (
-          <a className="text-primary underline" href={url} target="_blank" rel="noreferrer">
+          <a className="text-primary underline" href={safeHref(url)} target="_blank" rel="noreferrer">
             {item.title}
           </a>
         ) : (
