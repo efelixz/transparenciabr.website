@@ -186,3 +186,17 @@ estado seguro descrito lá (lacuna rotulada, nunca dado presumido).
   pública.
 - Detalhes: `docs/LISTA3_20_RESUMO.md` e `LISTA3_RODADA1.md`…
   `LISTA3_RODADA4.md`.
+
+## Quarta lista de 20 melhorias (2026-12-13, código local)
+
+- Código local pronto em 4 rodadas (`server/lista4/`, componentes em
+  `client/components/lista4/`), rotas montadas em `server/index.ts` sem
+  loaders: leituras respondem lacuna explícita, cálculo puro funciona,
+  nenhum envio externo e nenhuma escrita pública sem moderação/gate.
+- Em produção verificado: nada — não publicado; cada item só conta como
+  cobertura após deploy + loader/coletor oficial + verificação na rota
+  pública. Achados medidos locais: contraste `destructive` 3,58:1
+  (abaixo de AA) e carga inicial de 390 KB gzip acima do orçamento de
+  250 KB declarado.
+- Detalhes: `docs/LISTA4_20_RESUMO.md` e `LISTA4_RODADA1.md`…
+  `LISTA4_RODADA4.md`.

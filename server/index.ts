@@ -67,6 +67,10 @@ import { registerLista3Rodada1Routes } from "./lista3/rodada1/routes";
 import { registerLista3Rodada2Routes } from "./lista3/rodada2";
 import { registerLista3Rodada3Routes } from "./lista3/rodada3/routes";
 import { createLista3Rodada4Router } from "./lista3/rodada4";
+import { registerLista4Rodada1Routes } from "./lista4/rodada1";
+import { registerLista4Rodada2Routes } from "./lista4/rodada2";
+import { registerLista4Rodada3Routes } from "./lista4/rodada3/routes";
+import { createLista4Rodada4Router } from "./lista4/rodada4";
 import {
   getCacheNamespaceVersionRoute,
   getInfraStatus,
@@ -338,6 +342,14 @@ export function createServer() {
   registerLista3Rodada2Routes(app);
   registerLista3Rodada3Routes(app);
   app.use("/api/lista3/rodada4", createLista3Rodada4Router());
+
+  // Quarta lista de 20 melhorias (rodadas 1-4): sem loaders ligados, as
+  // leituras respondem lacuna explícita; cálculo puro funciona; nenhum
+  // envio externo e nenhuma escrita pública sem moderação/gate.
+  registerLista4Rodada1Routes(app);
+  registerLista4Rodada2Routes(app);
+  registerLista4Rodada3Routes(app);
+  app.use("/api/lista4/rodada4", createLista4Rodada4Router());
 
   // Rotas de scoring de confiabilidade
   registerScoringRoutes(app);
