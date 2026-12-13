@@ -1,0 +1,46 @@
+name: Deploy
+
+# Deploy automatico apos CI verde na main.
+# Requer dois secrets do repositorio (Settings > Secrets and variables > Actions):
+#   COOLIFY_WEBHOOK_URL - URL de deploy do aplicativo no Coolify
+#   COOLIFY_TOKEN       - token de API do Coolify (nunca commitar o valor)
+# Sem os secrets, o job falha com mensagem clara e nada e publicado.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+jobs:
+  deploy:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Disparar deploy no Coolify
+        env:
+          COOLIFY_WEBHOOK_URL: ${{ secrets.COOLIFY_WEBHOOK_URL }}
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+        run: |
+          if [ -z "$COOLIFY_WEBHOOK_URL" ] || [ -z "$COOLIFY_TOKEN" ]; then
+            echo "::error::Secrets COOLIFY_WEBHOOK_URL e COOLIFY_TOKEN nao configurados. Veja docs/AUTOMATIZAR_DEPLOY.md"
+            exit 1
+          fi
+          curl -fsS -X POST "$COOLIFY_WEBHOOK_URL" \
+            -H "Authorization: Bearer $COOLIFY_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d '{}'
+          echo "Deploy disparado no Coolify."
+
+      - name: Aguardar site saudavel
+        run: |
+          for i in $(seq 1 30); do
+            body=$(curl -fsS https://transparenciabr.website/api/health || true)
+            echo "tentativa $i: $body"
+            case "$body" in
+              *'"status":"ok"'*) echo "Site saudavel apos deploy."; exit 0 ;;
+            esac
+            sleep 20
+          done
+          echo "::error::Site nao ficou saudavel em 10 minutos apos o deploy."
+          exit 1
