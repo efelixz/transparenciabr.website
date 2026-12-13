@@ -53,13 +53,13 @@ function fakeQuery(sqlRaw: string, params: any[] = []): Promise<{ rows: any[]; r
   if (sql.includes("to_regclass")) return done([{ outbox: null, assinaturas: null }]);
 
   if (sql.startsWith("INSERT INTO users")) {
-    const [email, password_hash, full_name, cpf_hash, birth_date, city, state] = params;
+    const [email, password_hash, full_name, cpf_hash, birth_date, city, state, role] = params;
     if (db.users.some((u) => u.email === email || (cpf_hash && u.cpf_hash === cpf_hash))) {
       return done([]);
     }
     const user: User = {
       id: db.nextId++, email, password_hash, full_name, cpf_hash, birth_date, city, state,
-      role: "user", avatar_url: null, email_verified_at: null,
+      role: role || "user", avatar_url: null, email_verified_at: null,
       totp_enabled_at: null, totp_secret_encrypted: null,
       totp_pending_secret_encrypted: null, totp_pending_expires_at: null,
       totp_last_counter: -1, settings_json: {},
@@ -96,6 +96,12 @@ function fakeQuery(sqlRaw: string, params: any[] = []): Promise<{ rows: any[]; r
     const token = db.verificationTokens.find((t) => t.token_hash === params[0]);
     if (token) token.used_at = new Date().toISOString();
     return done();
+  }
+  if (sql.startsWith("UPDATE users SET role = 'admin'")) {
+    const user = db.users.find((u) => u.id === params[0] && u.role !== "admin");
+    if (!user) return done([]);
+    user.role = "admin";
+    return done([{ id: user.id }]);
   }
   if (sql.startsWith("UPDATE users SET email_verified_at")) {
     const user = db.users.find((u) => u.id === params[0]);
@@ -452,5 +458,66 @@ describe("exclusão de conta LGPD", () => {
     const deleted = await del({ password: PASSWORD, confirm: "EXCLUIR" }, cookie);
     expect(deleted.res.status).toBe(200);
     expect(db.users).toHaveLength(0);
+  });
+});
+
+describe("bootstrap de admin via ADMIN_EMAILS", () => {
+  it("cadastro com e-mail da lista nasce admin; fora da lista, user", async () => {
+    process.env.ADMIN_EMAILS = " Dono@Exemplo.org , segundo@exemplo.org ";
+    try {
+      await post("/api/auth/register", {
+        email: "dono@exemplo.org", password: PASSWORD, full_name: "Dono Teste",
+      });
+      await post("/api/auth/register", {
+        email: "visitante@exemplo.org", password: PASSWORD, full_name: "Visitante Teste",
+      });
+      expect(db.users.find((u) => u.email === "dono@exemplo.org")!.role).toBe("admin");
+      expect(db.users.find((u) => u.email === "visitante@exemplo.org")!.role).toBe("user");
+    } finally {
+      delete process.env.ADMIN_EMAILS;
+    }
+  });
+
+  it("campo role=admin do cliente continua recusado", async () => {
+    process.env.ADMIN_EMAILS = "esperto@exemplo.org";
+    try {
+      const res = await post("/api/auth/register", {
+        email: "esperto@exemplo.org", password: PASSWORD,
+        full_name: "Esperto Teste", role: "admin",
+      });
+      expect(res.res.status).toBe(400);
+      expect(db.users.some((u) => u.email === "esperto@exemplo.org")).toBe(false);
+    } finally {
+      delete process.env.ADMIN_EMAILS;
+    }
+  });
+
+  it("conta antiga é promovida no login; lista vazia não promove ninguém", async () => {
+    await post("/api/auth/register", {
+      email: "antiga@exemplo.org", password: PASSWORD, full_name: "Conta Antiga",
+    });
+    expect(db.users.find((u) => u.email === "antiga@exemplo.org")!.role).toBe("user");
+
+    const semLista = await post("/api/auth/login", {
+      email: "antiga@exemplo.org", password: PASSWORD,
+    });
+    expect(semLista.body.user.role).toBe("user");
+
+    process.env.ADMIN_EMAILS = "antiga@exemplo.org";
+    try {
+      const login = await post("/api/auth/login", {
+        email: "antiga@exemplo.org", password: PASSWORD,
+      });
+      expect(login.res.status).toBe(200);
+      expect(login.body.user.role).toBe("admin");
+      expect(db.users.find((u) => u.email === "antiga@exemplo.org")!.role).toBe("admin");
+    } finally {
+      delete process.env.ADMIN_EMAILS;
+    }
+    // Remoção da lista não rebaixa automaticamente.
+    const depois = await post("/api/auth/login", {
+      email: "antiga@exemplo.org", password: PASSWORD,
+    });
+    expect(depois.body.user.role).toBe("admin");
   });
 });

@@ -351,6 +351,18 @@ enquanto não decidir — nenhuma etapa deve improvisar além dele.
 | 10 | **Profundidade do backfill × ampliação de cargos** | Priorizar histórico de votos/TSE × assembleias/municípios logo após o deploy, e até que ano voltar | Ordem e duração das Etapas 3 e 8 | Janelas recentes primeiro; profundidade registrada antes de rodar |
 | 11 | **Operação contínua** | TSE manual por eleição (recomendado nos docs) × agendar retificações; cidades/UFs da camada local depois de SP; canal real de correção; `DATAJUD_API_KEY` em produção | Frescor do dado e contato público | Manual com `sync_state` conferido; rodapé sem contato inventado |
 
+## Conta admin — bootstrap pós-deploy
+
+- [ ] Jefferson cadastra a conta no site com o e-mail dele.
+- [ ] Definir `ADMIN_EMAILS` no Coolify com esse e-mail (só no painel,
+      nunca no chat/repositório) e redeploy.
+- [ ] Login com essa conta e conferir `role=admin` (a promoção acontece
+      no cadastro ou neste login; sem a variável ninguém vira admin).
+- [ ] Ativar o 2FA TOTP do admin (exige `TOTP_ENCRYPTION_KEY` no
+      Coolify, com backup da chave).
+- [ ] Lembrar: tirar o e-mail de `ADMIN_EMAILS` depois **não rebaixa**
+      a conta; rebaixar é ação deliberada no banco.
+
 ## Blog automatizado — passos pós-deploy
 
 - [ ] Rodar migração (tabelas `blog_posts` e `blog_collection_runs`).

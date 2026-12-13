@@ -18,6 +18,7 @@ import {
   verifyTotpCode,
   TotpEncryptionKeyError,
 } from "../security/totp";
+import { initialRoleForEmail, promoteIfAdminEmail } from "../security/adminBootstrap";
 import { createHash, randomBytes } from "node:crypto";
 import { isIP } from "node:net";
 
@@ -75,11 +76,13 @@ router.post("/register", async (req, res, next) => {
     const passwordHash = await hashPassword(password);
     const pool = getPgPool();
     const { rows } = await pool.query(
-      `INSERT INTO users (email, password_hash, full_name, cpf_hash, birth_date, city, state)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
+      `INSERT INTO users (email, password_hash, full_name, cpf_hash, birth_date, city, state, role)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
        ON CONFLICT DO NOTHING
        RETURNING id, email`,
-      [email, passwordHash, full_name, cpf ? hashCpf(cpf) : null, birth_date || null, city || null, state || null]);
+      // Papel decidido só pelo servidor via ADMIN_EMAILS; o cliente
+      // não tem campo para pedir admin (schema .strict() recusa).
+      [email, passwordHash, full_name, cpf ? hashCpf(cpf) : null, birth_date || null, city || null, state || null, initialRoleForEmail(email)]);
     if (rows[0]) {
       const token = await issueEmailVerificationToken(pool, rows[0].id);
       const base = resolvePublicBaseUrl(req);
@@ -223,6 +226,9 @@ router.post("/login", async (req, res, next) => {
       }
       throw error;
     }
+    // Bootstrap de admin: conta antiga cujo e-mail entrou em
+    // ADMIN_EMAILS é promovida neste login (senha e 2FA já conferidos).
+    if (await promoteIfAdminEmail(getPgPool(), user)) user.role = "admin";
     const {
       password_hash: _,
       totp_secret_encrypted: __,

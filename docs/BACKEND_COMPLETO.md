@@ -61,6 +61,15 @@ Rodar de novo é seguro (idempotente); não há migração destrutiva.
 - **Alertas internos** (`/api/rodada3/alertas/*`, logado): assinatura
   com opt-in explícito, pausar/reativar/cancelar, notificações internas
   deduplicadas. **Nenhum envio externo** (e-mail/push não existem).
+- **Bootstrap de admin** (`ADMIN_EMAILS`, lista separada por vírgula,
+  definida só no Coolify): e-mail exato da lista vira `role='admin'`
+  no cadastro ou no próximo login bem-sucedido; sem a variável
+  ninguém vira admin; o cliente não tem campo para pedir admin
+  (schema `.strict()` recusa `role=admin`); tirar um e-mail da lista
+  **não rebaixa** quem já é admin (rebaixar é ação deliberada no
+  banco). Passo de Jefferson: cadastrar a conta no site com o e-mail
+  dele, definir `ADMIN_EMAILS` no Coolify com esse e-mail,
+  redeploy/login e ativar o 2FA.
 - **Admin** (tudo sob `requireAdmin`, e o gate global cobre `/api/admin/*`
   em qualquer caixa): infra/cache/enrichment, backfill, dossiês e
   envios, revisão de escândalos, moderação de resumos de IA, logs,
