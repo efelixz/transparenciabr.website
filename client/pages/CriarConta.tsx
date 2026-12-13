@@ -119,7 +119,9 @@ export default function CriarConta() {
   const [termos, setTermos] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState(false);
+  // Cadastro neutro (202): a mensagem é a do servidor, igual para e-mail
+  // novo ou já cadastrado; nada aqui afirma conta criada/e-mail enviado.
+  const [successMessage, setSuccessMessage] = useState("");
 
   // Busca cidades do IBGE quando UF muda
   useEffect(() => {
@@ -172,17 +174,18 @@ export default function CriarConta() {
         }),
       });
 
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
         throw new Error(data.error || "Erro ao registrar conta");
       }
 
-      if (data.user) {
-        localStorage.setItem("authUser", JSON.stringify(data.user));
-      }
-
-      setSuccess(true);
+      // Sem login automático e sem guardar usuário: o servidor responde
+      // 202 neutro exista ou não a conta (anti-enumeração).
+      setSuccessMessage(
+        data.message ||
+          "Se os dados estiverem corretos, enviaremos um e-mail para confirmar a conta. Se já tiver conta, faça login ou recupere a senha.",
+      );
     } catch (err: any) {
       setError(err.message || "Erro de conexão ao servidor");
     } finally {
@@ -209,17 +212,22 @@ export default function CriarConta() {
               </p>
             </div>
 
-            {success ? (
+            {successMessage ? (
               <div className="py-6 text-center">
                 <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500/10">
                   <svg className="h-8 w-8 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                   </svg>
                 </div>
-                <h2 className="text-xl font-bold text-emerald-400">Conta criada com sucesso!</h2>
+                <h2 className="text-xl font-bold text-emerald-400">Solicitação registrada</h2>
+                <p role="status" className="mt-2 text-sm text-muted-foreground">
+                  {successMessage}
+                </p>
                 <p className="mt-2 text-sm text-muted-foreground">
-                  Enviamos um e-mail de confirmação para <strong>{email}</strong>.<br />
-                  Verifique sua caixa de entrada ou a pasta de spam para ativar a conta.
+                  Por segurança, esta tela não confirma se o e-mail já tinha
+                  conta. Se um link de confirmação chegar, ele vale por 24
+                  horas; se não chegar, você pode pedir um novo em{" "}
+                  <Link to="/confirmar-email" className="text-primary hover:underline">confirmar e-mail</Link>.
                 </p>
                 <Link to="/login" className="mt-6 inline-block w-full">
                   <Button variant="outline" className="w-full">Ir para o Login</Button>

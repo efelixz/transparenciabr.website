@@ -245,7 +245,7 @@ export function MapaObrasCidade({ env }: {
               ))}
             </ul>
           </div>
-          <table className="w-full text-left">
+          <div className="overflow-x-auto"><table className="w-full min-w-[520px] text-left">
             <caption className="py-1 text-left font-medium">
               Lista de obras (equivalente acessível ao mapa)
             </caption>
@@ -277,7 +277,7 @@ export function MapaObrasCidade({ env }: {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </div>
       ) : (
         <p className="text-sm text-muted-foreground">
@@ -308,7 +308,7 @@ export function ComparadorSalariosCargos({ env }: {
           {env.dados.periodoReferencia ?? "não definido"}. Sem vencedor e sem ranking:
           valores lado a lado, cada um com fonte e período.
         </p>
-        <table className="w-full text-left">
+        <div className="overflow-x-auto"><table className="w-full min-w-[520px] text-left">
           <caption className="py-1 text-left font-medium">
             Salários por cargo na mesma régua e período
           </caption>
@@ -348,7 +348,7 @@ export function ComparadorSalariosCargos({ env }: {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       </div>
     </Moldura>
   );

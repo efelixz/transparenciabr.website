@@ -1,6 +1,7 @@
 import "dotenv/config";
 import axios from "axios";
 import { getPgPool } from "./client";
+import { cappedAxiosConfig } from "../security/safeUrl";
 
 /**
  * Script de integração com a API de Dados Abertos da CGU / Portal da Transparência.
@@ -43,7 +44,9 @@ async function importCguSanctions() {
       try {
         const response = await axios.get(`${CGU_BASE_URL}/ceis`, {
           params: { nome: donor, pagina: 1 },
-          headers: { "busca-api-key": CGU_API_KEY }
+          headers: { "busca-api-key": CGU_API_KEY },
+          timeout: 20000,
+          ...cappedAxiosConfig(5 * 1024 * 1024),
         });
 
         const sanctions = response.data;

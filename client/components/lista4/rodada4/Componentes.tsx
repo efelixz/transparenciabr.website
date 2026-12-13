@@ -43,7 +43,7 @@ export function ComparacaoCidades({
           Não-comparável: {(motivosNaoComparavel ?? []).join("; ")}. Valores lado a lado, sem diferença calculada.
         </p>
       )}
-      <table>
+      <div className="overflow-x-auto"><table className="min-w-[520px]">
         <caption>{definicao} ({unidade}) por cidade e período, com a fonte de cada linha</caption>
         <thead>
           <tr><th scope="col">Cidade</th><th scope="col">Período</th><th scope="col">Valor</th><th scope="col">Fonte</th></tr>
@@ -58,7 +58,7 @@ export function ComparacaoCidades({
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
     </section>
   );
 }

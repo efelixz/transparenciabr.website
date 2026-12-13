@@ -5,6 +5,7 @@ import type {
   PolicyProposal,
 } from "../../shared/economy";
 import { getPgPool } from "../postgres/client";
+import { officialRequest } from "../postgres/officialRequest";
 import {
   baselinePolicies,
   brazilDate,
@@ -89,10 +90,10 @@ Método: diagnóstico, alternativas, custos, riscos e avaliação; sem plano ofi
     const configuredModel = process.env.OPENROUTER_MODEL?.trim();
     let model = configuredModel || "openai/gpt-oss-20b";
     if (!configuredModel) {
-      const catalogResponse = await fetch("https://openrouter.ai/api/v1/models", {
+      const catalogResponse = await officialRequest("https://openrouter.ai/api/v1/models", {
         headers: { Authorization: `Bearer ${openRouterKey}` },
         signal: AbortSignal.timeout(15000),
-      });
+      }, { attempts: 1, maxBytes: 5 * 1024 * 1024 });
       if (!catalogResponse.ok)
         throw new Error(`OpenRouter indisponível ou credencial recusada (HTTP ${catalogResponse.status})`);
       const catalog = (await catalogResponse.json()) as {
@@ -131,7 +132,7 @@ Método: diagnóstico, alternativas, custos, riscos e avaliação; sem plano ofi
         .find(Boolean);
       model = (preferred || availableFree[0] || candidates[0])?.id || model;
     }
-    const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+    const response = await officialRequest("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${openRouterKey}`,
@@ -146,7 +147,7 @@ Método: diagnóstico, alternativas, custos, riscos e avaliação; sem plano ofi
         temperature: 0.2,
         max_tokens: 5000,
       }),
-    });
+    }, { attempts: 1, maxBytes: 5 * 1024 * 1024 });
     if (!response.ok)
       throw new Error(`OpenRouter indisponível ou credencial recusada (HTTP ${response.status})`);
     const data = (await response.json()) as any;
@@ -174,9 +175,10 @@ Método: diagnóstico, alternativas, custos, riscos e avaliação; sem plano ofi
     };
   try {
   const headers = { "x-goog-api-key": key, "Content-Type": "application/json" };
-  const listing = await fetch(
+  const listing = await officialRequest(
     "https://generativelanguage.googleapis.com/v1beta/models",
     { headers, signal: AbortSignal.timeout(15000) },
+    { attempts: 1, maxBytes: 5 * 1024 * 1024 },
   );
   if (!listing.ok)
     throw new Error(
@@ -198,7 +200,7 @@ Método: diagnóstico, alternativas, custos, riscos e avaliação; sem plano ofi
       );
   if (!candidate || !/^models\/[a-zA-Z0-9._-]+$/.test(candidate.name))
     throw new Error("Modelo econômico não disponível no catálogo do provedor");
-  const response = await fetch(
+  const response = await officialRequest(
     `https://generativelanguage.googleapis.com/v1beta/${candidate.name}:generateContent`,
     {
       method: "POST",
@@ -213,6 +215,7 @@ Método: diagnóstico, alternativas, custos, riscos e avaliação; sem plano ofi
         },
       }),
     },
+    { attempts: 1, maxBytes: 5 * 1024 * 1024 },
   );
   if (!response.ok)
     throw new Error(`Geração de IA indisponível (HTTP ${response.status})`);

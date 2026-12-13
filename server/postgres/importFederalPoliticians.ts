@@ -3,6 +3,7 @@ import { pathToFileURL } from "node:url";
 import axios from "axios";
 import { closePgPool, getPgPool } from "./client";
 import { buildAvatarPhotoUrl } from "./avatarPhoto";
+import { cappedAxiosConfig } from "../security/safeUrl";
 
 type CamaraDeputy = {
   id: number;
@@ -75,6 +76,7 @@ async function fetchAllCamaraDeputies(): Promise<CamaraDeputy[]> {
         ordenarPor: "nome",
       },
       timeout: 30000,
+      ...cappedAxiosConfig(10 * 1024 * 1024),
       headers: {
         "User-Agent": "TransBrasil/1.0",
         Accept: "application/json",
@@ -118,6 +120,7 @@ function normalizeSenadoParlamentares(raw: any): SenadoParlamentar[] {
 async function fetchAllSenadoParlamentares(): Promise<SenadoParlamentar[]> {
   const response = await axios.get("https://legis.senado.leg.br/dadosabertos/senador/lista/atual", {
     timeout: 30000,
+      ...cappedAxiosConfig(10 * 1024 * 1024),
     headers: {
       "User-Agent": "TransBrasil/1.0",
       Accept: "application/json",

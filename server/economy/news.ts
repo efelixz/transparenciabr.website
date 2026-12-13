@@ -1,3 +1,5 @@
+import { officialRequest } from "../postgres/officialRequest";
+
 export type EconomyNewsItem = {
   title: string;
   url: string;
@@ -22,13 +24,13 @@ async function fetchEconomyNews(): Promise<EconomyNewsItem[]> {
     "https://api.gdeltproject.org/api/v2/doc/doc?query=(Brazil%20OR%20Brasil)%20economy&mode=artlist&format=json&maxrecords=8&sort=HybridRel";
   let articles: Array<Record<string, unknown>> = [];
   try {
-    const response = await fetch(endpoint, { signal: AbortSignal.timeout(12000), headers: { Accept: "application/json" } });
+    const response = await officialRequest(endpoint, { signal: AbortSignal.timeout(12000), headers: { Accept: "application/json" } }, { attempts: 1, maxBytes: 2 * 1024 * 1024 });
     if (response.ok) articles = ((await response.json()) as { articles?: Array<Record<string, unknown>> }).articles || [];
   } catch { /* RSS fallback */ }
   if (!articles.length) {
-    const response = await fetch("https://news.google.com/rss/search?q=Brasil%20economia&hl=pt-BR&gl=BR&ceid=BR:pt-419", { signal: AbortSignal.timeout(12000) });
+    const response = await officialRequest("https://news.google.com/rss/search?q=Brasil%20economia&hl=pt-BR&gl=BR&ceid=BR:pt-419", { signal: AbortSignal.timeout(12000) }, { attempts: 1, maxBytes: 2 * 1024 * 1024 });
     if (response.ok) {
-      const xml = (await response.text()).slice(0, 2_000_000);
+      const xml = await response.text(); // teto de 2 MB já aplicado durante a leitura
       const blocks: string[] = [];
       let cursor = 0;
       while (blocks.length < 50) {

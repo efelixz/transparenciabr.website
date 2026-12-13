@@ -13,6 +13,8 @@
  * com baseUrl oficial informada e verificada por quem integra.
  */
 import { z } from "zod";
+import { parsePublicHttpsUrl, readJsonCapped } from "../security/safeUrl";
+import { officialRequest } from "../postgres/officialRequest";
 
 export type CoberturaCasa = "integrado" | "parser_pronto_sem_importacao" | "nao_integrado" | "desconhecido";
 
@@ -128,8 +130,13 @@ export interface ParlamentarSaplNormalizado {
 }
 
 export function validarBaseSapl(baseUrl: string): string {
-  const url = new URL(baseUrl);
-  if (url.protocol !== "https:") throw new Error("Base SAPL deve ser HTTPS oficial da casa");
+  // https público, sem credencial/porta alternativa/host interno literal.
+  let url: URL;
+  try {
+    url = parsePublicHttpsUrl(baseUrl);
+  } catch {
+    throw new Error("Base SAPL deve ser HTTPS oficial da casa");
+  }
   return url.origin + url.pathname.replace(/\/$/, "");
 }
 
@@ -174,7 +181,7 @@ export function parseParlamentaresSapl(registros: unknown[], baseUrl: string): P
  */
 export async function coletarParlamentaresSapl(
   baseUrl: string,
-  fetchFn: typeof fetch = fetch,
+  fetchFn?: typeof fetch,
   limitePaginas = 100,
 ): Promise<ParlamentarSaplNormalizado[]> {
   const { parlamentares } = urlsSapl(baseUrl);
@@ -185,9 +192,12 @@ export async function coletarParlamentaresSapl(
     const url = new URL(parlamentares);
     url.searchParams.set("page_size", "100");
     url.searchParams.set("page", String(pagina));
-    const resposta = await fetchFn(url, { headers: { Accept: "application/json" } });
+    const init = { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(20_000) };
+    const resposta = fetchFn
+      ? await fetchFn(url, init)
+      : await officialRequest(url.toString(), init, { attempts: 1, maxBytes: 5 * 1024 * 1024 });
     if (!resposta.ok) throw new Error(`SAPL respondeu HTTP ${resposta.status}`);
-    const { registros: daPagina, total: totalInformado, totalPaginas } = parsePaginaSapl(await resposta.json(), pagina);
+    const { registros: daPagina, total: totalInformado, totalPaginas } = parsePaginaSapl(await readJsonCapped(resposta, 5 * 1024 * 1024), pagina);
     registros.push(...daPagina);
     total = totalInformado;
     if (pagina >= totalPaginas) break;

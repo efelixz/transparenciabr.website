@@ -66,6 +66,10 @@ async function fetchFollowingSafeRedirects(
       headers.delete("authorization");
       headers.delete("cookie");
       headers.delete("proxy-authorization");
+      headers.delete("x-api-key");
+      headers.delete("x-goog-api-key");
+      headers.delete("api-key");
+      headers.delete("busca-api-key");
     }
     currentUrl = next.toString();
   }

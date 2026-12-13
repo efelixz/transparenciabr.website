@@ -2,17 +2,19 @@ import type { RequestHandler } from "express";
 import https from "node:https";
 import { getPgPool } from "../postgres/client";
 import crypto from "node:crypto";
+import { officialRequest } from "../postgres/officialRequest";
 
 function requestText(url: string): Promise<{ status: number; text: string }> {
   return new Promise((resolve, reject) => {
     const request = https.get(url, { headers: { "User-Agent": "TransparenciaBR/1.0" } }, (response) => {
-      let text = "";
-      response.setEncoding("utf8");
-      response.on("data", (chunk) => {
-        text += chunk;
-        if (text.length > 2_000_000) request.destroy(new Error("resposta acima do limite de 2 MB"));
+      const chunks: Buffer[] = [];
+      let received = 0;
+      response.on("data", (chunk: Buffer) => {
+        received += chunk.byteLength;
+        if (received > 2 * 1024 * 1024) { request.destroy(new Error("resposta acima do limite de 2 MB")); return; }
+        chunks.push(chunk);
       });
-      response.on("end", () => resolve({ status: response.statusCode || 0, text }));
+      response.on("end", () => resolve({ status: response.statusCode || 0, text: Buffer.concat(chunks).toString("utf8") }));
     });
     request.setTimeout(12000, () => request.destroy(new Error("timeout")));
     request.on("error", reject);
@@ -74,7 +76,7 @@ export const listScandalMonitoring: RequestHandler = async (_req, res, next) => 
     const url = `https://api.gdeltproject.org/api/v2/doc/doc?query=${query}&mode=artlist&format=json&maxrecords=20&sort=HybridRel`;
     let articles: Array<Record<string, unknown>> = [];
     try {
-      const response = await fetch(url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(12000) });
+      const response = await officialRequest(url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(12000) }, { attempts: 1, maxBytes: 2 * 1024 * 1024 });
       if (response.ok) {
         const data = (await response.json()) as { articles?: Array<Record<string, unknown>> };
         articles = data.articles || [];

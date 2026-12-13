@@ -24,10 +24,21 @@ it("queries only the verified case number and rejects confidential responses bef
   vi.stubEnv("DATAJUD_API_KEY","test-key");
   db.query.mockResolvedValue({rows:[{politician_id:"1",field_value_json:example.payload,source_url:example.sourceUrl}]});
   const request=vi.fn().mockResolvedValue(new Response(JSON.stringify({hits:{hits:[{_source:{numeroProcesso:example.payload.numeroProcesso,tribunal:"TJSP",nivelSigilo:1}}]}}),{status:200}));
-  vi.stubGlobal("fetch",request);
-  await expect(importDataJudEvents()).rejects.toThrow("sigiloso");
+  // Costura explícita: host oficial resolvendo para IP público passa na
+  // validação https público real; só o transporte é o mock.
+  await expect(importDataJudEvents({fetchImpl:request as typeof fetch,lookupImpl:async()=>[{address:"93.184.216.34",family:4}]})).rejects.toThrow("sigiloso");
+  expect(request).toHaveBeenCalledTimes(1);
+  expect(request.mock.calls[0][0]).toBe("https://api-publica.datajud.cnj.jus.br/api_publica_tjsp/_search");
   const body=JSON.parse(request.mock.calls[0][1].body);
   expect(body.query.match).toEqual({numeroProcesso:example.payload.numeroProcesso});
   expect(JSON.stringify(body)).not.toContain("nomeParte");
+  expect(db.connect).not.toHaveBeenCalled();
+});
+it("refuses the DataJud host resolving to a private address before any fetch",async()=>{
+  vi.stubEnv("DATAJUD_API_KEY","test-key");
+  db.query.mockResolvedValue({rows:[{politician_id:"1",field_value_json:example.payload,source_url:example.sourceUrl}]});
+  const request=vi.fn();
+  await expect(importDataJudEvents({fetchImpl:request as typeof fetch,lookupImpl:async()=>[{address:"10.0.0.1",family:4}]})).rejects.toThrow("privado");
+  expect(request).not.toHaveBeenCalled();
   expect(db.connect).not.toHaveBeenCalled();
 });

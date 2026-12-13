@@ -53,6 +53,10 @@ export function opcoesStaticProducao() {
   return {
     etag: true,
     lastModified: true,
+    // Sem redirect de diretório: /politicos não vira 301 para
+    // /politicos/; quem serve o HTML pré-renderizado da rota na URL
+    // canônica é o fallback em server/node-build.ts (seo-prerender.ts).
+    redirect: false,
     setHeaders(res: Response, caminhoArquivo: string) {
       res.setHeader("Cache-Control", cacheControlEstatico(caminhoArquivo));
     },

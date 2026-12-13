@@ -144,7 +144,12 @@ const localResetClaims = new Map<string, number>();
  * Retorna false dentro do cooldown; em produção sem Redis, falha fechado.
  */
 export async function claimPasswordResetSlot(email: string): Promise<boolean> {
-  const key = `security:password-reset:${createHash("sha256").update(email).digest("hex")}`;
+  return claimEmailSlot(email, "password-reset");
+}
+
+/** Mesmo cooldown, por finalidade: verificação não bloqueia recuperação. */
+export async function claimEmailSlot(email: string, purpose: "password-reset" | "email-verification"): Promise<boolean> {
+  const key = `security:${purpose}:${createHash("sha256").update(email).digest("hex")}`;
   try {
     const redis = await getRedisClient();
     if (!redis) {

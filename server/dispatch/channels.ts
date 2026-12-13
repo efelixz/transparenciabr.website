@@ -1,4 +1,5 @@
 import nodemailer from "nodemailer";
+import { readJsonCapped } from "../security/safeUrl";
 
 /**
  * Canais de envio do dossiê. Nada é enviado sem configuração explícita no ambiente.
@@ -93,6 +94,40 @@ export async function sendPasswordResetEmail(
   }
 }
 
+export async function sendEmailVerificationEmail(
+  params: { to: string; verifyUrl: string; expiresHours: number },
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<DispatchResult> {
+  if (!emailConfigured(env)) {
+    return { status: "nao_configurado", detail: "SMTP não configurado (SMTP_HOST e SMTP_FROM)." };
+  }
+  try {
+    const port = Number(env.SMTP_PORT || 587);
+    const transport = nodemailer.createTransport({
+      host: env.SMTP_HOST,
+      port,
+      secure: port === 465,
+      auth: env.SMTP_USER ? { user: env.SMTP_USER, pass: env.SMTP_PASS } : undefined,
+    });
+    await transport.sendMail({
+      from: env.SMTP_FROM,
+      to: params.to,
+      subject: "TransparênciaBR — Confirme seu e-mail",
+      text: [
+        "Recebemos um cadastro com este e-mail no TransparênciaBR.",
+        "",
+        `Confirme o endereço pelo link abaixo (válido por ${params.expiresHours} horas):`,
+        params.verifyUrl,
+        "",
+        "Se você não fez este cadastro, ignore este e-mail; nenhuma conta será ativada sem a confirmação quando a verificação estiver exigida.",
+      ].join("\n"),
+    });
+    return { status: "enviado", detail: "E-mail de verificação enviado." };
+  } catch {
+    return { status: "falhou", detail: "Falha ao enviar e-mail de verificação." };
+  }
+}
+
 /**
  * WhatsApp Cloud API (Meta). Mensagens de documento fora da janela de 24 horas
  * exigem modelo aprovado; este envio não cria modelos e falha se a Meta recusar.
@@ -106,9 +141,9 @@ export async function sendDossierWhatsapp(params: { to: string; caption: string;
     form.append("messaging_product", "whatsapp");
     form.append("type", "application/pdf");
     form.append("file", new Blob([new Uint8Array(params.pdf)], { type: "application/pdf" }), params.filename);
-    const upload = await fetch(`${base}/media`, { method: "POST", headers, body: form, signal: AbortSignal.timeout(30_000) });
+    const upload = await fetch(`${base}/media`, { method: "POST", headers, body: form, signal: AbortSignal.timeout(30_000), redirect: "manual" });
     if (!upload.ok) return { status: "falhou", detail: `Meta recusou o upload do PDF (HTTP ${upload.status}).` };
-    const { id } = (await upload.json()) as { id?: string };
+    const { id } = await readJsonCapped<{ id?: string }>(upload, 1024 * 1024);
     if (!id) return { status: "falhou", detail: "Meta não devolveu o identificador do arquivo." };
 
     const message = await fetch(`${base}/messages`, {
@@ -116,7 +151,9 @@ export async function sendDossierWhatsapp(params: { to: string; caption: string;
       headers: { ...headers, "Content-Type": "application/json" },
       body: JSON.stringify({ messaging_product: "whatsapp", to: params.to.replace(/^\+/, ""), type: "document", document: { id, filename: params.filename, caption: params.caption } }),
       signal: AbortSignal.timeout(30_000),
+      redirect: "manual",
     });
+    await message.body?.cancel().catch(() => undefined);
     if (!message.ok) return { status: "falhou", detail: `Meta recusou a mensagem (HTTP ${message.status}). Fora da janela de 24 horas, é preciso modelo aprovado.` };
     return { status: "enviado", detail: "Documento enviado pelo WhatsApp." };
   } catch {

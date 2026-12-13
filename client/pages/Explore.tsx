@@ -125,7 +125,7 @@ function ResultCard({ result, query }: { result: ExploreResult; query: string })
             {result.subtitulo && <p className="text-sm font-medium text-muted-foreground">{result.subtitulo}</p>}
             {result.descricao && <p className="line-clamp-3 text-sm leading-6 text-muted-foreground">{result.descricao}</p>}
             <div className="flex flex-wrap gap-2">
-              {result.tags.slice(0, 4).map((tag) => <Badge key={tag.label} variant="secondary" className="px-2.5 py-1 text-[11px]">{tag.label}</Badge>)}
+              {result.tags.slice(0, 4).map((tag) => <Badge key={tag.label} variant="secondary" className="px-2.5 py-1 text-xs">{tag.label}</Badge>)}
             </div>
             <div className="grid gap-2 text-sm text-muted-foreground md:grid-cols-2">
               {result.metadata.slice(0, 4).map((item) => <div key={`${result.id}-${item.label}`}><span className="font-medium text-foreground">{item.label}:</span> {item.value}</div>)}
@@ -210,7 +210,7 @@ function TrendingSection({ data, setParam }: { data: ExploreResponse | undefined
                   <div className="min-w-0 flex-1">
                     <div className="truncate font-medium text-foreground transition group-hover:text-primary">{item.titulo}</div>
                     {item.subtitulo && <div className="truncate text-xs text-muted-foreground">{item.subtitulo}</div>}
-                    {item.tags[0] && <div className="mt-1"><Badge variant="secondary" className="px-2 py-0.5 text-[10px]">{item.tags[0].label}</Badge></div>}
+                    {item.tags[0] && <div className="mt-1"><Badge variant="secondary" className="px-2 py-0.5 text-xs">{item.tags[0].label}</Badge></div>}
                   </div>
                   <TrendingUp className="h-4 w-4 flex-shrink-0 text-primary/40 transition group-hover:text-primary" />
                 </Link>

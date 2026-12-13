@@ -1,6 +1,7 @@
 /**
  * Pré-renderização de META das rotas públicas estáticas (check-up SEO
- * 2026-12-13, docs/CHECKUP_SEO.md). NÃO está ligada ao build.
+ * 2026-12-13, docs/CHECKUP_SEO.md). Ligada ao build na rodada 2:
+ * `pnpm build` e `pnpm build:client` rodam este script após o Vite.
  *
  * O site é uma SPA sem SSR: sem JavaScript, toda rota serve o
  * index.html da home, então buscador/assistente sem JS e o preview de
@@ -10,21 +11,18 @@
  * JSON-LD (breadcrumb/FAQ/organização) e um <noscript> factual daquela
  * rota, em dist/spa/<rota>/index.html.
  *
- * Por que funciona sem mexer no servidor: server/node-build.ts monta
- * express.static(dist/spa) ANTES do fallback da SPA, e o express.static
- * serve o index.html de um diretório. Efeito colateral conhecido: GET
- * /politicos responde 301 para /politicos/ (barra final) — o React
- * Router casa a rota igual e o canonical aponta para /politicos.
+ * Como é servido: o fallback em server/node-build.ts entrega este
+ * arquivo na URL canônica sem barra (server/seo-prerender.ts) e o
+ * express.static roda com redirect: false — sem 301 de barra final.
+ * /politicos/ (com barra) serve o mesmo arquivo pelo static.
  *
  * O que isto NÃO faz: não pré-renderiza o conteúdo da página (o corpo
  * continua sendo a SPA) nem rotas dinâmicas (/politicos/:id etc.), que
  * dependem da base de dados. Conteúdo completo pede SSR ou
  * pré-renderização com dados no deploy — plano em docs/CHECKUP_SEO.md.
  *
- * Uso (depois de `pnpm build:client`):
+ * Uso manual (depois de `vite build`):
  *   npx tsx scripts/prerender-seo.ts [--dist dist/spa]
- * Ativação em produção = acrescentar esse passo ao build/deploy e
- * validar o redirect de barra final no domínio real.
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";

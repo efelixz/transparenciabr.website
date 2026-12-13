@@ -1,4 +1,6 @@
 import { safeHref } from "@shared/safe-url";
+import { seoCaso } from "@shared/seo";
+import { aplicarSeo } from "@/lib/seo";
 import { formatDateBR, formatDateTimeBR } from "@/lib/format";
 import { dedupeEditorialItems, editorialStageLabel, PRESUNCAO_INOCENCIA } from "@/lib/editorial";
 import { useEffect, useState } from "react";
@@ -393,7 +395,7 @@ function DossieDetalhe({ caso }: { caso: Escandalo }) {
                 return (
                   <li key={i} className="mb-0 pb-6 last:pb-0">
                     <div className="absolute -left-2.5 mt-1.5 h-5 w-5 rounded-full border-2 border-background bg-primary/80 flex items-center justify-center" aria-hidden>
-                      <span className="text-[10px]">{te.icon}</span>
+                      <span className="text-xs">{te.icon}</span>
                     </div>
                     <time className="mb-1 block text-xs text-muted-foreground">{evento.data} · {te.label}</time>
                     <button
@@ -694,6 +696,11 @@ export default function Escandalos() {
 
   const caso = casoSelecionado ? scandals.find(e => e.id === casoSelecionado) : null;
 
+  useEffect(() => {
+    if (!caso || !id) return;
+    aplicarSeo(`/escandalos/${id}`, { ...seoCaso({ titulo: caso.titulo }), nomeFolha: caso.titulo });
+  }, [caso, id]);
+
   const filtrados = Array.isArray(scandals) ? scandals.filter(e =>
     matchesThemeSearch([e.titulo, e.subtitulo, e.resumo30s, ...(e.orgaosEnvolvidos ?? []), ...(e.envolvidos ?? []).map((entity) => entity.nome)], busca)
   ) : [];
@@ -831,10 +838,10 @@ export default function Escandalos() {
                       <div className="flex items-center justify-between">
                         <div className="flex flex-wrap gap-1">
                           {e.orgaosEnvolvidos.slice(0, 2).map(o => (
-                            <span key={o} className="rounded-full bg-secondary/30 px-2 py-0.5 text-[10px] text-muted-foreground">{o}</span>
+                            <span key={o} className="rounded-full bg-secondary/30 px-2 py-0.5 text-xs text-muted-foreground">{o}</span>
                           ))}
                           {e.orgaosEnvolvidos.length > 2 && (
-                            <span className="rounded-full bg-secondary/30 px-2 py-0.5 text-[10px] text-muted-foreground">+{e.orgaosEnvolvidos.length - 2}</span>
+                            <span className="rounded-full bg-secondary/30 px-2 py-0.5 text-xs text-muted-foreground">+{e.orgaosEnvolvidos.length - 2}</span>
                           )}
                         </div>
                         <div className="flex items-center gap-1 text-xs font-medium text-rose-400 group-hover:gap-2 transition-all">

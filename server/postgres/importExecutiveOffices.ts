@@ -5,6 +5,7 @@ import axios from "axios";
 import { closePgPool, getPgPool } from "./client";
 import { buildAvatarPhotoUrl } from "./avatarPhoto";
 import { officialRequest } from "./officialRequest";
+import { cappedAxiosConfig } from "../security/safeUrl";
 import { bumpCacheNamespaceVersion, closeRedisClient } from "../cache/redis";
 import {
   BCB_PRESIDENTES_URL,
@@ -89,6 +90,7 @@ async function fetchJson(url: string): Promise<unknown> {
     timeout: 30000,
     headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
     validateStatus: () => true,
+    ...cappedAxiosConfig(10 * 1024 * 1024),
   });
   if (response.status < 200 || response.status >= 300) {
     throw new Error(`HTTP ${response.status} em ${url}`);

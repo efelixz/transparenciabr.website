@@ -10,6 +10,8 @@
  * Nunca casar por semelhança vaga (prefixo, distância de edição etc.).
  */
 import type { AnpPrecoMunicipio } from "./anpPrecos";
+import { readJsonCapped } from "../security/safeUrl";
+import { officialRequest } from "../postgres/officialRequest";
 
 /**
  * Mesma normalização de `normalizarNomeLocal` em client/lib/localidade.ts.
@@ -169,8 +171,10 @@ export async function buscarMunicipiosIbge(
   uf: string,
   options: { fetchFn?: typeof fetch; signal?: AbortSignal } = {},
 ): Promise<MunicipioIbge[]> {
-  const fetchFn = options.fetchFn || fetch;
-  const response = await fetchFn(ibgeMunicipiosUrl(uf), { signal: options.signal });
+  const init = { signal: options.signal ?? AbortSignal.timeout(20_000) };
+  const response = options.fetchFn
+    ? await options.fetchFn(ibgeMunicipiosUrl(uf), init)
+    : await officialRequest(ibgeMunicipiosUrl(uf), init, { attempts: 1, maxBytes: 8 * 1024 * 1024 });
   if (!response.ok) throw new Error(`IBGE não respondeu à lista de municípios de ${uf} (HTTP ${response.status}).`);
-  return parseMunicipiosIbge(await response.json());
+  return parseMunicipiosIbge(await readJsonCapped(response, 8 * 1024 * 1024));
 }

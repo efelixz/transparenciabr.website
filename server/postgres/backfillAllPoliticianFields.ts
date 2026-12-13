@@ -25,6 +25,7 @@
 
 import "dotenv/config";
 import axios from "axios";
+import { cappedAxiosConfig } from "../security/safeUrl";
 import AdmZip from "adm-zip";
 import { closePgPool, getPgPool } from "./client";
 import { closeRedisClient, bumpCacheNamespaceVersion } from "../cache/redis";
@@ -78,6 +79,7 @@ interface FieldResult {
 
 const HTTP = axios.create({
   timeout: 20000,
+  ...cappedAxiosConfig(10 * 1024 * 1024),
   headers: {
     "User-Agent": "TransBrasil/1.0 (pesquisa-publica; contato: dados)",
     Accept: "application/json, text/html, */*",
@@ -166,7 +168,7 @@ async function loadTseData(): Promise<Map<string, TseBioRecord>> {
     responseType: "arraybuffer",
     timeout: 300000,
     headers: { "User-Agent": "TransBrasil/1.0", Accept: "application/zip,*/*" },
-    maxContentLength: 350 * 1024 * 1024,
+    ...cappedAxiosConfig(350 * 1024 * 1024),
   });
 
   const zip = new AdmZip(Buffer.from(response.data));

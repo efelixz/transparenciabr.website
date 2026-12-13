@@ -8,6 +8,19 @@ Jefferson está como pendente com ação exata — nunca como corrigido.
 
 Status: ✅ corrigido e testado · ⏳ pendente de produção · 🧭 decisão de Jefferson
 
+**Rodada 2 (2026-12-13, mesmo dia):** fechou localmente os pendentes de
+código da rodada 1 — teto em coletores de host fixo, enumeração no
+cadastro, verificação de e-mail, 2FA TOTP admin e exclusão LGPD — e
+re-atacou os vetores da rodada 1 (suíte ofensiva verde, nada reabriu).
+Ativação em produção (SMTP, chave TOTP) segue pendente abaixo,
+nomeada, sem fingir que está ligada. A UI de conta fechou localmente
+no mesmo dia: `/confirmar-email` (noindex, reenvio neutro), cadastro
+neutro sem afirmar e-mail enviado nem login automático, login com
+campo de código TOTP/recuperação, setup/desativação de 2FA admin no
+Perfil (segredo e códigos de recuperação só em memória, uma vez) e
+exclusão LGPD no Perfil (senha + `EXCLUIR` + código se 2FA ativo) —
+`client/pages/conta-seguranca.spec.tsx` (11 testes).
+
 ## Críticos e altos
 
 | Item | Sev. | Status | Evidência / ação |
@@ -53,6 +66,17 @@ injeção; worker de enrichment com trava e log sem objeto cru; PWA recusando
 `no-cache`/`Vary: Cookie`; CI com `permissions` mínimas, actions pinadas por
 SHA e Dependabot semanal.
 
+## Rodada 2 — fechado localmente (código + teste)
+
+| Item | Status | Evidência |
+|---|---|---|
+| Coletores/importadores de host fixo sem teto (economia, GDELT/Google RSS, SAPL, regionSearch + demais fetch/axios sem teto: ALMG, DataJud, SICONFI, IBGE/ANP, votos texto, provedores de IA da economia, CGU, federais Câmara/Senado, NewsAPI, regional, executivo, backfills, fotos TSE/Wikidata/Wikipedia, WhatsApp) | ✅ | `officialRequest` (redirect validado + teto na leitura + timeout, `attempts:1` onde retry cobraria/custaria) ou `readJson/Text/ArrayBufferCapped`/`cappedAxiosConfig` (maxContentLength durante a leitura, sem proxy, redirect só https público); CGU ganhou timeout que não tinha; RSS de monitoramento com teto em bytes. `server/security/collectorCaps.spec.ts`: stream acima do teto recusado em SICONFI/SAPL/IBGE/ANP + helpers. Tetos: JSON/RSS 1–16 MB conforme fonte, CSV/ZIP oficial 256–350 MB |
+| Enumeração de usuário no cadastro (409 vs 201+cookie) | ✅ | `POST /api/auth/register` sempre 202, mesmo corpo, sem cookie/sessão, exista ou não a conta (e-mail ou CPF); scrypt nos dois caminhos e mesmo nº de idas ao banco — resposta e tempo não distinguem. Cadastro não loga mais automaticamente. `server/routes/authSecurity2.spec.ts` |
+| Verificação de e-mail | ✅ código / ⏳ ativação | Token 256-bit guardado como SHA-256, 24 h, uso único, novo invalida anterior; `POST /api/auth/verify-email` e `/resend-verification` (neutro, cooldown 5 min por finalidade). Envio só com SMTP configurado, sem aguardar SMTP na resposta. Login só barra não-verificado com `REQUIRE_EMAIL_VERIFICATION=true` (desligado por padrão — sem provedor, conta não fica trancada). Uso único provado em teste |
+| 2FA admin (TOTP) | ✅ código / 🧭 ativação | RFC 6238 sem biblioteca nova (HMAC-SHA1 node:crypto, vetores RFC em `server/security/totp.spec.ts`); segredo cifrado AES-256-GCM com AAD por usuário, chave `TOTP_ENCRYPTION_KEY` no ambiente — sem chave, setup 503 fail-closed, nunca texto puro. Setup só admin + senha atual, pendente expira em 10 min, só ativa na confirmação; anti-replay por contador gravado; 8 códigos de recuperação de uso único guardados como SHA-256, mostrados uma vez; ativar/desativar revoga outras sessões; login exige código só de quem ativou (rebaixar papel não desliga). Desligado por padrão |
+| Exclusão de conta LGPD | ✅ | `DELETE /api/auth/account` com senha atual + confirmação `EXCLUIR` (+ segundo fator se ativo), transação única: sessões, tokens, recuperação, comentários, reações, progresso, alertas por e-mail e internos (se existirem) e a linha do usuário; cookie limpo. Único admin não se exclui (409). Retenção: sem pagamento/documento fiscal do usuário no sistema, nada retido por obrigação conhecida; restam backups até rotação e registros sem dado pessoal/mascarados (ver `server/security/accountSecurity.ts`) |
+| Re-ataque aos vetores da rodada 1 | ✅ | `authAudit.spec.ts` 24/24 (bypass admin por caixa alta, IDOR, CSRF, Host poisoning, mass assignment), `networkHardening.spec.ts` 11/11 (SSRF, redirect, teto, headers, PWA), `injectionHelpers` + `shared/safe-url` (XSS href) verdes em 2026-12-13. Nada reabriu; nenhum conserto novo necessário |
+
 ## Pendentes — produção e decisão (não fingidos)
 
 | Sev. | Item | Ação exata |
@@ -60,12 +84,13 @@ SHA e Dependabot semanal.
 | Crítica | Rotação da chave Gemini do histórico | Jefferson revoga no Google AI Studio, cadastra a nova só no Coolify; decide reescrita de histórico |
 | Média | Env de produção precisa `CORS_ORIGINS=https://transparenciabr.website`, sem `ENABLE_DEMO_DATA`, `CPF_HASH_SECRET` ≥32 | Conferir no Coolify antes do deploy — senão o servidor recusa subir (de propósito) |
 | Média | `TRUST_PROXY_HOPS` conforme topologia real | Confirmar no Coolify; se app exposto direto, `=0` |
-| Média | Enumeração no cadastro (409 distingue já cadastrado) e sem verificação de e-mail | Decisão de produto: verificação de e-mail + resposta neutra |
-| Média | Coletores de host fixo ainda sem teto/redirect validado (economia, GDELT/Google RSS, SAPL, regionSearch) | Migrar para `officialRequest`/`readTextCapped` — próxima rodada de código |
+| Média | Ativar verificação de e-mail em produção | UI pronta (`/confirmar-email` + reenvio neutro no Perfil). Jefferson: configurar SMTP no Coolify, testar envio real, comunicar usuários antigos (ficam `email_verified_at` nulo — reenvio funciona) e só então `REQUIRE_EMAIL_VERIFICATION=true`. Até lá, cadastro com e-mail de terceiro é possível (squatting), sem enumeração |
+| Média | Ativar 2FA do admin | UI pronta (login com campo TOTP/recuperação + setup/desativação no Perfil). Ordem segura: 1) Jefferson gera `TOTP_ENCRYPTION_KEY` (32 bytes base64/hex) só no Coolify, com backup da chave; 2) setup+confirmação pela conta admin no Perfil e guardar códigos de recuperação fora do servidor. Perder a chave = desativar com código de recuperação e refazer |
+| Média | Migração da rodada 2 no deploy | Rodar `db:pg:migrate` (ou `RUN_MIGRATIONS_ON_START=true`) antes/junto do deploy: colunas `email_verified_at`/TOTP e tabelas `email_verification_tokens`/`user_recovery_codes` são pré-requisito do login/cadastro novos |
 | Média | Backup sem criptografia e sem cópia fora do servidor | Definir destino externo cifrado e testar restore em staging real |
 | Baixa | DNS rebinding residual nos coletores fetch (sem pinning) | Adicionar `undici` com dispatcher pinado se quiser fechar |
 | Baixa | Headers no proxy real (CSP/HSTS não removidos pelo Traefik), apertar `img-src`, preload | `curl -sI` pós-deploy; inventariar hosts de foto |
-| Baixa | Sem 2FA admin, troca de senha logado, exclusão de conta LGPD, blocklist de senha comum | Roadmap de conta |
+| Baixa | Sem troca de senha logado nem blocklist de senha comum (2FA, exclusão LGPD e UI de conta fechados na rodada 2) | Roadmap de conta: troca de senha logado + blocklist de senha comum |
 | Baixa | Avatar externo como tracking pixel; comentários ignorando `privacyProfilePublic` | Proxy/allowlist de avatar; regra de privacidade |
 | Baixa | Spam de comentários só com limite global; token de reset em query string | Rate limit próprio; avaliar fragmento |
 | Baixa | `users.role` sem CHECK; e-mail UNIQUE case-sensitive | Migração com CHECK + índice `lower(email)` |

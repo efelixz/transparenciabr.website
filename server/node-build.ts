@@ -4,6 +4,7 @@ import * as express from "express";
 import { closePgPool } from "./postgres/client";
 import { assertRedisReadyForProduction, closeRedisClient } from "./cache/redis";
 import { CACHE_REVALIDAR, opcoesStaticProducao } from "./lista5/rodada1/cacheHttp";
+import { arquivoPrerenderizado } from "./seo-prerender";
 
 const app = createServer();
 const port = Number(process.env.PORT || 3000);
@@ -24,7 +25,9 @@ app.get("/{*path}", (req, res) => {
   }
 
   res.setHeader("Cache-Control", CACHE_REVALIDAR);
-  res.sendFile(path.join(distPath, "index.html"));
+  // Rota pública estática: HTML com a meta da rota (pré-render do build),
+  // servido na URL canônica sem redirect de barra final.
+  res.sendFile(arquivoPrerenderizado(distPath, req.path) ?? path.join(distPath, "index.html"));
 });
 
 let server: ReturnType<typeof app.listen>;

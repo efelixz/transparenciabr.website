@@ -148,3 +148,19 @@ componentes de cidade/dossiê.
 - `Economia` (91 KB gzip) e `Escandalos` (87 KB) são os maiores chunks
   lazy — dentro do teto de 150 KB, mas são os próximos candidatos se
   crescerem (gráficos/grafo). Sem ação agora.
+
+## 6. Segunda rodada (2026-12-13)
+
+Fechadas as propostas da seção 4: 3 tabelas com `overflow-x-auto` +
+`min-w-[520px]`, 2 selects `h-11`, link isolado do Admin `min-h-11` e
+todas as fontes <12px restantes viraram `text-xs` (13 do script + 1 em
+`BackfillAdmin.tsx:474`). Matriz estática refeita nas 7 larguras
+(320/360/390/768/1024/1280/1440, 158 .tsx): **zero achados** de todos
+os tipos; check do script OK. Bundle remedido após build completo:
+inicial **141.701 B gzip** (teto 250.000), maior chunk Economia
+91.162 B (teto 150.000), precache 1.865 B (teto 50.000) — variação de
++1.135 B sobre a primeira rodada inclui o trabalho simultâneo das
+frentes de SEO/segurança na mesma árvore; sem regressão a corrigir.
+Limite visual segue o da seção 2: sem Chromium/Playwright aqui,
+nenhum resultado visual afirmado; última matriz visual válida
+2026-12-12 (143 combinações).

@@ -1,5 +1,6 @@
 import axios from "axios";
 import { getCached, setCached } from "../legislative/cache";
+import { cappedAxiosConfig } from "../security/safeUrl";
 
 const IBGE_API = "https://servicodados.ibge.gov.br/api/v1/localidades";
 const REGIONS_TTL_MS = 24 * 60 * 60 * 1000;
@@ -61,6 +62,7 @@ async function fetchStates() {
 
   const response = await axios.get<IbgeState[]>(`${IBGE_API}/estados`, {
     timeout: 8000,
+    ...cappedAxiosConfig(2 * 1024 * 1024),
   });
   setCached("explore:ibge:states", response.data, REGIONS_TTL_MS);
   return { items: response.data, cachedAt: Date.now(), ageSeconds: 0 };
@@ -74,6 +76,8 @@ async function fetchCities() {
 
   const response = await axios.get<IbgeCity[]>(`${IBGE_API}/municipios?orderBy=nome`, {
     timeout: 8000,
+    // Lista completa de municípios: alguns MB, nunca dezenas.
+    ...cappedAxiosConfig(16 * 1024 * 1024),
   });
   setCached("explore:ibge:cities", response.data, REGIONS_TTL_MS);
   return { items: response.data, cachedAt: Date.now(), ageSeconds: 0 };

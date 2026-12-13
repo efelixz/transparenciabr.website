@@ -1,5 +1,6 @@
 import axios from "axios";
 import { getPgPool } from "./client";
+import { cappedAxiosConfig } from "../security/safeUrl";
 
 /**
  * Script de integração com a API do Tesouro (SICONFI) e IBGE.
@@ -28,7 +29,7 @@ export async function importRegionalIndicators() {
       // Endpoint: DCA (Dados Contábeis Anuais) - Tabela I-C
       const siconfiUrl = `https://apidatalake.tesouro.gov.br/ords/siconfi/tt/dca?an_exercicio=${yearToFetch}&no_ente=${uf}&id_tabela=I-C`;
       
-      const response = await axios.get(siconfiUrl, { timeout: 15000 });
+      const response = await axios.get(siconfiUrl, { timeout: 15000, ...cappedAxiosConfig(16 * 1024 * 1024) });
       const items = response.data?.items || [];
 
       // Mapear funções básicas

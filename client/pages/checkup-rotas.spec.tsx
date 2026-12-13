@@ -169,9 +169,49 @@ describe("páginas de dados: estado vazio honesto (lacuna, não zero)", () => {
     );
     expect(await screen.findByText("Falha ao carregar a matéria oficial")).toBeInTheDocument();
     expect(screen.getByText(/Não exibimos conteúdo de exemplo/)).toBeInTheDocument();
-    // Lacuna registrada no check-up: erro/vazio da Votacao não têm h1
-    // (só o sucesso tem) e o main não tem id="main-content".
-    expect(container.querySelectorAll("h1")).toHaveLength(0);
+    // Segunda rodada: erro/vazio da Votacao ganharam h1 e main#main-content.
+    expectSingleH1AndMain(container);
+  });
+
+  // Um h1 renderizado por estado exclusivo da Votacao (4 h1 no fonte:
+  // carregando/erro/vazio/principal — ver lista5-a11y.spec).
+  it("Votacao carregando: h1 único (sr-only) durante a consulta", () => {
+    vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
+    const { container } = mount(
+      <Routes><Route path="/votacoes/:id" element={<Votacao />} /></Routes>,
+      "/votacoes/x1",
+    );
+    expect(screen.getByRole("heading", { level: 1, name: "Carregando matéria oficial" })).toBeInTheDocument();
+    expectSingleH1AndMain(container);
+  });
+
+  it("Votacao vazia (200 sem matéria): h1 único de não encontrada", async () => {
+    stubFetch(() => ok(null));
+    const { container } = mount(
+      <Routes><Route path="/votacoes/:id" element={<Votacao />} /></Routes>,
+      "/votacoes/x1",
+    );
+    expect(await screen.findByRole("heading", { level: 1, name: "Matéria não encontrada" })).toBeInTheDocument();
+    expectSingleH1AndMain(container);
+  });
+
+  it("Votacao principal: h1 único com o código da matéria", async () => {
+    stubFetch(() =>
+      ok({
+        id: "x1", casa: "camara", codigoExibivel: "PL 9999/2026", tipoMateria: "PL",
+        situacaoAtual: "Em tramitação", ementaOficial: "Ementa fictícia de teste.",
+        autores: [], relator: null, linksOficiais: [], votacoesNominais: [],
+        cronologia: [], agendaRelacionada: [],
+        transparencia: { fontePrincipal: { nome: "Fonte fictícia", url: "https://example.gov.br" }, fontesRelacionadas: [], camposAusentes: [], observacoes: [] },
+        fonte: { nome: "Fonte fictícia", url: "https://example.gov.br" },
+      }),
+    );
+    const { container } = mount(
+      <Routes><Route path="/votacoes/:id" element={<Votacao />} /></Routes>,
+      "/votacoes/x1",
+    );
+    expect(await screen.findByRole("heading", { level: 1, name: "PL 9999/2026" })).toBeInTheDocument();
+    expectSingleH1AndMain(container);
   });
 
   it("Contratos vazio: lacuna de cobertura nomeada, não 'não existem contratos'", async () => {
@@ -264,5 +304,25 @@ describe("áreas privadas sem sessão", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Central de Comando" })).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith("/api/auth/me", expect.anything());
     expect(container.querySelectorAll("h1")).toHaveLength(1);
+  });
+});
+
+describe("segunda rodada check-up UX", () => {
+  it("Dashboard com sessão sem e-mail: lacuna nomeada, nenhum e-mail inventado nem dado de exemplo", async () => {
+    localStorage.setItem("authUser", JSON.stringify({ nome: "Pessoa Teste" }));
+    stubFetch(() => fail(500));
+    const { container } = mount(<Dashboard />, "/dashboard");
+    expect(await screen.findByText("E-mail não informado na sessão")).toBeInTheDocument();
+    expect(container.textContent).not.toContain("sem-email@");
+    expect(container.textContent).not.toContain("98%");
+    expect(screen.getByText(/Nenhum item monitorado está ligado/)).toBeInTheDocument();
+    expectSingleH1AndMain(container);
+  });
+
+  it("Votacoes com resposta parcial (sem syncStatus/aggregates): não quebra, agregado ausente vira —", async () => {
+    stubFetch(() => ok({ items: [], total: 0 }));
+    const { container } = mount(<Votacoes />, "/votacoes");
+    expect(await screen.findByText(/Pautadas: —/)).toBeInTheDocument();
+    expect(container.querySelector("main#main-content")).not.toBeNull();
   });
 });

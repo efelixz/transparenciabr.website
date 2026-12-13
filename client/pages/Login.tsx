@@ -7,6 +7,12 @@ import { Button } from "../components/ui/button";
 export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  // Segundo fator: o servidor não revela se a conta usa 2FA (401 é
+  // genérico), então o campo é opcional/expansível — 6 dígitos vão como
+  // totp_code, qualquer outro formato como recovery_code.
+  const [showCode, setShowCode] = useState(false);
+  const [code, setCode] = useState("");
+  const [needsEmailConfirmation, setNeedsEmailConfirmation] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -14,17 +20,28 @@ export default function Login() {
     e.preventDefault();
     setLoading(true);
     setError("");
+    setNeedsEmailConfirmation(false);
 
     try {
+      const limpo = code.replace(/\s+/g, "");
+      const segundoFator = !limpo
+        ? {}
+        : /^\d{6}$/.test(limpo)
+          ? { totp_code: limpo }
+          : { recovery_code: code.trim() };
       const response = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, ...segundoFator }),
       });
 
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
+        if (response.status === 403) setNeedsEmailConfirmation(true);
+        // Falha genérica pode ser falta do código: revela o campo sem
+        // afirmar que esta conta usa 2FA.
+        if (response.status === 401) setShowCode(true);
         throw new Error(data.error || "E-mail ou senha incorretos.");
       }
 
@@ -140,9 +157,47 @@ export default function Login() {
                 />
               </div>
 
+              {!showCode ? (
+                <button
+                  type="button"
+                  onClick={() => setShowCode(true)}
+                  className="text-left text-xs text-primary hover:underline"
+                >
+                  Minha conta usa verificação em duas etapas
+                </button>
+              ) : (
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium" htmlFor="login-codigo">
+                    Código de verificação (se sua conta usa 2FA)
+                  </label>
+                  <input
+                    id="login-codigo"
+                    type="text"
+                    autoComplete="one-time-code"
+                    className="w-full rounded-lg border border-border bg-secondary/40 px-4 py-2.5 text-foreground placeholder-muted-foreground transition focus:outline-none focus:ring-2 focus:ring-primary"
+                    placeholder="000000 ou código de recuperação"
+                    value={code}
+                    onChange={(e) => setCode(e.target.value)}
+                  />
+                  <p className="mt-1.5 text-xs text-muted-foreground">
+                    Código de 6 dígitos do app autenticador, ou um código de
+                    recuperação (XXXX-XXXX-XXXX). Deixe vazio se sua conta não
+                    usa verificação em duas etapas.
+                  </p>
+                </div>
+              )}
+
               {error && (
                 <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-sm text-destructive">
                   {error}
+                  {needsEmailConfirmation && (
+                    <>
+                      {" "}
+                      <Link to="/confirmar-email" className="font-medium underline">
+                        Pedir novo link de confirmação
+                      </Link>
+                    </>
+                  )}
                 </div>
               )}
 

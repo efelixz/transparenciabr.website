@@ -1177,3 +1177,152 @@ CREATE INDEX IF NOT EXISTS idx_import_reports_importer_finished
   ON import_reports(importer, finished_at DESC);
 CREATE INDEX IF NOT EXISTS idx_import_reports_finished
   ON import_reports(finished_at DESC);
+
+-- Segurança rodada 2 (2026-12-13): verificação de e-mail, 2FA TOTP
+-- (desligado por padrão; só liga no setup confirmado do admin) e
+-- códigos de recuperação. Tokens/códigos guardados só como SHA-256;
+-- segredo TOTP cifrado AES-256-GCM (chave no ambiente, nunca no banco).
+ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified_at TIMESTAMPTZ;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_secret_encrypted TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_pending_secret_encrypted TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_pending_expires_at TIMESTAMPTZ;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_enabled_at TIMESTAMPTZ;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_last_counter BIGINT NOT NULL DEFAULT -1;
+
+CREATE TABLE IF NOT EXISTS email_verification_tokens (
+  token_hash TEXT PRIMARY KEY,
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at TIMESTAMPTZ NOT NULL,
+  used_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_email_verification_tokens_user_id
+  ON email_verification_tokens (user_id);
+CREATE INDEX IF NOT EXISTS idx_email_verification_tokens_expires_at
+  ON email_verification_tokens (expires_at);
+
+CREATE TABLE IF NOT EXISTS user_recovery_codes (
+  id BIGSERIAL PRIMARY KEY,
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  code_hash TEXT NOT NULL UNIQUE,
+  used_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_user_recovery_codes_user_id
+  ON user_recovery_codes (user_id);
+
+-- Backend completo pré-Coolify (2026-12-13): persistência Postgres das
+-- filas que só existiam em memória (alertas internos, correção cidadã,
+-- zeladoria, newsletter/outbox) e do tracker de promessas. O payload
+-- JSONB guarda o objeto de domínio já validado (trilha append-only
+-- incluída); status/slug/usuário são colunas para a fila ser consultável.
+-- Nada aqui publica sozinho: toda fila nasce pendente e só muda por
+-- decisão de revisor admin registrada na trilha do payload.
+-- Nomes rodada3_* são os que a exclusão LGPD (accountSecurity.ts) já
+-- apaga; usuario_id é TEXT porque o resolver de sessão devolve string.
+CREATE TABLE IF NOT EXISTS rodada3_assinaturas_alerta (
+  id TEXT PRIMARY KEY,
+  usuario_id TEXT NOT NULL,
+  alvo_tipo TEXT NOT NULL CHECK (alvo_tipo IN ('politico', 'cidade')),
+  alvo_ref TEXT NOT NULL,
+  alvo_rotulo TEXT NOT NULL,
+  canal TEXT NOT NULL DEFAULT 'interno' CHECK (canal = 'interno'),
+  status TEXT NOT NULL CHECK (status IN ('ativa', 'pausada', 'cancelada')),
+  opt_in_em TIMESTAMPTZ NOT NULL,
+  opt_out_em TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_rodada3_assinaturas_usuario
+  ON rodada3_assinaturas_alerta (usuario_id, status);
+CREATE INDEX IF NOT EXISTS idx_rodada3_assinaturas_alvo
+  ON rodada3_assinaturas_alerta (alvo_tipo, alvo_ref) WHERE status = 'ativa';
+
+CREATE TABLE IF NOT EXISTS rodada3_outbox_notificacoes (
+  id TEXT PRIMARY KEY,
+  usuario_id TEXT NOT NULL,
+  assinatura_id TEXT NOT NULL REFERENCES rodada3_assinaturas_alerta(id) ON DELETE CASCADE,
+  evento_id TEXT NOT NULL,
+  alvo JSONB NOT NULL,
+  titulo TEXT NOT NULL,
+  ocorrido_em TIMESTAMPTZ NOT NULL,
+  href TEXT,
+  status TEXT NOT NULL CHECK (status IN ('pendente-interna', 'lida')),
+  envio_externo TEXT NOT NULL DEFAULT 'nenhum' CHECK (envio_externo = 'nenhum'),
+  chave_deduplicacao TEXT NOT NULL UNIQUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_rodada3_outbox_usuario
+  ON rodada3_outbox_notificacoes (usuario_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS citizen_corrections (
+  id TEXT PRIMARY KEY,
+  status TEXT NOT NULL CHECK (status IN (
+    'pendente', 'em_revisao', 'aceita', 'rejeitada', 'precisa_mais_prova'
+  )),
+  payload JSONB NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_citizen_corrections_status
+  ON citizen_corrections (status, created_at);
+
+CREATE TABLE IF NOT EXISTS zeladoria_reports (
+  id TEXT PRIMARY KEY,
+  status TEXT NOT NULL CHECK (status IN (
+    'pendente', 'em_revisao', 'aprovado_para_encaminhamento',
+    'rejeitado', 'precisa_mais_info'
+  )),
+  codigo_ibge TEXT NOT NULL,
+  categoria TEXT NOT NULL,
+  payload JSONB NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_zeladoria_reports_status
+  ON zeladoria_reports (status, created_at);
+
+-- Newsletter: e-mail é dado pessoal e fica só nesta tabela (rotas admin
+-- expõem apenas a versão mascarada). Outbox é LOCAL por desenho: canal
+-- externo não existe até provedor + double opt-in serem aprovados.
+CREATE TABLE IF NOT EXISTS newsletter_subscriptions (
+  id TEXT PRIMARY KEY,
+  email TEXT NOT NULL,
+  cidade TEXT NOT NULL,
+  cidade_norm TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('ativa', 'descadastrada')),
+  consentimento JSONB NOT NULL,
+  descadastrado_em TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (email, cidade_norm)
+);
+CREATE INDEX IF NOT EXISTS idx_newsletter_subscriptions_cidade
+  ON newsletter_subscriptions (cidade_norm, status);
+
+CREATE TABLE IF NOT EXISTS newsletter_outbox (
+  chave_dedup TEXT PRIMARY KEY,
+  edicao_id TEXT NOT NULL,
+  assinatura_id TEXT NOT NULL REFERENCES newsletter_subscriptions(id) ON DELETE CASCADE,
+  destinatario_mascarado TEXT NOT NULL,
+  cidade TEXT NOT NULL,
+  canal TEXT NOT NULL DEFAULT 'local' CHECK (canal = 'local'),
+  status TEXT NOT NULL DEFAULT 'na_fila_local' CHECK (status = 'na_fila_local'),
+  enfileirado_em TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_newsletter_outbox_edicao
+  ON newsletter_outbox (edicao_id, enfileirado_em DESC);
+
+CREATE TABLE IF NOT EXISTS politician_promises (
+  id TEXT PRIMARY KEY,
+  politico_slug TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN (
+    'registrada', 'em_andamento', 'cumprida', 'parcialmente_cumprida',
+    'nao_cumprida', 'abandonada_declarada', 'sem_evidencia_suficiente'
+  )),
+  payload JSONB NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_politician_promises_slug
+  ON politician_promises (politico_slug, created_at);

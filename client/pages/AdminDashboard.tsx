@@ -316,7 +316,7 @@ export default function AdminDashboard() {
     <div className="min-h-screen bg-[#020617] text-slate-100 selection:bg-blue-500/30">
       <Header />
 
-      <main className="pt-24 md:pt-28 pb-12">
+      <main id="main-content" className="pt-24 md:pt-28 pb-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
 
           {/* Header Dashboard */}
@@ -363,7 +363,7 @@ export default function AdminDashboard() {
                 <Terminal className="w-4 h-4 mr-2" /> Infraestrutura
               </TabsTrigger>
               <TabsTrigger value="review" className="w-full rounded-lg px-4 py-3 data-[state=active]:bg-blue-600 data-[state=active]:text-white">
-                <ShieldAlert className="w-4 h-4 mr-2" /> Revisão ({scandalReview.length}) {notifications.length > 0 && <span className="ml-1 rounded-full bg-amber-400 px-1.5 text-[10px] text-slate-950">{notifications.length}</span>}
+                <ShieldAlert className="w-4 h-4 mr-2" /> Revisão ({scandalReview.length}) {notifications.length > 0 && <span className="ml-1 rounded-full bg-amber-400 px-1.5 text-xs text-slate-950">{notifications.length}</span>}
               </TabsTrigger>
             </TabsList>
 
@@ -374,7 +374,7 @@ export default function AdminDashboard() {
                 <div className="xl:col-span-2 space-y-4 min-w-0">
                   <div className="flex items-center justify-between mb-2">
                     <h3 className="text-lg font-semibold text-white">Status dos Processos</h3>
-                    <div className="hidden sm:flex items-center gap-4 text-[10px] uppercase tracking-widest font-bold text-slate-500">
+                    <div className="hidden sm:flex items-center gap-4 text-xs uppercase tracking-widest font-bold text-slate-500">
                       <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-emerald-500"></span> Online</span>
                       <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-blue-500 animate-pulse"></span> Rodando</span>
                       <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-rose-500"></span> Falha</span>
@@ -397,7 +397,7 @@ export default function AdminDashboard() {
                             <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-2">
                                 <h4 className="font-bold text-slate-100 break-words">{job.name}</h4>
-                                <Badge variant="secondary" className="bg-slate-800 text-[9px] uppercase">{job.type}</Badge>
+                                <Badge variant="secondary" className="bg-slate-800 text-xs uppercase">{job.type}</Badge>
                               </div>
                               <p className="text-xs text-slate-500 mt-0.5 break-words">{job.description}</p>
                               {job.lastError && <p className="mt-2 text-xs text-amber-300">{job.lastError}</p>}
@@ -406,7 +406,7 @@ export default function AdminDashboard() {
 
                             <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
                             <div className="text-left sm:text-right hidden sm:block">
-                              <div className="text-[10px] text-slate-500 uppercase font-bold tracking-tighter">
+                              <div className="text-xs text-slate-500 uppercase font-bold tracking-tighter">
                                 {job.status === 'processing' ? 'Progresso' : 'Última Execução'}
                               </div>
                               <div className="text-xs text-slate-300">
@@ -441,7 +441,7 @@ export default function AdminDashboard() {
                        {fieldStatus?.summary && (
                          <div className="p-4 rounded-xl bg-slate-950/50 border border-slate-800 text-center">
                             <div className="text-3xl font-black text-white">{fieldStatus.summary.averageCompletion}%</div>
-                            <div className="text-[10px] uppercase tracking-widest text-slate-500 font-bold mt-1">Média de Preenchimento</div>
+                            <div className="text-xs uppercase tracking-widest text-slate-500 font-bold mt-1">Média de Preenchimento</div>
                          </div>
                        )}
 
@@ -457,7 +457,7 @@ export default function AdminDashboard() {
                           ))}
                        </div>
 
-                       <Button variant="ghost" className="w-full text-xs text-blue-400 hover:text-blue-300 hover:bg-blue-500/5" asChild>
+                       <Button variant="ghost" className="min-h-11 w-full text-xs text-blue-400 hover:text-blue-300 hover:bg-blue-500/5" asChild>
                          <a href="/admin/backfill">Ver cobertura completa <ArrowUpRight className="w-3 h-3 ml-1" /></a>
                        </Button>
                     </div>
@@ -704,7 +704,7 @@ export default function AdminDashboard() {
                      <h3 className="text-lg font-bold text-white mb-6 flex items-center gap-2">
                         <Terminal className="w-5 h-5 text-emerald-400" /> Logs Rápidos
                      </h3>
-                     <div className="bg-slate-950 rounded-xl p-4 font-mono text-[10px] leading-relaxed text-slate-400 h-64 overflow-y-auto overflow-x-auto min-w-0">
+                     <div className="bg-slate-950 rounded-xl p-4 font-mono text-xs leading-relaxed text-slate-400 h-64 overflow-y-auto overflow-x-auto min-w-0">
                         {systemLogs.length > 0 ? systemLogs.map((log, idx) => (
                           <div key={idx} className="mb-1">
                             <span className={cn(

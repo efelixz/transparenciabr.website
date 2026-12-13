@@ -4,6 +4,14 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { getPgPool, closePgPool } from "./client";
 import { parseVerifiedCaseReference, normalizeDataJudCase } from "./dataJud";
 import { bumpCacheNamespaceVersion, closeRedisClient } from "../cache/redis";
+import { officialRequest, type OfficialRequestOptions } from "./officialRequest";
+
+/**
+ * Costura de teste explícita: só transporte/DNS injetáveis, repassados
+ * ao officialRequest. A validação https público roda sempre; produção
+ * (rota/worker/CLI) não passa opções.
+ */
+export type DataJudRequestOptions = Pick<OfficialRequestOptions, "fetchImpl" | "lookupImpl">;
 
 export class DataJudNotReadyError extends Error {}
 export async function getDataJudTargets() {
@@ -16,7 +24,7 @@ export async function assertDataJudReady() {
   if (!process.env.DATAJUD_API_KEY?.trim()) throw new DataJudNotReadyError("Configure DATAJUD_API_KEY no ambiente do servidor com a chave disponibilizada pelo CNJ.");
   return getDataJudTargets();
 }
-export async function importDataJudEvents() {
+export async function importDataJudEvents(requestOptions: DataJudRequestOptions = {}) {
   const targets = await assertDataJudReady();
   const results: Array<ReturnType<typeof normalizeDataJudCase> & { politicianId: any; evidenceUrl: any; partyRole: any }> = [];
   const fetched = new Map<string, ReturnType<typeof normalizeDataJudCase>>();
@@ -25,10 +33,10 @@ export async function importDataJudEvents() {
     const key = `${reference.tribunalAlias}:${reference.numeroProcesso}`;
     let normalized = fetched.get(key);
     if (!normalized) {
-      const response = await fetch(`https://api-publica.datajud.cnj.jus.br/${reference.tribunalAlias}/_search`, {
+      const response = await officialRequest(`https://api-publica.datajud.cnj.jus.br/${reference.tribunalAlias}/_search`, {
         method: "POST", headers: { Authorization: `APIKey ${process.env.DATAJUD_API_KEY!.trim().replace(/^APIKey\s+/i, "")}`, "Content-Type": "application/json" },
         body: JSON.stringify({ size: 20, query: { match: { numeroProcesso: reference.numeroProcesso } } }), signal: AbortSignal.timeout(30000),
-      });
+      }, { attempts: 1, maxBytes: 10 * 1024 * 1024, ...requestOptions });
       if (!response.ok) throw new Error(`DataJud respondeu HTTP ${response.status}; snapshot anterior preservado`);
       const payload = await response.json();
       if (!Array.isArray(payload.hits?.hits)) throw new Error("Resposta DataJud sem lista de resultados");

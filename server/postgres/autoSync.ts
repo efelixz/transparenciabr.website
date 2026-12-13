@@ -8,6 +8,11 @@ import { importFederalLegislative } from "./importFederalLegislative";
 import { importFederalVotes } from "./importFederalVotes";
 import { importPncpContracts } from "./importPncpData";
 import { runEconomicWorker } from "../economy/worker";
+import {
+  createPgImportReportRepository,
+  withImportReport,
+  type ImportCounts,
+} from "../lista5/rodada4/importReports";
 
 const AUTO_SYNC_LOCK_KEY = "transparenciabr:auto-sync";
 export const DEFAULT_AUTO_SYNC_CRON = "0 9,20 * * *";
@@ -92,10 +97,81 @@ type StepResult = {
   error?: string;
 };
 
-async function runStep(step: string, fn: () => Promise<unknown>): Promise<StepResult> {
+const num = (value: unknown): number =>
+  typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
+
+/**
+ * Traduz o resumo de cada importador do ciclo para as contagens do
+ * relatório de importação (import_reports). Upsert não separa inserido
+ * de atualizado na fonte: vai em rowsUpdated, sem inventar a divisão.
+ * Contagem desconhecida fica 0 — nunca estimada.
+ */
+export function countsFromStepSummary(step: string, summary: unknown): ImportCounts {
+  const zero: ImportCounts = { rowsRead: 0, rowsInserted: 0, rowsUpdated: 0, rowsRejected: 0 };
+  if (!summary || typeof summary !== "object") return zero;
+  const s = summary as Record<string, any>;
+  switch (step) {
+    case "federal_politicians":
+    case "federal_legislative":
+      return { ...zero, rowsRead: num(s.camara) + num(s.senado), rowsUpdated: num(s.upserted) };
+    case "executive_offices_planalto":
+      return {
+        ...zero,
+        rowsRead: num(s.totalRegistros),
+        rowsUpdated: num(s.gravacao?.cargosGravados),
+        rowsRejected: Array.isArray(s.fontes) ? s.fontes.filter((f: any) => f?.erro).length : 0,
+      };
+    case "elected_offices":
+      return { ...zero, rowsUpdated: num(s.deputadoFederal) + num(s.senador) };
+    case "federal_votes": {
+      const houses = Array.isArray(s.houses) ? s.houses : [];
+      const seen = houses.reduce((acc: number, h: any) => acc + num(h?.votesSeen), 0);
+      const persisted = houses.reduce((acc: number, h: any) => acc + num(h?.votesPersisted), 0);
+      return {
+        ...zero,
+        rowsRead: seen,
+        rowsUpdated: persisted,
+        // Casa que falhou ou voto lido não gravado = rodada parcial.
+        rowsRejected: Math.max(0, seen - persisted) + houses.filter((h: any) => h?.error).length,
+      };
+    }
+    case "pncp_contracts":
+      return {
+        ...zero,
+        rowsRead: num(s.sourceRows),
+        rowsUpdated: num(s.saved),
+        rowsRejected: num(s.rejected),
+      };
+    default:
+      return zero;
+  }
+}
+
+async function runStep(
+  step: string,
+  fn: () => Promise<unknown>,
+  importer?: string,
+): Promise<StepResult> {
   const startedAt = Date.now();
   try {
-    const detail = await fn();
+    // Importadores principais do ciclo registram relatório consultável
+    // (admin GET /api/admin/importacoes/relatorios); falha do recibo não derruba a
+    // importação, falha da importação fica registrada e é relançada.
+    const detail = importer
+      ? (
+          await withImportReport(
+            createPgImportReportRepository((sql, params) =>
+              getPgPool().query(sql, params as never[]),
+            ),
+            importer,
+            async () => {
+              const summary = await fn();
+              return { ...countsFromStepSummary(step, summary), summary };
+            },
+            { details: { step, origem: "auto-sync" } },
+          )
+        ).summary
+      : await fn();
     const durationMs = Date.now() - startedAt;
     console.log(`[auto-sync] passo "${step}" concluído em ${durationMs}ms`);
     return { step, status: "ok", durationMs, detail };
@@ -131,7 +207,7 @@ export async function runAutoSyncCycle(
 
     const steps: StepResult[] = [];
 
-    steps.push(await runStep("federal_politicians", () => importFederalPoliticians()));
+    steps.push(await runStep("federal_politicians", () => importFederalPoliticians(), "federal:politicos"));
     // Executivo em exercício (presidente/vice/ministros do Planalto): leve e
     // diário. TSE eleitos, ex-presidentes e mesas são importação manual/
     // semanal documentada em docs/CARGOS_EXECUTIVO.md (mesas do Senado
@@ -139,23 +215,29 @@ export async function runAutoSyncCycle(
     steps.push(
       await runStep("executive_offices_planalto", () =>
         importExecutiveOffices({ tseYears: [], exPresidentes: false, mesas: false }),
+        "executivo:cargos",
       ),
     );
-    steps.push(await runStep("elected_offices", () => syncFederalElectedOffices()));
-    steps.push(await runStep("federal_legislative", () => importFederalLegislative()));
+    steps.push(await runStep("elected_offices", () => syncFederalElectedOffices(), "federal:cargos-em-exercicio"));
+    steps.push(await runStep("federal_legislative", () => importFederalLegislative(), "federal:legislativo"));
     // Votações nominais: janela diária com sobreposição de 7 dias (registros
     // tardios entram na rodada seguinte; a gravação é idempotente).
     // AUTO_SYNC_VOTES_LIMIT é o teto de votações por casa nesta rodada.
     steps.push(
       await runStep("federal_votes", () =>
         importFederalVotes({ days: 7, maxVotingsPerHouse: Math.max(config.votesLimit, 500) }),
+        "federal:votos-nominais",
       ),
     );
 
     const pncpStart = reason === "bootstrap" ? isoDateSaoPaulo(3) : isoDateSaoPaulo(1);
     const pncpEnd = isoDateSaoPaulo(0);
     steps.push(
-      await runStep("pncp_contracts", () => importPncpContracts({ start: pncpStart, end: pncpEnd })),
+      await runStep(
+        "pncp_contracts",
+        () => importPncpContracts({ start: pncpStart, end: pncpEnd }),
+        "pncp:contratos",
+      ),
     );
     steps.push(await runStep("economy_indicators", () => runEconomicWorker(true)));
 

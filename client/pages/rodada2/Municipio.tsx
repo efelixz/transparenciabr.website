@@ -1,7 +1,12 @@
+import { useEffect } from "react";
+import { useParams } from "react-router-dom";
 import { safeHref } from "@shared/safe-url";
+import { seoMunicipio } from "@shared/seo";
+import { aplicarSeo } from "@/lib/seo";
 import { LOCALIDADE_PILOTO } from "@/lib/localidade";
 import { prepararMunicipio, type CargoMunicipalExibicao, type DadosMunicipio } from "./municipioModelo";
 import { ROTULO_TIPO_FONTE } from "@/components/rodada2/tipos";
+import Header from "@/components/Header";
 
 const BRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const NUM = new Intl.NumberFormat("pt-BR");
@@ -36,7 +41,7 @@ export function MunicipioView({ dados }: { dados: DadosMunicipio }) {
   const municipio = prepararMunicipio(dados);
   const { localidade } = municipio;
   return (
-    <main className="mx-auto min-w-0 max-w-5xl px-4 py-6">
+    <main id="main-content" className="mx-auto min-w-0 max-w-5xl px-4 pb-12 pt-28 md:pt-32">
       <h1 className="text-2xl font-bold">
         {localidade.municipioNome} · {localidade.uf}
       </h1>
@@ -155,7 +160,39 @@ export function MunicipioView({ dados }: { dados: DadosMunicipio }) {
   );
 }
 
-/** Página padrão (piloto SP, sem dados ligados): só lacunas honestas. */
+/**
+ * Página da rota /municipio/:uf/:ibgeId. Só o piloto (SP/3550308) tem
+ * localidade identificada nesta base; outra UF/código NÃO herda o nome
+ * do piloto — abre como município não identificado, com lacunas, até a
+ * importação ligar os dados reais. Título/meta da entidade só com nome real.
+ */
 export default function MunicipioPage({ dados }: { dados?: DadosMunicipio }) {
-  return <MunicipioView dados={dados ?? { localidade: LOCALIDADE_PILOTO }} />;
+  const { uf, ibgeId } = useParams<{ uf?: string; ibgeId?: string }>();
+  const ufParam = (uf ?? "").toUpperCase();
+  const ibgeParam = Number(ibgeId);
+  const ehPiloto = ufParam === LOCALIDADE_PILOTO.uf && ibgeParam === LOCALIDADE_PILOTO.municipioIbgeId;
+  const paramsValidos = /^[A-Z]{2}$/.test(ufParam) && Number.isInteger(ibgeParam) && ibgeParam >= 1000000 && ibgeParam <= 9999999;
+  const efetivos: DadosMunicipio =
+    dados ??
+    (ehPiloto || !paramsValidos
+      ? { localidade: LOCALIDADE_PILOTO }
+      : { localidade: { uf: ufParam, municipioNome: "Município não identificado nesta base", municipioIbgeId: ibgeParam } });
+  const { localidade } = efetivos;
+  const nomeReal = dados || ehPiloto || !paramsValidos ? localidade.municipioNome : null;
+
+  useEffect(() => {
+    const caminho = `/municipio/${localidade.uf}/${localidade.municipioIbgeId}`;
+    if (nomeReal) {
+      aplicarSeo(caminho, { ...seoMunicipio({ nome: nomeReal, uf: localidade.uf }), nomeFolha: nomeReal });
+    } else {
+      aplicarSeo(caminho);
+    }
+  }, [localidade.uf, localidade.municipioIbgeId, nomeReal]);
+
+  return (
+    <div className="min-h-screen bg-background text-foreground">
+      <Header />
+      <MunicipioView dados={efetivos} />
+    </div>
+  );
 }

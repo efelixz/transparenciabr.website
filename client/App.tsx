@@ -2,7 +2,7 @@ import "./global.css";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Suspense, lazy, useEffect } from "react";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Navigate, Routes, Route } from "react-router-dom";
 import { warmCriticalBootstrapData } from "./lib/bootstrap-cache";
 import Index from "./pages/Index";
 // Check-up velocidade (2026-12-13): Sonner era montado mas nenhum código
@@ -34,6 +34,7 @@ const Perfil = lazy(() => import("./pages/Perfil"));
 const Configuracoes = lazy(() => import("./pages/Configuracoes"));
 const CriarConta = lazy(() => import("./pages/CriarConta"));
 const RecuperarConta = lazy(() => import("./pages/RecuperarConta"));
+const ConfirmarEmail = lazy(() => import("./pages/ConfirmarEmail"));
 const BackfillAdmin = lazy(() => import("./pages/BackfillAdmin"));
 const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
 const Termos = lazy(() => import("./pages/Termos"));
@@ -66,7 +67,7 @@ export default function App() {
         <BrowserRouter>
           <SeoManager />
           <SkipLink />
-          <Suspense fallback={<div className="min-h-screen bg-background p-6 text-sm text-muted-foreground">Carregando página...</div>}>
+          <Suspense fallback={<div role="status" aria-busy="true" className="min-h-screen bg-background p-6 text-sm text-muted-foreground">Carregando página...</div>}>
           <Routes>
             <Route path="/" element={<Index />} />
             <Route path="/explorar" element={<Explore />} />
@@ -74,7 +75,7 @@ export default function App() {
             <Route path="/politicos/:id" element={<PoliticoProfile />} />
             <Route path="/votacoes" element={<Votacoes />} />
             <Route path="/votacoes/:id" element={<Votacao />} />
-            <Route path="/votacao" element={<Votacoes />} />
+            <Route path="/votacao" element={<Navigate to="/votacoes" replace />} />
             <Route path="/radar-regional" element={<RadarRegional />} />
             <Route path="/verificador" element={<Verificador />} />
             <Route path="/economia" element={<Economia />} />
@@ -88,12 +89,13 @@ export default function App() {
             <Route path="/configuracoes" element={<Configuracoes />} />
             <Route path="/criar-conta" element={<CriarConta />} />
             <Route path="/recuperar-conta" element={<RecuperarConta />} />
+            <Route path="/confirmar-email" element={<ConfirmarEmail />} />
             <Route path="/admin" element={<AdminDashboard />} />
             <Route path="/admin/backfill" element={<BackfillAdmin />} />
             <Route
               path="/escandalos"
               element={(
-                <Suspense fallback={<div className="p-6 text-sm text-muted-foreground">Carregando dossiês...</div>}>
+                <Suspense fallback={<div role="status" aria-busy="true" className="p-6 text-sm text-muted-foreground">Carregando dossiês...</div>}>
                   <Escandalos />
                 </Suspense>
               )}
@@ -101,7 +103,7 @@ export default function App() {
             <Route
               path="/escandalos/:id"
               element={(
-                <Suspense fallback={<div className="p-6 text-sm text-muted-foreground">Carregando dossiê...</div>}>
+                <Suspense fallback={<div role="status" aria-busy="true" className="p-6 text-sm text-muted-foreground">Carregando dossiê...</div>}>
                   <Escandalos />
                 </Suspense>
               )}

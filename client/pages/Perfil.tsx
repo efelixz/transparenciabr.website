@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import SegurancaConta from "@/components/conta/SegurancaConta";
 
 export default function Perfil() {
   const navigate = useNavigate();
@@ -16,6 +17,7 @@ export default function Perfil() {
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
   const [hasCpf, setHasCpf] = useState(false);
+  const [conta, setConta] = useState({ role: "", emailVerified: false, totpEnabled: false });
   const [form, setForm] = useState({
     nome: "",
     email: "",
@@ -48,6 +50,11 @@ export default function Perfil() {
         }
         localStorage.setItem("authUser", JSON.stringify(user));
         setHasCpf(Boolean(user.has_cpf));
+        setConta({
+          role: String(user.role || ""),
+          emailVerified: Boolean(user.email_verified),
+          totpEnabled: Boolean(user.totp_enabled),
+        });
         setForm({
           nome: String(user.full_name || "").trim(),
           email: String(user.email || "").trim(),
@@ -128,7 +135,7 @@ export default function Perfil() {
     <div className="min-h-screen bg-background text-foreground">
       <Header />
 
-      <main className="mx-auto max-w-6xl px-4 pb-12 pt-24 md:px-6 md:pt-28">
+      <main id="main-content" className="mx-auto max-w-6xl px-4 pb-12 pt-24 md:px-6 md:pt-28">
         <section className="mb-6">
           <h1 className="text-3xl font-bold tracking-tight">Perfil</h1>
           <p className="mt-2 text-sm text-muted-foreground">
@@ -241,6 +248,13 @@ export default function Perfil() {
             ) : null}
           </Card>
         </div>
+
+        <SegurancaConta
+          email={form.email}
+          role={conta.role}
+          emailVerified={conta.emailVerified}
+          totpEnabled={conta.totpEnabled}
+        />
       </main>
     </div>
   );

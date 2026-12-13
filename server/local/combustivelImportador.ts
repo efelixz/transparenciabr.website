@@ -12,6 +12,8 @@
  * separado (docs/ANP_COMBUSTIVEL.md), não assumido aqui.
  */
 import { createHash } from "node:crypto";
+import { parsePublicHttpsUrl, readArrayBufferCapped } from "../security/safeUrl";
+import { officialRequest } from "../postgres/officialRequest";
 import { pathToFileURL } from "node:url";
 import cron from "node-cron";
 import { ANP_SHPC_FONTE, agregarAnpPorMunicipio, parseAnpCsv } from "./anpPrecos";
@@ -50,13 +52,17 @@ export async function baixarCsvAnp(
   url: string,
   options: { fetchFn?: typeof fetch; timeoutMs?: number } = {},
 ): Promise<{ texto: string; bytes: number; sha256: string }> {
-  const fetchFn = options.fetchFn || fetch;
-  const response = await fetchFn(url, {
+  parsePublicHttpsUrl(url);
+  const init = {
     headers: { "user-agent": ANP_USER_AGENT, accept: "text/csv" },
     signal: AbortSignal.timeout(options.timeoutMs ?? 120_000),
-  });
+  };
+  // Sem fetch injetado (produção): redirect validado como https público.
+  const response = options.fetchFn
+    ? await options.fetchFn(url, init)
+    : await officialRequest(url, init, { attempts: 1, maxBytes: 256 * 1024 * 1024 });
   if (!response.ok) throw new Error(`ANP não respondeu ao arquivo (HTTP ${response.status}): ${url}`);
-  const buffer = Buffer.from(await response.arrayBuffer());
+  const buffer = Buffer.from(await readArrayBufferCapped(response, 256 * 1024 * 1024));
   return {
     texto: buffer.toString("utf8"),
     bytes: buffer.byteLength,

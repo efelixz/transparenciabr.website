@@ -204,6 +204,56 @@ builders existem e estão testados, mas o título genérico continua.
 5. **Autoridade**: links de outros sites e menções vêm com uso real;
    nenhuma técnica deste check-up fabrica isso, e nenhuma deve.
 
+## Rodada 2 (2026-12-13) — propostas fechadas
+
+- **Builders ligados nas 4 dinâmicas**: `PoliticoProfile.tsx` (nome +
+  cargo + partido/UF; placeholder da API omitido via `isPendingValue`),
+  `Votacao.tsx` (código exibível + casa), `Escandalos.tsx` (título do
+  caso, descrição mantém "monitoramento não é acusação") e
+  `rodada2/Municipio.tsx`. Achado corrigido no caminho: a rota
+  `/municipio/:uf/:ibgeId` ignorava os parâmetros e mostrava o piloto
+  São Paulo/SP em qualquer URL; agora só o piloto tem nome, outra
+  UF/código abre como "município não identificado nesta base" com
+  lacunas, e o título da entidade só sai com nome real. A folha do
+  BreadcrumbList passou a levar o nome da entidade (`nomeFolha`).
+- **Pré-render de meta ativado no build** (não é mais proposta):
+  `build`/`build:client` rodam `scripts/prerender-seo.ts` após o Vite
+  (17 rotas). O redirect de barra final foi eliminado em vez de
+  validado: `express.static` com `redirect: false`
+  (`server/lista5/rodada1/cacheHttp.ts`) e o fallback de
+  `server/node-build.ts` servindo `dist/spa/<rota>/index.html` na URL
+  canônica via `server/seo-prerender.ts` (alias `/votacao` serve o
+  HTML de `/votacoes`; dinâmica/admin/API/404 não têm pré-render).
+  Prova local: build completo ok; Express real sobre o dist —
+  `/politicos`, `/politicos/`, `/votacao`, `/como-trabalhamos` → 200
+  sem `Location`, título da rota; `/politicos/<slug>`, `/admin` e
+  rota inexistente → fallback da SPA (meta da home sem JS, como
+  antes). Vale em produção no próximo deploy (Dockerfile roda
+  `pnpm build`).
+- **Canonical fixo** no domínio de produção no cliente (item 8
+  fechado), incluindo o JSON-LD Article do blog.
+- **Sitemap/robots/llms/FAQ revisados**: sitemap segue 18 rotas +
+  posts publicados (sem admin/API; `extras` continua sem alimentação
+  da base — pendência pós-importação, item 6); robots bloqueia
+  conta/admin/`/api/` e libera `/api/publico/`; FAQPage continua
+  idêntico ao texto visível (mesma constante); `llms.txt` ganhou as
+  rotas que faltavam (/jovem-cidadao, /simulador, /termos,
+  /privacidade). Nenhum contato/avaliação inventado.
+- **Páginas de intenção por cargo/cidade: não criadas, de propósito.**
+  Hoje seriam recorte por query param (`/politicos` e
+  `/radar-regional` filtram assim) sobre base parcial — página fina e
+  duplicada, sem conteúdo factual próprio nem pré-render. Criar só
+  pós-importação com cobertura medida, conteúdo real por recorte e
+  SSR/pré-render das dinâmicas.
+
+Validação rodada 2: typecheck limpo; 44/44 testes nos 7 specs da
+frente (`shared/seo`, `client/lib/seo`, `server/blog/seo-routes`,
+`server/seo-prerender`, `client/pages/seo-entidades`,
+`rodada2/Municipio`, `cacheHttp`); build local completo com as 17
+rotas pré-renderizadas. Concorrência: frentes de UX/segurança
+editavam o mesmo repo (inclusive Votacao/Escandalos/Municipio);
+edições mínimas, sem reverter trabalho alheio.
+
 ## Validação
 
 - `npx vitest --run shared/seo.spec.ts client/lib/seo.spec.ts

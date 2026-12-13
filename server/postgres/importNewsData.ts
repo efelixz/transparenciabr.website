@@ -1,5 +1,6 @@
 import axios from "axios";
 import { getPgPool } from "./client";
+import { cappedAxiosConfig } from "../security/safeUrl";
 
 /**
  * Script de integração com News API e RSS para monitoramento de notícias de políticos.
@@ -43,7 +44,8 @@ export async function importPoliticianNews() {
               pageSize: 5,
               apiKey: NEWS_API_KEY
             },
-            timeout: 10000
+            timeout: 10000,
+            ...cappedAxiosConfig(5 * 1024 * 1024)
           });
           articles = response.data?.articles || [];
         } else {

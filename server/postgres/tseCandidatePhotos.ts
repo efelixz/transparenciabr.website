@@ -1,4 +1,5 @@
 import axios from "axios";
+import { cappedAxiosConfig } from "../security/safeUrl";
 
 type CandidateApiRecord = {
   id?: number | string | null;
@@ -14,6 +15,7 @@ const TSE_CANDIDATURA_API_BASE =
 
 const tseHttp = axios.create({
   timeout: 30000,
+  ...cappedAxiosConfig(10 * 1024 * 1024),
   headers: {
     "User-Agent": "TransBrasil/1.0",
     Accept: "application/json",

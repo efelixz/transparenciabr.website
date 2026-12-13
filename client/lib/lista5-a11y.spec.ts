@@ -67,7 +67,9 @@ describe("item 6 — contraste AA dos pares de tokens (global.css real)", () => 
 });
 
 describe("item 7 — um h1 por página principal", () => {
-  it.each(PAGINAS_PRINCIPAIS)("%s tem exatamente um <h1> no fonte", (pagina) => {
+  // Votacao tem um h1 por estado exclusivo (teste próprio abaixo, como
+  // BlogPost); a prova renderizada por estado está em checkup-rotas.spec.
+  it.each(PAGINAS_PRINCIPAIS.filter((p) => p !== "Votacao"))("%s tem exatamente um <h1> no fonte", (pagina) => {
     const fonte = ler(`client/pages/${pagina}.tsx`);
     expect(fonte.match(/<h1[\s>]/g) ?? []).toHaveLength(1);
   });
@@ -80,6 +82,17 @@ describe("item 7 — um h1 por página principal", () => {
     expect(index.indexOf("<ScandalHomeExplorer")).toBeLessThan(index.indexOf("<h2"));
     const explorer = ler("client/components/ScandalHomeExplorer.tsx");
     expect(explorer.match(/<h1[\s>]/g) ?? []).toHaveLength(1);
+  });
+  it("Votacao: quatro h1 no fonte são ramos exclusivos (carregando/erro/vazio/principal)", () => {
+    const fonte = ler("client/pages/Votacao.tsx");
+    expect(fonte.match(/<h1[\s>]/g) ?? []).toHaveLength(4);
+    // Cadeia ternária única: um ramo renderiza por vez.
+    const ordem = ["detailQuery.isLoading ? (", ") : detailQuery.isError ? (", ") : !item ? ("].map((m) => fonte.indexOf(m));
+    expect(ordem.every((i) => i >= 0)).toBe(true);
+    expect(ordem).toEqual([...ordem].sort((a, b) => a - b));
+    for (const rotulo of ["Carregando matéria oficial", "Falha ao carregar a matéria oficial", "Matéria não encontrada", "item.codigoExibivel"]) {
+      expect(fonte).toContain(rotulo);
+    }
   });
   it("BlogPost: dois h1 no fonte são ramos exclusivos (não encontrado × post)", () => {
     const fonte = ler("client/pages/BlogPost.tsx");

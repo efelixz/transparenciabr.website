@@ -1,4 +1,5 @@
 import axios from "axios";
+import { cappedAxiosConfig } from "../security/safeUrl";
 import { fetchPhotoUrlByCandidateId } from "./tseCandidatePhotos";
 
 type PoliticianPhotoSourceContext = {
@@ -37,6 +38,7 @@ const TSE_CARGO_CODE_BY_OFFICE_TITLE: Record<string, string> = {
 
 const officialHttp = axios.create({
   timeout: 20000,
+  ...cappedAxiosConfig(10 * 1024 * 1024),
   headers: {
     "User-Agent": "TransBrasil/1.0 (photo-resolver; contato: dados-publicos)",
     Accept: "application/json",

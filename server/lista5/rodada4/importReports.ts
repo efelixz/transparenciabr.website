@@ -8,8 +8,10 @@
  * ./routes.ts) para responder "a coleta de ontem rodou? quantas linhas
  * rejeitou?" sem ler log de container.
  *
- * Nenhum importador real é ligado nesta rodada: `withImportReport` é o
- * invólucro que cada importador adota na sua próxima manutenção, ex.:
+ * Ligado nos importadores do ciclo automático (server/postgres/
+ * autoSync.ts: políticos, executivo, cargos, legislativo, votos, PNCP).
+ * Importadores manuais (TSE, CGU, DataJud...) adotam na manutenção de
+ * cada um, ex.:
  *
  *   const repo = createPgImportReportRepository((sql, p) => pool.query(sql, p));
  *   await withImportReport(repo, "tse:doacoes:2024", async () => {

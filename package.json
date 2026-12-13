@@ -32,8 +32,8 @@
     "db:pg:photos:worker": "tsx server/postgres/runPhotoSearchWorker.ts",
     "scandals:harvest:official": "tsx server/pipeline/harvestOfficialScandals.ts",
     "test:smoke:postgres": "tsx server/postgres/fallbackSmoke.ts",
-    "build": "vite build && vite build --config vite.config.server.ts",
-    "build:client": "vite build",
+    "build": "vite build && tsx scripts/prerender-seo.ts && vite build --config vite.config.server.ts",
+    "build:client": "vite build && tsx scripts/prerender-seo.ts",
     "build:server": "vite build --config vite.config.server.ts",
     "start": "node dist/server/node-build.mjs",
     "start:worker": "node dist/server/worker.mjs",
@@ -71,7 +71,8 @@
     "ops:backup": "node scripts/backup-postgres.mjs",
     "ops:restore:staging": "node scripts/restore-postgres-staging.mjs",
     "ops:smoke:pos-deploy": "node scripts/smoke-pos-deploy.mjs",
-    "ops:check": "node scripts/lib/backup-manifest.check.mjs && node scripts/lib/smoke-checks.check.mjs"
+    "ops:check": "node scripts/lib/backup-manifest.check.mjs && node scripts/lib/smoke-checks.check.mjs",
+    "prerender:seo": "tsx scripts/prerender-seo.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1171.0",

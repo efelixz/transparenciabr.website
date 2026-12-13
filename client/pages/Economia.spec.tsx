@@ -61,18 +61,24 @@ it("opens dated indicator details and returns to the dashboard without derived d
   );
   mount();
   fireEvent.click(
-    await screen.findByRole("button", {
-      name: "Ver detalhes de IPCA · 12 meses",
-    }),
+    await screen.findByRole(
+      "button",
+      { name: "Ver detalhes de IPCA · 12 meses" },
+      // Suíte completa roda em paralelo e satura CPU: timeout maior evita
+      // flake sem mascarar ausência real do botão.
+      { timeout: 10_000 },
+    ),
   );
   const modal = screen.getByRole("dialog");
   expect(within(modal).getAllByText("out. de 2026").length).toBeGreaterThan(0);
   expect(within(modal).getByText("Não é uma previsão.")).toBeInTheDocument();
   fireEvent.click(within(modal).getByText("Ver valores e períodos em tabela"));
   expect(within(modal).getByRole("table")).toBeInTheDocument();
+  // safeHref normaliza a URL da fonte (fixture sem barra final) via
+  // new URL(...).toString(): href renderizado ganha a barra da raiz.
   expect(within(modal).getByRole("link", { name: "IBGE" })).toHaveAttribute(
     "href",
-    "https://www.ibge.gov.br",
+    "https://www.ibge.gov.br/",
   );
   fireEvent.click(within(modal).getByRole("button", { name: "Fechar" }));
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();

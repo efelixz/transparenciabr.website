@@ -405,7 +405,7 @@ function PressLayer({ profile }: { profile: PublicSpendingProfile }) {
                 value={order}
                 onChange={(event) => setOrder(event.target.value as "recentes" | "antigas")}
                 aria-label="Ordenar notícias por data"
-                className="h-9 rounded-md border border-input bg-background px-2 text-sm text-foreground"
+                className="h-11 rounded-md border border-input bg-background px-2 text-sm text-foreground"
               >
                 <option value="recentes">Mais recentes primeiro</option>
                 <option value="antigas">Mais antigas primeiro</option>

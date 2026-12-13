@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { pathToFileURL } from "node:url";
 import axios from "axios";
+import { cappedAxiosConfig } from "../security/safeUrl";
 import AdmZip from "adm-zip";
 import { closePgPool, getPgPool } from "./client";
 import { closeRedisClient, bumpCacheNamespaceVersion } from "../cache/redis";
@@ -111,7 +112,7 @@ export async function backfillTseBio(year: number, options: TseBioOptions = {}) 
       responseType: "arraybuffer",
       timeout: 300000,
       headers: { "User-Agent": "TransBrasil/1.0", Accept: "application/zip, application/octet-stream" },
-      maxContentLength: 350 * 1024 * 1024,
+      ...cappedAxiosConfig(350 * 1024 * 1024),
     });
     const zip = new AdmZip(Buffer.from(response.data));
     const entries = zip

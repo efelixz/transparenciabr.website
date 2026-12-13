@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { load } from "cheerio";
 import { saveAssemblySnapshot, type AssemblyMember } from "./assemblyPersistence";
+import { officialRequest } from "./officialRequest";
 
 const BASE = "https://sapl.al.am.leg.br";
 const pageSchema = z.object({ results:z.array(z.unknown()),pagination:z.object({ total_entries:z.number().int(),total_pages:z.number().int(),page:z.number().int() }) });
@@ -12,7 +13,7 @@ async function pages(path: string) {
   for(let page=1;;page++) {
     if(page>100) throw new Error("Paginação SAPL excedeu o limite");
     const url=new URL(`${BASE}${path}`);url.searchParams.set("page_size","100");url.searchParams.set("page",String(page));
-    const response=await fetch(url,{signal:AbortSignal.timeout(20000),headers:{Accept:"application/json"}});
+    const response=await officialRequest(url.toString(),{signal:AbortSignal.timeout(20000),headers:{Accept:"application/json"}},{attempts:1,maxBytes:5*1024*1024});
     if(!response.ok) throw new Error(`SAPL respondeu HTTP ${response.status}`);
     const payload=pageSchema.parse(await response.json());
     if(payload.pagination.page!==page) throw new Error("SAPL ignorou a página solicitada");

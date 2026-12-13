@@ -15,11 +15,12 @@ describe("aplicarSeo", () => {
     aplicarSeo("/politicos");
     expect(document.title).toContain("Políticos");
     expect(meta('meta[name="description"]')).toContain("deputados");
+    // Canonical sempre no domínio de produção, mesmo fora dele (preview/local).
     expect(document.head.querySelector('link[rel="canonical"]')?.getAttribute("href")).toBe(
-      `${window.location.origin}/politicos`,
+      "https://transparenciabr.website/politicos",
     );
-    expect(meta('meta[property="og:url"]')).toBe(`${window.location.origin}/politicos`);
-    expect(meta('meta[property="og:image"]')).toBe(`${window.location.origin}/og-image.png`);
+    expect(meta('meta[property="og:url"]')).toBe("https://transparenciabr.website/politicos");
+    expect(meta('meta[property="og:image"]')).toBe("https://transparenciabr.website/og-image.png");
     expect(meta('meta[property="og:image:width"]')).toBe("1200");
     expect(meta('meta[property="og:image:height"]')).toBe("630");
     expect(meta('meta[name="twitter:card"]')).toBe("summary_large_image");
@@ -46,6 +47,13 @@ describe("aplicarSeo", () => {
     expect(faq).not.toBeNull();
     expect(JSON.parse(faq!.textContent!)["@type"]).toBe("FAQPage");
     expect(document.head.querySelector('script[data-seo-jsonld="website"]')).toBeNull();
+  });
+
+  it("nomeFolha vira a folha do BreadcrumbList na rota dinâmica", () => {
+    aplicarSeo("/politicos/fulana-ficticia", { titulo: "Fulana Fictícia — TransparênciaBR", nomeFolha: "Fulana Fictícia" });
+    const breadcrumb = JSON.parse(document.head.querySelector('script[data-seo-jsonld="breadcrumb"]')!.textContent!);
+    expect(breadcrumb.itemListElement.at(-1).name).toBe("Fulana Fictícia");
+    expect(breadcrumb.itemListElement.at(-1).item).toBe("https://transparenciabr.website/politicos/fulana-ficticia");
   });
 
   it("override de artigo troca título/descrição/tipo e limpa ao sair do post", () => {

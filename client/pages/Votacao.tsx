@@ -1,6 +1,6 @@
 import { safeHref } from "@shared/safe-url";
 import {formatDateTimeBR, formatDateBR, labelCasa } from "@/lib/format";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, CalendarClock, Scale, Vote } from "lucide-react";
@@ -14,6 +14,8 @@ import type { LegislativeMatterDetail } from "@shared/api";
 import { EngagementPanel } from "@/components/EngagementPanel";
 import ComoIssoTeAfeta from "@/components/ComoIssoTeAfeta";
 import { impactoAjusteFiscal } from "@/lib/ajusteFiscal2026";
+import { seoDetalheVotacao } from "@shared/seo";
+import { aplicarSeo } from "@/lib/seo";
 
 async function fetchJson<T>(url: string): Promise<T> {
   const response = await fetch(url);
@@ -65,7 +67,7 @@ function NominalVotesSection({ item }: { item: LegislativeMatterDetail }) {
         <>
           <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_220px]">
             <Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar por nome, partido ou UF" aria-label="Buscar parlamentar" />
-            <select value={escolha} onChange={(e) => setEscolha(e.target.value)} className="h-10 rounded-md border border-input bg-background px-3 text-sm" aria-label="Filtrar por voto">
+            <select value={escolha} onChange={(e) => setEscolha(e.target.value)} className="h-11 rounded-md border border-input bg-background px-3 text-sm" aria-label="Filtrar por voto">
               <option value="">Todos os votos</option>
               {Object.entries(ESCOLHA_LABELS).map(([codigo, rotulo]) => (
                 <option key={codigo} value={codigo}>{rotulo}</option>
@@ -139,10 +141,18 @@ export default function Votacao() {
 
   const item = detailQuery.data;
 
+  useEffect(() => {
+    if (!item || !id) return;
+    aplicarSeo(`/votacoes/${id}`, {
+      ...seoDetalheVotacao({ titulo: item.codigoExibivel, casa: labelCasa(item.casa) }),
+      nomeFolha: item.codigoExibivel,
+    });
+  }, [item, id]);
+
   return (
     <div className="min-h-screen bg-background text-foreground">
       <Header />
-      <main className="pt-24 md:pt-28">
+      <main id="main-content" className="pt-24 md:pt-28">
         <section className="mx-auto max-w-7xl px-4 py-10 md:px-6 md:py-14">
           <div className="mb-6">
             <Button asChild variant="ghost" className="mb-4 px-0">
@@ -154,20 +164,23 @@ export default function Votacao() {
           </div>
 
           {detailQuery.isLoading ? (
-            <div className="grid gap-6">
+            <div className="grid gap-6" role="status" aria-busy="true" aria-label="Carregando matéria oficial">
+              {/* h1 também no carregamento: cada estado exclusivo
+                  (carregando/erro/vazio/principal) tem exatamente um. */}
+              <h1 className="sr-only">Carregando matéria oficial</h1>
               <Card className="h-40 animate-pulse bg-card/60" />
               <Card className="h-72 animate-pulse bg-card/60" />
             </div>
           ) : detailQuery.isError ? (
             <Card className="border-rose-500/30 bg-rose-500/10 p-6">
-              <div className="text-lg font-semibold text-rose-100">Falha ao carregar a matéria oficial</div>
+              <h1 role="alert" className="text-lg font-semibold text-rose-100">Falha ao carregar a matéria oficial</h1>
               <p className="mt-2 text-sm text-rose-50/90">
                 {(detailQuery.error as Error).message}. Não exibimos conteúdo de exemplo quando a origem oficial falha.
               </p>
             </Card>
           ) : !item ? (
             <Card className="p-6">
-              <div className="text-lg font-semibold">Matéria não encontrada</div>
+              <h1 className="text-lg font-semibold">Matéria não encontrada</h1>
               <p className="mt-2 text-sm text-muted-foreground">
                 A matéria solicitada não foi localizada nas integrações oficiais ativas.
               </p>

@@ -13,7 +13,7 @@ import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
 import { validateRedisConfig } from "./cache/redis";
 import { createRateLimitStore } from "./cache/redisRateLimitStore";
-import { hasSessionCookie, requireAdmin, requireUser } from "./security/auth";
+import { hasSessionCookie, requireAdmin, requireUser, sessionUser } from "./security/auth";
 import { PERMISSIONS_POLICY, resolveHttpsRedirectTarget } from "./security/httpHardening";
 import { handleDemo } from "./routes/demo";
 import { getExploreResults, getExploreSuggestions } from "./routes/explore";
@@ -103,6 +103,16 @@ import { registerScoringRoutes } from "./scoring/scoring-routes";
 import { scheduleScoringMaintenance } from "./scoring/scoring-maintenance";
 import { scheduleIndicatorRefresh } from "./updateIndicadores";
 import { processQueuedEnrichmentJobs } from "./postgres/enrichment";
+import { createFilasRouter } from "./routes/filas";
+import {
+  createPgAlertasStore,
+  createPgPromessasStore,
+  createPgZeladoriaStore,
+} from "./postgres/queueStores";
+import { resumirZeladoriaPublico } from "./lista3/rodada4/zeladoria";
+import { createPublicDatasets } from "./postgres/publicDatasets";
+import { SlidingWindowRateLimiter } from "./rodada4/correction";
+import { chaveRateLimit } from "./routes/filas";
 
 function usePostgresOnlyMode() {
   return (process.env.DB_PROVIDER || "postgres") === "postgres" && (process.env.ALLOW_SQLITE_FALLBACK || "false") !== "true";
@@ -207,7 +217,7 @@ export function createServer() {
   if (process.env.NODE_ENV === "production") {
     app.use((req, res, next) => {
       const proto = req.headers["x-forwarded-proto"];
-      if (proto === "http" && req.path !== "/api/health" && req.path !== "/api/ping") {
+      if (proto === "http" && req.path !== "/api/health" && req.path !== "/api/ready" && req.path !== "/api/ping") {
         // Host fora da allowlist não vira Location (open redirect).
         const target = resolveHttpsRedirectTarget(req.headers.host, req.originalUrl);
         if (target) {
@@ -279,7 +289,7 @@ export function createServer() {
   app.use("/api", (req, res, next) => {
     // /i em tudo: o gate não pode depender da caixa do caminho.
     const administrative = /^\/(infra|dossier|backfill)(\/|$)/i.test(req.path)
-      || /^\/admin\/escandalos(\/|$)/i.test(req.path)
+      || /^\/admin(\/|$)/i.test(req.path)
       || /^\/notificacoes(\/|$)/i.test(req.path)
       || /^\/platform\/(reindex|metrics)(\/|$)/i.test(req.path)
       || /^\/scoring\//i.test(req.path) && req.method !== "GET"
@@ -295,6 +305,10 @@ export function createServer() {
     res.json({ message: ping });
   });
   app.get("/api/health", getHealth);
+  // Readiness para o Coolify/balanceador: mesmo veredito do health
+  // (503 só em falha crítica: banco ou Redis obrigatório fora).
+  // /api/ping segue sendo liveness puro do processo.
+  app.get("/api/ready", getHealth);
   app.get("/api/busca", globalSearch);
   app.get("/api/notificacoes", requireAdmin, listNotifications);
   app.get("/api/infra/status", requireAdmin, getInfraStatus);
@@ -380,12 +394,27 @@ export function createServer() {
   app.get("/api/dossier/attempts/:slug", requireAdmin, getEnrichmentAttempts);
 
   // 20 melhorias (rodadas 1-4): sem loaders/importadores ligados, as rotas
-  // respondem lacuna explícita em vez de dado inventado. Correção cidadã
-  // aguarda store Postgres + revisor; API pública aguarda datasets reais.
+  // de leitura respondem lacuna explícita em vez de dado inventado. API
+  // pública aguarda datasets reais ligados.
   registerRodada1Routes(app);
-  app.use("/api", createRodada2Router());
-  app.use("/api/rodada3", createRodada3Router());
-  app.use("/api/publico/v1", createPublicApiRouter({ datasets: [] }));
+  // Backend completo pré-Coolify: promessas e alertas internos leem/gravam
+  // no Postgres (queueStores); escrita pública de correção/zeladoria/
+  // newsletter fica atrás de flag (ver routes/filas.ts), revisão só admin.
+  app.use("/api", createRodada2Router({
+    promessasPorSlug: (slug) => createPgPromessasStore().listarPorSlug(slug),
+  }));
+  app.use("/api/rodada3", createRodada3Router({
+    alertas: {
+      store: createPgAlertasStore(),
+      resolverUsuario: async (req) => (await sessionUser(req))?.id ?? null,
+    },
+  }));
+  app.use("/api", createFilasRouter());
+  app.use("/api/publico/v1", createPublicApiRouter({
+    datasets: createPublicDatasets(),
+    limiter: new SlidingWindowRateLimiter(120, 60 * 1000),
+    rateLimitKey: chaveRateLimit,
+  }));
   app.get("/api/como-votou.svg", createVoteCardHandler(async () => null));
 
   // Segunda lista de 20 melhorias (rodadas 1-4): sem loaders ligados, as
@@ -403,7 +432,11 @@ export function createServer() {
   registerLista3Rodada1Routes(app);
   registerLista3Rodada2Routes(app);
   registerLista3Rodada3Routes(app);
-  app.use("/api/lista3/rodada4", createLista3Rodada4Router());
+  app.use("/api/lista3/rodada4", createLista3Rodada4Router({
+    // Resumo público é só agregado da fila persistida (sem dado pessoal).
+    carregarResumoZeladoria: async () =>
+      resumirZeladoriaPublico(await createPgZeladoriaStore().listAll(1000)),
+  }));
 
   // Quarta lista de 20 melhorias (rodadas 1-4): sem loaders ligados, as
   // leituras respondem lacuna explícita; cálculo puro funciona; nenhum

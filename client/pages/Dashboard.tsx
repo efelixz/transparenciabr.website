@@ -1,54 +1,15 @@
 import { safeImageSrc } from "@shared/safe-url";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Bell, CalendarClock, CheckCircle2, Eye, Filter, ShieldCheck, User } from "lucide-react";
+import { CalendarClock, CheckCircle2, Filter, ShieldCheck, User } from "lucide-react";
 import Header from "@/components/Header";
 import { Card } from "../components/ui/card";
 import { Button } from "../components/ui/button";
 import { Badge } from "../components/ui/badge";
-import { Progress } from "../components/ui/progress";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 type RawUser = Record<string, unknown>;
 
-const monitoringItems = [
-  {
-    tipo: "Votação",
-    titulo: "PEC da Reforma Administrativa",
-    status: "Em análise",
-    data: "Sessão prevista para amanhã",
-  },
-  {
-    tipo: "Político",
-    titulo: "Comissão de Fiscalização Orçamentária",
-    status: "72 parlamentares monitorados",
-    data: "Atualizado há 3h",
-  },
-  {
-    tipo: "Regional",
-    titulo: "Radar de gastos estaduais",
-    status: "Cobertura ativa em 27 UFs",
-    data: "Última ingestão hoje",
-  },
-];
-
-const alerts = [
-  {
-    titulo: "Nova pauta de votação crítica",
-    desc: "Uma pauta com alto impacto fiscal entrou na agenda da semana.",
-    severity: "high",
-  },
-  {
-    titulo: "Atualização de dossiê disponível",
-    desc: "Dados de fontes oficiais foram consolidados para 124 perfis.",
-    severity: "normal",
-  },
-  {
-    titulo: "Resumo semanal pronto",
-    desc: "Seu panorama personalizado de movimentações já está disponível.",
-    severity: "normal",
-  },
-];
 
 function readAuthUser(): RawUser | null {
   try {
@@ -75,7 +36,7 @@ export default function Dashboard() {
 
   const profile = useMemo(() => {
     const nome = String(authUser?.nome || authUser?.name || authUser?.full_name || "Cidadão").trim();
-    const email = String(authUser?.email || "sem-email@transparenciabr.com").trim();
+    const email = typeof authUser?.email === "string" ? authUser.email.trim() : "";
     const avatar = String(
       authUser?.photo_url || authUser?.fotoUrl || authUser?.avatar || authUser?.avatarUrl || authUser?.image || "",
     ).trim();
@@ -98,12 +59,21 @@ export default function Dashboard() {
     );
   }, [profile.nome]);
 
-  if (!authUser) return null;
+  if (!authUser) {
+    return (
+      <div className="min-h-screen bg-background text-foreground">
+        <Header />
+        <main id="main-content" className="mx-auto max-w-6xl px-4 pb-12 pt-24 md:px-6 md:pt-28">
+          <p role="status" aria-busy="true" className="text-sm text-muted-foreground">Verificando sessão…</p>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background text-foreground">
       <Header />
-      <main className="mx-auto max-w-6xl px-4 pb-12 pt-24 md:px-6 md:pt-28">
+      <main id="main-content" className="mx-auto max-w-6xl px-4 pb-12 pt-24 md:px-6 md:pt-28">
         <section className="space-y-6">
           <Card className="overflow-hidden border-border/70 bg-gradient-to-r from-secondary/60 via-background to-background p-6">
             <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
@@ -117,7 +87,7 @@ export default function Dashboard() {
                     <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Olá, {profile.nome}</h1>
                     <Badge variant="outline">Conta ativa</Badge>
                   </div>
-                  <p className="text-sm text-muted-foreground">{profile.email}</p>
+                  <p className="text-sm text-muted-foreground">{profile.email || "E-mail não informado na sessão"}</p>
                 </div>
               </div>
 
@@ -136,51 +106,30 @@ export default function Dashboard() {
             </div>
           </Card>
 
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <Card className="p-5">
-              <div className="mb-2 flex items-center justify-between">
-                <span className="text-xs uppercase tracking-wide text-muted-foreground">Saúde da conta</span>
-                <ShieldCheck className="h-4 w-4 text-emerald-500" />
-              </div>
-              <p className="text-2xl font-bold">98%</p>
-              <p className="mt-1 text-xs text-muted-foreground">Cadastro completo e com alta confiabilidade.</p>
-              <Progress className="mt-4 h-2" value={98} />
+              <h2 className="text-base font-semibold">Monitoramento</h2>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Nenhum item monitorado está ligado à sua conta nesta base ainda. Quando o
+                monitoramento for ativado, os itens aparecem aqui com a fonte — sem números de exemplo.
+              </p>
             </Card>
-
             <Card className="p-5">
-              <div className="mb-2 flex items-center justify-between">
-                <span className="text-xs uppercase tracking-wide text-muted-foreground">Itens monitorados</span>
-                <Eye className="h-4 w-4 text-blue-500" />
-              </div>
-              <p className="text-2xl font-bold">{monitoringItems.length * 7}</p>
-              <p className="mt-1 text-xs text-muted-foreground">Fontes, pautas e políticos em observação contínua.</p>
-            </Card>
-
-            <Card className="p-5">
-              <div className="mb-2 flex items-center justify-between">
-                <span className="text-xs uppercase tracking-wide text-muted-foreground">Alertas recentes</span>
-                <Bell className="h-4 w-4 text-amber-500" />
-              </div>
-              <p className="text-2xl font-bold">{alerts.length}</p>
-              <p className="mt-1 text-xs text-muted-foreground">Atualizações relevantes para sua conta e monitoramento.</p>
+              <h2 className="text-base font-semibold">Alertas</h2>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Nenhum alerta para a sua conta nesta base ainda. Preferências de alerta ficam em
+                Configurações; ausência de alerta aqui não significa que nada mudou nas fontes oficiais.
+              </p>
             </Card>
           </div>
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
             <Card className="p-5 lg:col-span-2">
-              <h2 className="mb-4 text-lg font-semibold">Acompanhamento estratégico</h2>
-              <div className="space-y-3">
-                {monitoringItems.map((item) => (
-                  <div key={item.titulo} className="rounded-lg border border-border/70 p-4">
-                    <div className="mb-1 flex items-center justify-between gap-3">
-                      <span className="text-xs uppercase tracking-wide text-muted-foreground">{item.tipo}</span>
-                      <span className="text-xs text-muted-foreground">{item.data}</span>
-                    </div>
-                    <h3 className="font-semibold">{item.titulo}</h3>
-                    <p className="mt-1 text-sm text-muted-foreground">{item.status}</p>
-                  </div>
-                ))}
-              </div>
+              <h2 className="mb-4 text-lg font-semibold">Acompanhamento</h2>
+              <p className="text-sm text-muted-foreground">
+                Ainda não há acompanhamento ligado à sua conta. Explore políticos, votações e o
+                radar regional pelas páginas públicas — cada dado exibido lá traz a fonte oficial.
+              </p>
             </Card>
 
             <Card className="p-5">
@@ -202,21 +151,6 @@ export default function Dashboard() {
             </Card>
           </div>
 
-          <div className="grid grid-cols-1 gap-4">
-            {alerts.map((alerta) => (
-              <Card
-                key={alerta.titulo}
-                className={
-                  alerta.severity === "high"
-                    ? "border-l-4 border-l-amber-500 p-4"
-                    : "border-l-4 border-l-primary p-4"
-                }
-              >
-                <h3 className="font-semibold">{alerta.titulo}</h3>
-                <p className="mt-1 text-sm text-muted-foreground">{alerta.desc}</p>
-              </Card>
-            ))}
-          </div>
         </section>
       </main>
     </div>

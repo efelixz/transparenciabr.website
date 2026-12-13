@@ -164,7 +164,7 @@ export default function Votacoes() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <Header />
-      <main className="pt-24 md:pt-28">
+      <main id="main-content" className="pt-24 md:pt-28">
 
         {/* Cabeçalho da página */}
         <section className="mx-auto max-w-7xl px-4 py-10 md:px-6 md:py-14">
@@ -185,7 +185,7 @@ export default function Votacoes() {
                 <span>
                   Última atualização:{" "}
                   <strong className="text-foreground">
-                    {listData?.syncStatus.ultimaAtualizacao
+                    {listData?.syncStatus?.ultimaAtualizacao
                       ? formatDateTimeBR(listData.syncStatus.ultimaAtualizacao)
                       : "indisponível"}
                   </strong>
@@ -193,7 +193,7 @@ export default function Votacoes() {
                 <span>
                   Fontes ativas:{" "}
                   <strong className="text-foreground">
-                    {listData?.syncStatus.fontesAtivas.filter((s) => s.ativo).length ?? 0}
+                    {listData?.syncStatus?.fontesAtivas?.filter((s) => s.ativo).length ?? "—"}
                   </strong>
                 </span>
               </div>
@@ -208,7 +208,7 @@ export default function Votacoes() {
                 <Database className="h-5 w-5 text-primary" />
               </div>
               <div className="space-y-3">
-                {(listData?.syncStatus.fontesAtivas || []).map((source) => (
+                {(listData?.syncStatus?.fontesAtivas || []).map((source) => (
                   <div key={source.nome} className="rounded-2xl border border-border/60 p-3">
                     <div className="flex items-center justify-between gap-3">
                       <div>
@@ -262,10 +262,10 @@ export default function Votacoes() {
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
               {[
-                { label: "Pautadas", value: String(listData?.aggregates.pautadas ?? 0) },
-                { label: "Em tramitação", value: String(listData?.aggregates.emTramitacao ?? 0) },
-                { label: "Com votação", value: String(listData?.aggregates.comVotacao ?? 0) },
-                { label: "Atualizadas recentemente", value: String(listData?.aggregates.atualizadasRecentemente ?? 0) },
+                { label: "Pautadas", value: listData?.aggregates?.pautadas != null ? String(listData.aggregates.pautadas) : "—" },
+                { label: "Em tramitação", value: listData?.aggregates?.emTramitacao != null ? String(listData.aggregates.emTramitacao) : "—" },
+                { label: "Com votação", value: listData?.aggregates?.comVotacao != null ? String(listData.aggregates.comVotacao) : "—" },
+                { label: "Atualizadas recentemente", value: listData?.aggregates?.atualizadasRecentemente != null ? String(listData.aggregates.atualizadasRecentemente) : "—" },
               ].map((pill) => (
                 <Badge key={pill.label} variant="secondary" className="px-3 py-1.5 text-xs">{pill.label}: {pill.value}</Badge>
               ))}
@@ -282,7 +282,7 @@ export default function Votacoes() {
                 Rejeitadas (resultado importado)
               </Button>
             </div>
-            {listData?.aggregates.coberturaVotosNominais ? (
+            {listData?.aggregates?.coberturaVotosNominais ? (
               <p className="mt-3 text-xs leading-5 text-muted-foreground">
                 Cobertura de votos nominais: {listData.aggregates.coberturaVotosNominais.totalVotos} votos em{" "}
                 {listData.aggregates.coberturaVotosNominais.totalVotacoes} votações de{" "}
@@ -303,7 +303,7 @@ export default function Votacoes() {
           <div className="grid gap-6 lg:grid-cols-[1fr_1fr] 2xl:grid-cols-[1.08fr_0.92fr]">
             <div className="space-y-6">
               <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-                {(listData?.aggregates.distribuicaoPorCasa || []).map((item) => (
+                {(listData?.aggregates?.distribuicaoPorCasa || []).map((item) => (
                   <Card key={item.label} className="border-border/70 bg-card/70 p-4">
                     <div className="text-xs uppercase tracking-[0.22em] text-muted-foreground">{item.label}</div>
                     <div className="mt-3 text-3xl font-semibold">{item.total}</div>
@@ -453,7 +453,7 @@ export default function Votacoes() {
                 )}
               </Card>
 
-              {listData?.aggregates.ultimasAtualizacoes[0] ? (
+              {listData?.aggregates?.ultimasAtualizacoes?.[0] ? (
                 <SourceTransparencyCard
                   source={listData.aggregates.ultimasAtualizacoes[0].fonte}
                   missingFields={listData.aggregates.ultimasAtualizacoes[0].camposAusentes}
@@ -467,7 +467,7 @@ export default function Votacoes() {
                   Últimas atualizações oficiais
                 </div>
                 <div className="space-y-3">
-                  {(listData?.aggregates.ultimasAtualizacoes || []).map((item) => (
+                  {(listData?.aggregates?.ultimasAtualizacoes || []).map((item) => (
                     <div key={item.id} className="rounded-2xl border border-border/60 p-3">
                       <Link to={`/votacoes/${item.id}`} className="font-medium hover:text-primary">
                         {item.codigoExibivel}

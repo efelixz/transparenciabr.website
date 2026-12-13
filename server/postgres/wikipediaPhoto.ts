@@ -1,8 +1,10 @@
 import axios from "axios";
+import { cappedAxiosConfig } from "../security/safeUrl";
 import { fetchWikidataPhotoByName } from "./wikidataPhoto";
 
 const wikipediaHttp = axios.create({
   timeout: 20000,
+  ...cappedAxiosConfig(10 * 1024 * 1024),
   headers: {
     "User-Agent": "TransBrasil/1.0 (photo-resolver; contato: dados-publicos)",
     Accept: "application/json",

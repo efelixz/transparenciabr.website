@@ -2,6 +2,7 @@ import "dotenv/config";
 import { pathToFileURL } from "node:url";
 import axios from "axios";
 import { closePgPool, getPgPool } from "./client";
+import { cappedAxiosConfig } from "../security/safeUrl";
 
 type CamaraProposicao = {
   id: number;
@@ -77,7 +78,7 @@ async function fetchCamaraProposicoes(): Promise<CamaraDetalhe[]> {
           ordem: "DESC",
           ordenarPor: "id"
         },
-        timeout: 30000,
+        timeout: 30000, ...cappedAxiosConfig(25 * 1024 * 1024),
         headers: { "User-Agent": "TransBrasil/1.0", Accept: "application/json" }
       });
 
@@ -89,7 +90,7 @@ async function fetchCamaraProposicoes(): Promise<CamaraDetalhe[]> {
       for (let offset = 0; offset < proposicoes.length; offset += 4) {
         const batch = await Promise.all(proposicoes.slice(offset, offset + 4).map(async (p) => {
           const detailResp = await axios.get(`https://dadosabertos.camara.leg.br/api/v2/proposicoes/${p.id}`, {
-            timeout: 20000, headers: { Accept: "application/json" }
+            timeout: 20000, headers: { Accept: "application/json" }, ...cappedAxiosConfig(10 * 1024 * 1024)
           });
           return detailResp.data?.dados as CamaraDetalhe;
         }));
@@ -120,7 +121,7 @@ async function fetchSenadoMaterias(): Promise<SenadoMateria[]> {
   try {
     const listResponse = await axios.get("https://legis.senado.leg.br/dadosabertos/materia/pesquisa/lista", {
       params: { ano: startPeriod },
-      timeout: 30000,
+      timeout: 30000, ...cappedAxiosConfig(25 * 1024 * 1024),
       headers: { "User-Agent": "TransBrasil/1.0", Accept: "application/json" }
     });
     
@@ -133,7 +134,7 @@ async function fetchSenadoMaterias(): Promise<SenadoMateria[]> {
     for (let offset = 0; offset < limited.length; offset += 4) {
       const batch = await Promise.all(limited.slice(offset, offset + 4).map(async (m: SenadoMateria) => {
         const detailResp = await axios.get(`https://legis.senado.leg.br/dadosabertos/materia/${(m as SenadoMateria & { Codigo?: string }).Codigo || m.IdentificacaoMateria?.CodigoMateria}`, {
-          timeout: 20000, headers: { Accept: "application/json" }
+          timeout: 20000, headers: { Accept: "application/json" }, ...cappedAxiosConfig(10 * 1024 * 1024)
         });
         return detailResp.data?.DetalheMateria?.Materia as SenadoMateria | undefined;
       }));

@@ -169,7 +169,7 @@ describe("item 10 — casas legislativas: inventário honesto e parser SAPL", ()
 
   it("coleta paginada confere total e falha em snapshot incompleto (fetch fictício)", async () => {
     const pagina = (page: number, results: unknown[], total: number, totalPages: number) =>
-      ({ ok: true, json: async () => ({ results, pagination: { total_entries: total, total_pages: totalPages, page } }) }) as Response;
+      new Response(JSON.stringify({ results, pagination: { total_entries: total, total_pages: totalPages, page } }), { status: 200 });
     const registro = { id: 1, nome_parlamentar: "Fictícia", nome_completo: "Fictícia Completa", ativo: true, email: null };
     const completo = (async () => pagina(1, [registro], 1, 1)) as typeof fetch;
     await expect(coletarParlamentaresSapl("https://sapl.exemplo.gov.br", completo)).resolves.toHaveLength(1);

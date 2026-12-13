@@ -23,6 +23,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { PoliticianDetailResponse, PoliticianFieldAttempt, PoliticianSection } from "@shared/api";
+import { seoFichaPolitico } from "@shared/seo";
+import { aplicarSeo } from "@/lib/seo";
 
 type TabType = "visao-geral" | "relacoes" | "integridade" | "votacoes" | "noticias" | "coleta";
 
@@ -568,7 +570,19 @@ export default function PoliticoProfile() {
     }
 
     prefetchPoliticianPhoto(politician.slug, politician.fotoUrl, politician.updatedAt);
-  }, [politician]);
+    // Título/meta da entidade (check-up SEO rodada 2): placeholder da API
+    // não vira cargo/partido no título.
+    const real = (v: string | null | undefined) => (v && !isPendingValue(v) ? v : null);
+    aplicarSeo(`/politicos/${politician.slug ?? id}`, {
+      ...seoFichaPolitico({
+        nome: politician.nome,
+        cargo: real(politician.cargo),
+        partido: real(politician.partido),
+        uf: real(politician.estado),
+      }),
+      nomeFolha: politician.nome,
+    });
+  }, [politician, id]);
 
   useEffect(() => {
     if (!profileImageRef.current) {

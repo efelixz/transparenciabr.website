@@ -124,3 +124,30 @@ export function assertRedirectStaysPublicHttps(options: { href?: string }): void
 export async function readTextCapped(response: Response, maxBytes: number): Promise<string> {
   return capResponseBody(response, maxBytes).text();
 }
+
+/** Lê o corpo como JSON com teto de bytes durante a leitura. */
+export async function readJsonCapped<T = unknown>(response: Response, maxBytes: number): Promise<T> {
+  return capResponseBody(response, maxBytes).json() as Promise<T>;
+}
+
+/** Lê o corpo como bytes com teto durante a leitura (CSV/ZIP de coletor). */
+export async function readArrayBufferCapped(response: Response, maxBytes: number): Promise<ArrayBuffer> {
+  return capResponseBody(response, maxBytes).arrayBuffer();
+}
+
+/**
+ * Configuração axios para coletor de host fixo: teto de resposta
+ * aplicado durante a leitura (maxContentLength aborta o download ao
+ * passar do limite, não depois de bufferizar), redirect só para https
+ * público literal e sem proxy do ambiente (que resolveria o host por
+ * fora). Timeout continua explícito em cada chamada/instância.
+ */
+export function cappedAxiosConfig(maxBytes = 10 * 1024 * 1024) {
+  return {
+    maxContentLength: maxBytes,
+    maxBodyLength: maxBytes,
+    maxRedirects: 3,
+    proxy: false as const,
+    beforeRedirect: assertRedirectStaysPublicHttps,
+  };
+}

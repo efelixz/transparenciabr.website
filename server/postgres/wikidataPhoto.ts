@@ -1,8 +1,10 @@
 import { escapeSparqlStringLiteral } from "../security/sparql";
 import axios from "axios";
+import { cappedAxiosConfig } from "../security/safeUrl";
 
 const wikidataHttp = axios.create({
   timeout: 20000,
+  ...cappedAxiosConfig(10 * 1024 * 1024),
   headers: {
     "User-Agent": "TransBrasil/1.0 (photo-resolver; contato: dados-publicos)",
     Accept: "application/sparql-results+json",

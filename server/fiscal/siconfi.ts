@@ -4,6 +4,8 @@
  * e em chamadas reais de leitura (GET /rreo, exercício 2024, 6º bimestre, Tocantins).
  * Fonte: os dados são enviados pelos próprios entes; podem divergir das publicações locais.
  */
+import { readJsonCapped } from "../security/safeUrl";
+
 export const SICONFI_BASE = "https://apidatalake.tesouro.gov.br/ords/siconfi/tt";
 
 export interface RreoRow {
@@ -46,7 +48,7 @@ export function buildRreoUrl(query: RreoQuery, base = SICONFI_BASE): string {
 export async function fetchRreo(query: RreoQuery, fetchImpl: typeof fetch = fetch, timeoutMs = 150_000): Promise<RreoRow[]> {
   const response = await fetchImpl(buildRreoUrl(query), { signal: AbortSignal.timeout(timeoutMs), headers: { Accept: "application/json" } });
   if (!response.ok) throw new Error(`SICONFI respondeu HTTP ${response.status}.`);
-  const body = (await response.json()) as { items?: RreoRow[] };
+  const body = await readJsonCapped<{ items?: RreoRow[] }>(response, 32 * 1024 * 1024);
   return Array.isArray(body.items) ? body.items : [];
 }
 

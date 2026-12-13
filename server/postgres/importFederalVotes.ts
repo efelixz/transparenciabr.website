@@ -124,10 +124,10 @@ async function fetchJsonDefault(url: string): Promise<any> {
 
 async function fetchTextDefault(url: string): Promise<string> {
   // Arquivo anual pode ter dezenas de MB: timeout próprio, sem retry cego.
-  const response = await fetch(url, {
+  const response = await officialRequest(url, {
     headers: { ...HEADERS, Accept: "text/csv" },
     signal: AbortSignal.timeout(10 * 60 * 1000),
-  });
+  }, { attempts: 1, maxBytes: 256 * 1024 * 1024 });
   if (!response.ok) throw new Error(`HTTP ${response.status} em ${new URL(url).hostname}`);
   return response.text();
 }

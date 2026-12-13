@@ -6,11 +6,12 @@ import { saveAssemblySnapshot } from "./assemblyPersistence";
 import { importAleam } from "./saplAssembly";
 import { ALMG_BASE, normalizeAlmgDeputy, parseAlmgList } from "./almg";
 import { closeRedisClient } from "../cache/redis";
+import { officialRequest } from "./officialRequest";
 
 async function getOfficialJson(url: string) {
   for (let attempt = 0; ; attempt++) {
     try {
-      const response = await fetch(url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(20000) });
+      const response = await officialRequest(url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(20000) }, { attempts: 1, maxBytes: 10 * 1024 * 1024 });
       if (!response.ok) {
         if ((response.status === 429 || response.status >= 500) && attempt < 2) { await new Promise((resolve) => setTimeout(resolve, 1500 * (attempt + 1))); continue; }
         throw new Error(`ALMG respondeu HTTP ${response.status}`);

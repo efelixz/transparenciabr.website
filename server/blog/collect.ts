@@ -15,6 +15,7 @@ import {
 import { BLOG_SOURCES } from "./sources";
 import { insertDraftIfNew, recordCollectionRun } from "./repository";
 import { assertPublicHttpsUrl, readTextCapped, type LookupImpl } from "../security/safeUrl";
+import { withAdvisoryLock } from "../postgres/advisoryLock";
 
 export interface CollectOptions {
   maxDraftsPerRun?: number;
@@ -136,8 +137,14 @@ export function scheduleBlogCollection(): { stop: () => void } {
   const run = () => {
     if (running) return;
     running = true;
-    void collectBlogDrafts({ maxDraftsPerRun })
-      .then((report) => console.log("[blog] coleta concluída", report))
+    // Trava entre processos: dois workers não coletam ao mesmo tempo.
+    void withAdvisoryLock("transparenciabr:blog-collect", () =>
+      collectBlogDrafts({ maxDraftsPerRun }),
+    )
+      .then((result) => {
+        if (result.ran) console.log("[blog] coleta concluída", result.value);
+        else console.log("[blog] coleta já em execução em outro processo; rodada pulada");
+      })
       .catch((error) =>
         console.error("[blog] falha na coleta:", error instanceof Error ? error.message : error),
       )

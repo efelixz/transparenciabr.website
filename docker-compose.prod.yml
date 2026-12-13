@@ -1,7 +1,15 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   postgres:
     image: postgres:17
     restart: unless-stopped
+    logging: *default-logging
+    stop_grace_period: 30s
     security_opt:
       - no-new-privileges:true
     environment:
@@ -23,6 +31,8 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
+    logging: *default-logging
+    stop_grace_period: 30s
     security_opt:
       - no-new-privileges:true
     command:
@@ -50,6 +60,8 @@ services:
       context: .
       dockerfile: Dockerfile
     restart: unless-stopped
+    logging: *default-logging
+    stop_grace_period: 30s
     security_opt:
       - no-new-privileges:true
     depends_on:
@@ -96,12 +108,26 @@ services:
       WHATSAPP_TOKEN: ${WHATSAPP_TOKEN:-}
       WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
       OBJECT_STORAGE_MODE: ${OBJECT_STORAGE_MODE:-local}
+      SITE_URL: ${SITE_URL:-https://transparenciabr.website}
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
+      WORKER_HEARTBEAT_EXPECTED: "true"
+      REQUIRE_EMAIL_VERIFICATION: ${REQUIRE_EMAIL_VERIFICATION:-false}
+      TOTP_ENCRYPTION_KEY: ${TOTP_ENCRYPTION_KEY:-}
+      CORRECOES_PUBLICAS_ENABLED: ${CORRECOES_PUBLICAS_ENABLED:-false}
+      ZELADORIA_PUBLICA_ENABLED: ${ZELADORIA_PUBLICA_ENABLED:-false}
+      NEWSLETTER_ASSINATURA_ENABLED: ${NEWSLETTER_ASSINATURA_ENABLED:-false}
       OBJECT_STORAGE_DIR: /app/data/object-storage
       S3_BUCKET: ${S3_BUCKET:-}
       S3_REGION: ${S3_REGION:-us-east-1}
       S3_ENDPOINT: ${S3_ENDPOINT:-}
       AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
       AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/ready').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 40s
+      retries: 3
     volumes:
       - transparenciabr_storage:/app/data/object-storage
     networks:
@@ -115,6 +141,8 @@ services:
       dockerfile: Dockerfile
     command: ["node", "dist/server/worker.mjs"]
     restart: unless-stopped
+    logging: *default-logging
+    stop_grace_period: 30s
     security_opt:
       - no-new-privileges:true
     depends_on:
@@ -141,7 +169,7 @@ services:
       CPF_HASH_SECRET: ${CPF_HASH_SECRET:?Defina CPF_HASH_SECRET}
       AUTO_SYNC_ENABLED: ${AUTO_SYNC_ENABLED:-true}
       AUTO_SYNC_BOOTSTRAP_ON_EMPTY: ${AUTO_SYNC_BOOTSTRAP_ON_EMPTY:-true}
-      AUTO_SYNC_CRON: ${AUTO_SYNC_CRON:-0 9,20 * * *}
+      AUTO_SYNC_CRON: "${AUTO_SYNC_CRON:-0 9,20 * * *}"
       AUTO_SYNC_TIMEZONE: ${AUTO_SYNC_TIMEZONE:-America/Sao_Paulo}
       ECONOMY_WORKER_ENABLED: ${ECONOMY_WORKER_ENABLED:-true}
       ENRICHMENT_WORKER_ENABLED: ${ENRICHMENT_WORKER_ENABLED:-false}
@@ -151,12 +179,28 @@ services:
       ECONOMY_AI_MODEL: ${ECONOMY_AI_MODEL:-}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       OPENROUTER_MODEL: ${OPENROUTER_MODEL:-}
+      AUTO_SYNC_VOTES_LIMIT: ${AUTO_SYNC_VOTES_LIMIT:-50}
+      ENRICHMENT_WORKER_INTERVAL_MS: ${ENRICHMENT_WORKER_INTERVAL_MS:-30000}
+      ENRICHMENT_WORKER_BATCH_SIZE: ${ENRICHMENT_WORKER_BATCH_SIZE:-100}
+      BLOG_ENABLED: ${BLOG_ENABLED:-false}
+      BLOG_INTERVAL_MS: ${BLOG_INTERVAL_MS:-10800000}
+      BLOG_MAX_DRAFTS_PER_RUN: ${BLOG_MAX_DRAFTS_PER_RUN:-10}
+      ANP_IMPORT_ENABLED: ${ANP_IMPORT_ENABLED:-true}
+      ANP_IMPORT_CRON: "${ANP_IMPORT_CRON:-30 6 * * 2}"
+      ANP_IMPORT_TIMEZONE: ${ANP_IMPORT_TIMEZONE:-America/Sao_Paulo}
+      DATAJUD_API_KEY: ${DATAJUD_API_KEY:-}
+      WORKER_HEARTBEAT_FILE: /tmp/worker-heartbeat
     networks:
       - transparenciabr_internal
     mem_limit: 1g
     cpus: "1.0"
+    # Worker não tem HTTP: saúde = heartbeat em arquivo recente (<180s).
     healthcheck:
-      disable: true
+      test: ["CMD", "node", "-e", "const fs=require('fs');try{process.exit(Date.now()-fs.statSync('/tmp/worker-heartbeat').mtimeMs<180000?0:1)}catch{process.exit(1)}"]
+      interval: 30s
+      timeout: 5s
+      start_period: 40s
+      retries: 3
 
 volumes:
   transparenciabr_pgdata:

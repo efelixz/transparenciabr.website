@@ -32,6 +32,9 @@ Câmara dos Deputados, Senado Federal, TSE, IBGE, Banco Central, PNCP, Portal da
 - [Como trabalhamos](https://transparenciabr.website/como-trabalhamos): metodologia, fontes, gate editorial e perguntas frequentes.
 - [Status de cobertura](https://transparenciabr.website/cobertura): o que está integrado e o que é lacuna, módulo a módulo.
 - [Correção e contestação](https://transparenciabr.website/correcao): como pedir correção de um dado com documento ou fonte oficial.
+- [Jovem cidadão](https://transparenciabr.website/jovem-cidadao): transparência pública em linguagem simples.
+- [Simulador](https://transparenciabr.website/simulador): simulações rotuladas como simulação, com premissas visíveis; não é previsão nem dado oficial.
+- [Termos de uso](https://transparenciabr.website/termos) e [Privacidade e LGPD](https://transparenciabr.website/privacidade).
 - [Sitemap](https://transparenciabr.website/sitemap.xml): todas as rotas públicas e posts publicados.
 
 ## O que não afirmar sobre este site

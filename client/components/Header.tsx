@@ -12,6 +12,11 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 
+// Itens prioritários visíveis já em xl (1280px); os demais entram em 2xl
+// e, abaixo disso, seguem no menu (hambúrguer). Antes nav+busca só
+// existiam >=1536px — laptop comum ficava sem busca no topo.
+const NAV_PRIORITARIA = new Set(["/explorar", "/votacoes", "/politicos", "/radar-regional", "/economia"]);
+
 const navLinks = [
   { to: "/", label: "Início" },
   { to: "/explorar", label: "Explorar" },
@@ -28,6 +33,7 @@ export default function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [searchResults, setSearchResults] = useState<Array<{ type: string; title: string; subtitle?: string; href: string }>>([]);
+  const [searchState, setSearchState] = useState<"idle" | "buscando" | "ok" | "erro">("idle");
   const [authUser, setAuthUser] = useState<any>(() => {
     try {
       const raw = localStorage.getItem("authUser");
@@ -133,12 +139,13 @@ export default function Header() {
   }, [mobileMenuOpen]);
 
   useEffect(() => {
-    if (search.trim().length < 2) { setSearchResults([]); return; }
+    if (search.trim().length < 2) { setSearchResults([]); setSearchState("idle"); return; }
+    setSearchState("buscando");
     const timer = window.setTimeout(() => {
       fetch(`/api/busca?q=${encodeURIComponent(search.trim())}`)
         .then((response) => response.ok ? response.json() : Promise.reject(new Error("busca")))
-        .then((data) => setSearchResults(Array.isArray(data?.results) ? data.results : []))
-        .catch(() => setSearchResults([]));
+        .then((data) => { setSearchResults(Array.isArray(data?.results) ? data.results : []); setSearchState("ok"); })
+        .catch(() => { setSearchResults([]); setSearchState("erro"); });
     }, 250);
     return () => window.clearTimeout(timer);
   }, [search]);
@@ -155,21 +162,27 @@ export default function Header() {
           </span>
         </Link>
 
-        <div className="relative hidden min-w-48 flex-1 2xl:flex 2xl:max-w-xs">
+        <div className="relative hidden min-w-0 flex-1 md:flex md:max-w-56 xl:max-w-xs">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-          <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar no site" aria-label="Buscar no site" className="h-11 w-full rounded-full border border-border bg-secondary/40 pl-9 pr-3 text-sm outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary" />
+          <input value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") { setSearch(""); setSearchResults([]); setSearchState("idle"); } }} placeholder="Buscar no site" aria-label="Buscar no site" aria-expanded={search.trim().length >= 2 && searchState !== "idle"} className="h-11 w-full rounded-full border border-border bg-secondary/40 pl-9 pr-3 text-sm outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary" />
           {searchResults.length > 0 && <div className="absolute left-0 right-0 top-12 z-50 rounded-xl border border-border bg-background p-2 shadow-xl">{searchResults.slice(0, 6).map((result) => <Link key={`${result.type}-${result.href}`} to={result.href} onClick={() => { setSearch(""); setSearchResults([]); }} className="flex min-h-11 flex-col justify-center rounded-lg px-3 py-2 hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><span className="text-xs uppercase text-primary">{result.type}</span><span className="mt-1 block text-sm font-medium">{result.title}</span></Link>)}</div>}
-        </div>
+          {search.trim().length >= 2 && searchResults.length === 0 && searchState !== "idle" && (
+            <div role={searchState === "erro" ? "alert" : "status"} className="absolute left-0 right-0 top-12 z-50 rounded-xl border border-border bg-background p-3 text-sm text-muted-foreground shadow-xl">
+              {searchState === "buscando" ? "Buscando…" : searchState === "erro" ? "Busca indisponível no momento — tente de novo em instantes. Isso não significa que o conteúdo não exista." : `Nenhum resultado para “${search.trim()}” nesta base.`}
+            </div>
+          )}
+          </div>
 
         {/* Desktop Nav */}
-        <nav className="hidden 2xl:flex flex-1 items-center justify-center gap-0.5 rounded-full border border-white/10 bg-secondary/40 p-1" aria-label="Navegação principal">
+        <nav className="hidden xl:flex flex-1 items-center justify-center gap-0.5 rounded-full border border-white/10 bg-secondary/40 p-1" aria-label="Navegação principal">
           {navLinks.map((link) => (
             <Link
               key={link.to}
               to={link.to}
               aria-current={isActive(link.to) ? "page" : undefined}
               className={cn(
-                "inline-flex min-h-11 items-center rounded-full px-3 py-2 text-sm font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                "min-h-11 items-center rounded-full px-3 py-2 text-sm font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                NAV_PRIORITARIA.has(link.to) ? "inline-flex" : "hidden 2xl:inline-flex",
                 isActive(link.to)
                   ? "bg-primary/15 text-primary"
                   : "text-muted-foreground hover:bg-secondary hover:text-foreground"
@@ -189,7 +202,7 @@ export default function Header() {
         </nav>
 
         {/* Desktop CTA */}
-        <div className="hidden 2xl:flex items-center gap-3 flex-shrink-0">
+        <div className="hidden md:flex items-center gap-3 flex-shrink-0">
           {authUser ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -232,9 +245,9 @@ export default function Header() {
         </div>
 
         {/* Mobile: Conta + Hamburger */}
-        <div className="flex flex-1 items-center justify-end gap-2 2xl:hidden">
+        <div className="flex items-center justify-end gap-2 2xl:hidden">
           {authUser ? (
-            <DropdownMenu>
+            <span className="md:hidden"><DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
@@ -264,7 +277,7 @@ export default function Header() {
                   <LogOut className="mr-2 h-4 w-4" /> Sair
                 </DropdownMenuItem>
               </DropdownMenuContent>
-            </DropdownMenu>
+            </DropdownMenu></span>
           ) : null}
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
@@ -286,6 +299,11 @@ export default function Header() {
               <Search className="pointer-events-none absolute left-3 top-[calc(50%+0.75rem)] h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
               <input id="busca-menu-movel" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar no site" className="h-11 w-full rounded-xl border border-border bg-secondary/40 pl-9 pr-3 text-base outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary" />
               {searchResults.length > 0 && <div className="mt-2 rounded-xl border border-border bg-background p-2">{searchResults.slice(0, 5).map((result) => <Link key={`mobile-${result.type}-${result.href}`} to={result.href} onClick={() => { setSearch(""); setSearchResults([]); setMobileMenuOpen(false); }} className="flex min-h-11 flex-col justify-center rounded-lg px-3 py-2 hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><span className="text-xs uppercase text-primary">{result.type}</span><span className="mt-1 block text-sm font-medium">{result.title}</span></Link>)}</div>}
+              {search.trim().length >= 2 && searchResults.length === 0 && searchState !== "idle" && (
+                <p role={searchState === "erro" ? "alert" : "status"} className="mt-2 rounded-xl border border-border bg-background p-3 text-sm text-muted-foreground">
+                  {searchState === "buscando" ? "Buscando…" : searchState === "erro" ? "Busca indisponível no momento — tente de novo em instantes. Isso não significa que o conteúdo não exista." : `Nenhum resultado para “${search.trim()}” nesta base.`}
+                </p>
+              )}
             </div>
             {navLinks.map((link) => (
               <Link

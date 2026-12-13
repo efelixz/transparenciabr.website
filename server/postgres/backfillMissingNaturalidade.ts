@@ -1,5 +1,6 @@
 import "dotenv/config";
 import axios from "axios";
+import { cappedAxiosConfig } from "../security/safeUrl";
 import { closePgPool, getPgPool } from "./client";
 import { closeRedisClient, bumpCacheNamespaceVersion } from "../cache/redis";
 import { resolveSourceGovernance } from "./sourceGovernance";
@@ -19,6 +20,7 @@ type PoliticianRow = {
 
 const HTTP = axios.create({
   timeout: 20000,
+  ...cappedAxiosConfig(10 * 1024 * 1024),
   headers: {
     "User-Agent": "TransBrasil/1.0 (dados-publicos)",
   },

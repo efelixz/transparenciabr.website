@@ -1,13 +1,13 @@
 /**
  * Lista 5 · Rodada 3 (itens 11 e 13) — aplica meta por rota no cliente.
  *
- * Limitação nomeada: o site é uma SPA sem SSR/pré-renderização, então
- * título/descrição/canonical/Open Graph/Twitter por rota são aplicados
- * via JavaScript. Buscadores que executam JS veem a meta da rota; quem
- * não executa vê a meta padrão do index.html. Pré-renderizar as rotas
- * públicas é a lacuna que fecha isso de vez (fora desta rodada).
+ * Rotas públicas estáticas têm meta pré-renderizada no build
+ * (scripts/prerender-seo.ts); rotas dinâmicas aplicam o título da
+ * entidade via JavaScript quando o dado carrega (seoFichaPolitico,
+ * seoDetalheVotacao, seoCaso, seoMunicipio em @shared/seo).
  */
 import {
+  SITE_URL_PADRAO,
   breadcrumbJsonLd,
   OG_IMAGEM_ALT,
   OG_IMAGEM_ALTURA,
@@ -27,6 +27,8 @@ export interface SeoOverride {
   tipoOg?: "website" | "article";
   /** JSON-LD extra da página (ex.: Article do post). null remove. */
   jsonLdExtra?: Record<string, unknown> | null;
+  /** Nome real da entidade para a folha do BreadcrumbList (rota dinâmica). */
+  nomeFolha?: string | null;
 }
 
 function definirMeta(seletor: string, criar: () => HTMLMetaElement, conteudo: string) {
@@ -74,7 +76,9 @@ export function aplicarSeo(pathname: string, override: SeoOverride = {}): void {
   const titulo = override.titulo ?? seo.titulo;
   const descricao = override.descricao ?? seo.descricao;
   const tipoOg = override.tipoOg ?? seo.tipoOg;
-  const origem = typeof window !== "undefined" ? window.location.origin : undefined;
+  // Canonical sempre no domínio de produção: preview/staging não se
+  // declara canônico de si mesmo (duplicaria a página no índice).
+  const origem = SITE_URL_PADRAO;
   const canonica = urlCanonica(seo.caminhoCanonico, origem);
   const imagem = urlCanonica(OG_IMAGEM_CAMINHO, origem);
 
@@ -113,7 +117,7 @@ export function aplicarSeo(pathname: string, override: SeoOverride = {}): void {
   definirJsonLd("organizacao", caminho === "/" || caminho === "/como-trabalhamos" ? organizacaoJsonLd(origem) : null);
   definirJsonLd("website", caminho === "/" ? websiteJsonLd(origem) : null);
   definirJsonLd("faq", caminho === "/como-trabalhamos" ? faqJsonLd() : null);
-  definirJsonLd("breadcrumb", breadcrumbJsonLd(caminho, origem));
+  definirJsonLd("breadcrumb", breadcrumbJsonLd(caminho, origem, override.nomeFolha));
   if (override.jsonLdExtra !== undefined) definirJsonLd("extra", override.jsonLdExtra);
   else if (!caminho.startsWith("/blog/")) definirJsonLd("extra", null);
 }

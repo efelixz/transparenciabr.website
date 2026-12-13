@@ -331,3 +331,19 @@ editado; nada foi revertido.
   de `client/` e `server/` durante todo o trabalho (inclusive `App.tsx`
   e `Footer.tsx` passaram a ser modificados por outra frente no meio);
   rodar `pnpm test` completo depois que a frente de segurança fechar.
+
+## 7. Segunda rodada (2026-12-13)
+
+Fechado: skip-link nas 6 páginas restantes (Admin, Dashboard, Perfil,
+Votacao, Votacoes, Municipio — esta também ganhou Header e respiro);
+crash de resposta parcial em Votacoes (agregado ausente = "—", não 0);
+h1 + role=alert/status nos estados de Votacao; e-mail inventado do
+Dashboard removido ("E-mail não informado na sessão") e, pelo mesmo
+princípio, monitoramento/alertas/"98%" inventados viraram estado vazio
+honesto, com "Verificando sessão…" no lugar da tela em branco; Header
+com busca a partir de md, nav prioritária em xl/completa em 2xl, CTA
+em md e estados buscando/vazio/erro distintos na busca; Suspense com
+role=status/aria-busy; alias /votacao com Navigate. Testes novos:
+Header.spec (2) e 2 casos no checkup-rotas (25 no total). Restam P3
+(window.location em Admin/BackfillAdmin), P4 parcial (nome "Dossiês"),
+P5 (fonte nas listas) e P7 parcial (botões sociais "(em breve)").

@@ -471,7 +471,7 @@ export default function BackfillAdmin() {
                   { name: "Triagem estruturada", desc: "processos, contratos, licitações, etc.", tier: "—" },
                 ].map((s) => (
                   <li key={s.name} className="flex items-start gap-2">
-                    <span className={`flex-none mt-0.5 w-5 h-5 rounded text-[10px] font-bold flex items-center justify-center
+                    <span className={`flex-none mt-0.5 w-5 h-5 rounded text-xs font-bold flex items-center justify-center
                       ${s.tier === "A" ? "bg-emerald-500/20 text-emerald-400" :
                         s.tier === "B" ? "bg-blue-500/20 text-blue-400" :
                         s.tier === "C" ? "bg-yellow-500/20 text-yellow-400" :
@@ -527,7 +527,7 @@ export default function BackfillAdmin() {
                             {f.field.replace("[direto] ", "").replace(/_/g, " ")}
                           </div>
                           {f.field.includes("[direto]") && (
-                            <span className="text-[10px] text-indigo-400">campo direto</span>
+                            <span className="text-xs text-indigo-400">campo direto</span>
                           )}
                         </div>
                         <div className="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden">

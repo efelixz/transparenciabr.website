@@ -1,6 +1,6 @@
 import { PassThrough, Readable } from "node:stream";
 import { Open } from "unzipper";
-import { assertPublicHttpsUrl } from "../security/safeUrl";
+import { assertPublicHttpsUrl, type LookupImpl } from "../security/safeUrl";
 
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
@@ -9,11 +9,23 @@ const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
  * ZIP oficial pode redirecionar para CDN, mas nunca para IP privado.
  * Devolve também a URL final para os Range seguintes irem direto nela.
  */
-async function fetchZip(url: string, init: RequestInit): Promise<{ response: Response; finalUrl: string }> {
+/**
+ * Costura de teste explícita (mesmo padrão de officialRequest): só o
+ * transporte e a resolução DNS são injetáveis. A validação https
+ * público (assertPublicHttpsUrl) roda sempre, em todo salto — não há
+ * como desligá-la por aqui. Produção não passa opções.
+ */
+export interface RemoteZipOptions {
+  fetchImpl?: typeof fetch;
+  lookupImpl?: LookupImpl;
+}
+
+async function fetchZip(url: string, init: RequestInit, options: RemoteZipOptions): Promise<{ response: Response; finalUrl: string }> {
+  const fetchImpl = options.fetchImpl ?? fetch;
   let currentUrl = url;
   for (let hop = 0; ; hop++) {
-    const parsed = await assertPublicHttpsUrl(currentUrl);
-    const response = await fetch(parsed.toString(), { ...init, redirect: "manual" });
+    const parsed = await assertPublicHttpsUrl(currentUrl, options.lookupImpl);
+    const response = await fetchImpl(parsed.toString(), { ...init, redirect: "manual" });
     if (!REDIRECT_STATUSES.has(response.status)) return { response, finalUrl: parsed.toString() };
     const location = response.headers.get("location");
     await response.body?.cancel().catch(() => undefined);
@@ -31,11 +43,11 @@ class RangeStream extends PassThrough {
 }
 
 /** Reads the ZIP central directory and selected entries using HTTP byte ranges. */
-export async function openRemoteZip(url: string) {
+export async function openRemoteZip(url: string, options: RemoteZipOptions = {}) {
   const { response: metadata, finalUrl } = await fetchZip(url, {
     method: "HEAD",
     signal: AbortSignal.timeout(30000),
-  });
+  }, options);
   if (!metadata.ok) throw new Error(`ZIP indisponível: HTTP ${metadata.status}`);
   const size = Number(metadata.headers.get("content-length"));
   if (!Number.isSafeInteger(size) || size <= 0 || size > 8 * 1024 ** 3) throw new Error("Tamanho do ZIP inválido ou acima do limite de 8 GB");
@@ -52,7 +64,7 @@ export async function openRemoteZip(url: string) {
       void fetchZip(finalUrl, {
         headers: { Range: `bytes=${offset}-${end}`, ...(etag && !etag.startsWith("W/") ? { "If-Match": etag } : {}) },
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10 * 60 * 1000)]),
-      }).then(({ response }) => {
+      }, options).then(({ response }) => {
         if (response.status !== 206 || !response.body || response.headers.get("content-range") !== `bytes ${offset}-${end}/${size}`) {
           void response.body?.cancel();
           throw new Error(`Servidor não respeitou o intervalo solicitado: HTTP ${response.status}`);

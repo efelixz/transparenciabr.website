@@ -2,6 +2,7 @@ import type { EconomySeries } from "../../shared/economy";
 import { economyChange, formatEconomyValue } from "../../shared/economy";
 import { getPgPool } from "../postgres/client";
 import { bumpCacheNamespaceVersion } from "../cache/redis";
+import { officialRequest } from "../postgres/officialRequest";
 import {
   DEFINITIONS,
   parseOfficialPoints,
@@ -60,10 +61,10 @@ async function refresh(force = false) {
       const checkedAt = new Date().toISOString();
       try {
         const sourceUrl = sourceUrlFor(def);
-        const response = await fetch(sourceUrl, {
+        const response = await officialRequest(sourceUrl, {
           signal: AbortSignal.timeout(15000),
           headers: { Accept: "application/json" },
-        });
+        }, { attempts: 1, maxBytes: 5 * 1024 * 1024 });
         if (!response.ok) throw new Error(`Fonte HTTP ${response.status}`);
         const points = parseOfficialPoints(def, await response.json());
         const { legacy, kind, ...definition } = def;

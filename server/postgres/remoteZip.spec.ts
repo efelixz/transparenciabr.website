@@ -1,9 +1,17 @@
 // @vitest-environment node
+/**
+ * O servidor de arquivo é local (http://127.0.0.1), mas o caminho real
+ * exige https público (SSRF): os testes de leitura usam a costura
+ * explícita fetchImpl/lookupImpl — a URL continua https de host
+ * público, a validação roda inteira e só o transporte é desviado para
+ * o servidor local. Sem opções (produção), http/privado é recusado
+ * antes de qualquer fetch, como provam os últimos testes.
+ */
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import AdmZip from "adm-zip";
-import { afterEach, expect, it } from "vitest";
-import { openRemoteZip } from "./remoteZip";
+import { afterEach, expect, it, vi } from "vitest";
+import { openRemoteZip, type RemoteZipOptions } from "./remoteZip";
 
 let server: Server;
 afterEach(async () => {
@@ -30,21 +38,55 @@ async function archiveServer(mode: "ranges" | "no-ranges" | "changed") {
     res.end(buffer.subarray(start, end + 1));
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/archive.zip`, requests };
+  const localOrigin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const options: RemoteZipOptions = {
+    // Host fictício resolvendo para IP público: passa na validação real.
+    lookupImpl: async () => [{ address: "93.184.216.34", family: 4 }],
+    // Só o transporte é desviado para o servidor de teste local.
+    fetchImpl: (input, init) => {
+      const target = new URL(String(input));
+      return fetch(`${localOrigin}${target.pathname}${target.search}`, init);
+    },
+  };
+  return { url: "https://zip.oficial.test/archive.zip", requests, options };
 }
 it("reads only selected ZIP entries through validated ranges", async () => {
-  const { url, requests } = await archiveServer("ranges");
-  const zip = await openRemoteZip(url);
+  const { url, requests, options } = await archiveServer("ranges");
+  const zip = await openRemoteZip(url, options);
   const chunks: Buffer[] = [];
   for await (const chunk of zip.files.find((file) => file.path === "receitas.csv")!.stream()) chunks.push(chunk);
   expect(Buffer.concat(chunks).toString()).toBe("receipt data");
   expect(requests.every((range) => range.startsWith("bytes="))).toBe(true);
 });
 it("rejects servers ignoring byte ranges", async () => {
-  const { url } = await archiveServer("no-ranges");
-  await expect(openRemoteZip(url)).rejects.toThrow("intervalo solicitado");
+  const { url, options } = await archiveServer("no-ranges");
+  await expect(openRemoteZip(url, options)).rejects.toThrow("intervalo solicitado");
 });
 it("fails when the source changes while the ZIP directory is being read", async () => {
-  const { url } = await archiveServer("changed");
-  await expect(openRemoteZip(url)).rejects.toThrow("412");
+  const { url, options } = await archiveServer("changed");
+  await expect(openRemoteZip(url, options)).rejects.toThrow("412");
+});
+it("refuses http, private IP and localhost on the real path, before any fetch", async () => {
+  const fetchImpl = vi.fn(async () => { throw new Error("fetch não deveria ser chamado"); });
+  await expect(openRemoteZip("http://127.0.0.1:8080/archive.zip", { fetchImpl })).rejects.toThrow("https");
+  await expect(openRemoteZip("https://127.0.0.1/archive.zip", { fetchImpl })).rejects.toThrow("privado");
+  await expect(openRemoteZip("https://localhost/archive.zip", { fetchImpl })).rejects.toThrow("local/interno");
+  expect(fetchImpl).not.toHaveBeenCalled();
+});
+it("refuses a public hostname resolving to a private address, before any fetch", async () => {
+  const fetchImpl = vi.fn(async () => { throw new Error("fetch não deveria ser chamado"); });
+  await expect(openRemoteZip("https://zip.oficial.test/archive.zip", {
+    fetchImpl,
+    lookupImpl: async () => [{ address: "10.0.0.1", family: 4 }],
+  })).rejects.toThrow("privado");
+  expect(fetchImpl).not.toHaveBeenCalled();
+});
+it("revalidates redirects and refuses a hop to a private address", async () => {
+  const fetchImpl = vi.fn(async () =>
+    new Response(null, { status: 302, headers: { location: "https://169.254.169.254/latest/meta-data/" } }));
+  await expect(openRemoteZip("https://zip.oficial.test/archive.zip", {
+    fetchImpl: fetchImpl as typeof fetch,
+    lookupImpl: async () => [{ address: "93.184.216.34", family: 4 }],
+  })).rejects.toThrow("privado");
+  expect(fetchImpl).toHaveBeenCalledTimes(1);
 });

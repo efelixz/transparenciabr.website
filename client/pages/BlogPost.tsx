@@ -29,7 +29,7 @@ export default function BlogPost() {
           titulo: `${data.post.title} — Blog TransparênciaBR`,
           descricao: data.post.summary,
           tipoOg: "article",
-          jsonLdExtra: artigoBlogJsonLd(data.post, window.location.origin),
+          jsonLdExtra: artigoBlogJsonLd(data.post),
         });
       })
       .catch(() => setState("error"));

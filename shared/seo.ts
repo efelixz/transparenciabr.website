@@ -69,6 +69,7 @@ export const ROTAS_NAO_INDEXAVEIS: readonly string[] = [
   "/login",
   "/criar-conta",
   "/recuperar-conta",
+  "/confirmar-email",
   "/dashboard",
   "/perfil",
   "/configuracoes",
@@ -250,7 +251,7 @@ export function websiteJsonLd(siteUrl: string = SITE_URL_PADRAO): Record<string,
  * dinâmica, a folha usa o rótulo genérico da seção — o nome da
  * entidade só entra quando a página o fornecer via override.
  */
-export function breadcrumbJsonLd(pathname: string, siteUrl: string = SITE_URL_PADRAO): Record<string, unknown> | null {
+export function breadcrumbJsonLd(pathname: string, siteUrl: string = SITE_URL_PADRAO, nomeFolha?: string | null): Record<string, unknown> | null {
   const caminho = normalizarCaminho(pathname);
   const seo = resolverSeo(caminho);
   if (!seo.indexavel || caminho === "/") return null;
@@ -268,7 +269,7 @@ export function breadcrumbJsonLd(pathname: string, siteUrl: string = SITE_URL_PA
     const secao = dinamica.prefixo.replace(/\/$/, "");
     const nomeSecao = nomeDaRota(secao);
     if (nomeSecao) itens.push({ name: nomeSecao, item: urlCanonica(secao, siteUrl) });
-    itens.push({ name: dinamica.titulo.split(" — ")[0], item: urlCanonica(caminho, siteUrl) });
+    itens.push({ name: limpar(nomeFolha) || dinamica.titulo.split(" — ")[0], item: urlCanonica(caminho, siteUrl) });
   }
   return {
     "@context": "https://schema.org",

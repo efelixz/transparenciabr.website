@@ -1773,7 +1773,7 @@ export default function ScandalDossier({ caseItem }: ScandalDossierProps) {
                           <div key={`${flow.id}-${marker.role}-${index}`}>
                             <div className="flex items-center justify-between">
                               <span className="font-medium">{marker.label}</span>
-                              <Badge variant="secondary" className="text-[10px]">{marker.role}</Badge>
+                              <Badge variant="secondary" className="text-xs">{marker.role}</Badge>
                             </div>
                             <div className="mt-1 text-xs text-muted-foreground">
                               {geoLayer === "municipios" ? marker.place : marker.region} · confiabilidade {marker.confidence} · {marker.source}

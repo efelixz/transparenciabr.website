@@ -51,6 +51,11 @@ export function hasSessionCookie(req: Request) {
 function parseSessionToken(req: Request) {
   return parseSessionCookieToken(req) || req.headers.authorization?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
 }
+/** Hash da sessão atual (para revogar as outras sem derrubar esta). */
+export function sessionTokenHash(req: Request): string | null {
+  const token = parseSessionToken(req);
+  return token ? digest(token) : null;
+}
 export function buildSessionCookie(token: string) {
   return process.env.NODE_ENV === "production"
     ? `${sessionCookieName()}=${token}; HttpOnly; Path=/; Max-Age=43200; SameSite=Lax; Secure`

@@ -50,7 +50,7 @@ export function createLista5Rodada4Router(deps: Lista5Rodada4Deps = {}): Router 
         resumo: summarizeImportReports(relatorios),
         lacuna:
           relatorios.length === 0
-            ? "nenhum relatório registrado ainda — importadores adotam withImportReport na próxima manutenção de cada um"
+            ? "nenhum relatório registrado ainda — os importadores do ciclo automático (auto-sync) registram a cada rodada; importadores manuais ainda não"
             : null,
       });
     } catch (error) {
