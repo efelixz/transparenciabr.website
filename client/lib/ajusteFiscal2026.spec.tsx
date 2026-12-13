@@ -37,4 +37,21 @@ describe("EC 143 ficha content", () => {
     expect(text).toContain("Até a sanção, nada está em vigor");
     expect(text).not.toContain("em vigor desde");
   });
+
+  it("separates effective dates: Cide/CSLL from 4th month vs IR on new titles from 01/01/2027", () => {
+    const text = JSON.stringify(impactoPl6155());
+    expect(text).toContain("quarto mês após a publicação");
+    expect(text).toContain("títulos novos emitidos a partir de 01/01/2027");
+    expect(text).toContain("31/12/2026 preservam a isenção");
+    expect(text).toContain("CRI, CRA, LIG");
+  });
+
+  it("keeps 2027 estimates as sourced ranges, never a single closed value", () => {
+    const text = JSON.stringify(impactoPl6155());
+    expect(text).toContain("R$ 10 bilhões");
+    expect(text).toContain("R$ 17,5 bilhões");
+    expect(text).toContain("R$ 60 bilhões");
+    expect(text).toContain("não oficiais");
+    expect(text).not.toContain("cerca de R$ 18 bilhões em 2027 — projeção do Executivo");
+  });
 });

@@ -14,6 +14,10 @@ const GOV_SRI_EC143 = {
 };
 const AGENCIAS = { name: "Agência Câmara e Agência Senado (placares e tramitação)", date: "10–11/12/2026" };
 const DADOS_ABERTOS = { name: "Dados Abertos da Câmara e do Senado (votações nominais importadas)" };
+const IMPRENSA_ESTIMATIVAS = {
+  name: "Estimativas preliminares de imprensa especializada (não oficiais; variam por fonte e momento da tramitação)",
+  date: "07–12/12/2026",
+};
 
 export function impactoEc143(): ComoIssoTeAfetaData {
   return {
@@ -131,17 +135,17 @@ export function impactoPl6155(): ComoIssoTeAfetaData {
         source: AGENCIAS,
       },
       {
-        text: "Cide-Digital: contribuição de 5% sobre a receita bruta mensal de grandes empresas de tecnologia com serviços digitais no Brasil, com início previsto para abril de 2027. A alíquota pode cair até 75% (para 1,25%) em critérios como emprego intensivo de mão de obra no Brasil; se o critério de essencialidade do Senado ficou no texto final só se confirma na redação sancionada.",
+        text: "Cide-Digital: contribuição de 5% sobre a receita bruta mensal de grandes empresas de tecnologia com serviços digitais no Brasil. Vigência separada: a partir do primeiro dia do quarto mês após a publicação da lei (abril de 2027 se publicada em dezembro de 2026, pela anterioridade). A alíquota pode cair até 75% (para 1,25%) em critérios como emprego intensivo de mão de obra no Brasil; se o critério de essencialidade do Senado ficou no texto final só se confirma na redação sancionada.",
         evidence: "fato",
         source: AGENCIAS,
       },
       {
-        text: "CSLL dos bancos sobe de 20% para 25%, com início previsto para abril de 2027 (quarto mês após a publicação, pela anterioridade tributária).",
+        text: "CSLL dos bancos sobe de 20% para 25%, também a partir do quarto mês após a publicação da lei (abril de 2027 se publicada em dezembro de 2026) — mesma vigência da Cide-Digital, diferente da do IR abaixo.",
         evidence: "fato",
         source: AGENCIAS,
       },
       {
-        text: "IR de 5% retido na fonte sobre rendimentos de pessoas físicas em títulos hoje isentos (LCI, LCA e correlatos). Títulos emitidos e integralizados até 31/12/2026 preservam a isenção, mesmo se negociados depois.",
+        text: "IR de 5% retido na fonte sobre rendimentos de pessoas físicas em títulos hoje isentos (LCI, LCA, CRI, CRA, LIG e correlatos conforme o texto aprovado). Vigência própria: títulos novos emitidos a partir de 01/01/2027. Títulos emitidos e integralizados até 31/12/2026 preservam a isenção, mesmo se negociados depois no mercado secundário.",
         evidence: "fato",
         source: AGENCIAS,
       },
@@ -154,9 +158,9 @@ export function impactoPl6155(): ComoIssoTeAfetaData {
     ],
     quemGanhou: [
       {
-        text: "A União, com receita adicional estimada pelo governo em cerca de R$ 18 bilhões em 2027 — projeção do Executivo na tramitação, não arrecadação realizada.",
+        text: "A União, se o texto for sancionado. Estimativas preliminares para 2027 (não oficiais, variam por fonte): do lado da receita, cerca de R$ 10 bilhões na conta pós-aprovação e até cerca de R$ 17,5 bilhões após os destaques da Câmara; a estimativa original do governo, antes das mudanças no Congresso, era de R$ 22 bilhões. Do lado do corte de gastos do pacote (EC 143), a conta pós-Congresso caiu para cerca de R$ 60 bilhões em 2027, contra R$ 78,4 bilhões na estimativa original do governo — cenários preliminares citados na tramitação variam em faixa, por isso mostramos a faixa e a fonte de cada número, nunca um valor único fechado.",
         evidence: "fato",
-        source: AGENCIAS,
+        source: IMPRENSA_ESTIMATIVAS,
       },
     ],
     quemDecidiu: [
@@ -174,11 +178,12 @@ export function impactoPl6155(): ComoIssoTeAfetaData {
       },
     ],
     incertezas: [
+      "As estimativas de 2027 são preliminares e divergem entre fontes (receita: ~R$ 10 bilhões a ~R$ 17,5 bilhões nas contas pós-Congresso; corte do pacote: ~R$ 60 bilhões na conta pós-Congresso, contra R$ 78,4 bilhões originais do governo). Nenhuma é arrecadação ou economia realizada.",
       "O placar da votação final da Câmara na madrugada de 11/12/2026 não foi informado nas fontes consultadas — não inventamos esse número.",
       "As fontes divergem sobre a lista completa de títulos alcançados (incluem ou não RCA/RCI e fundos): vale a redação sancionada publicada.",
       "Se o Presidente vetar trechos, alíquotas e vigência mudam; por isso os percentuais acima são do texto aprovado pelo Congresso, não de lei em vigor.",
     ],
-    sources: [AGENCIAS, DADOS_ABERTOS],
+    sources: [AGENCIAS, DADOS_ABERTOS, IMPRENSA_ESTIMATIVAS],
   };
 }
 

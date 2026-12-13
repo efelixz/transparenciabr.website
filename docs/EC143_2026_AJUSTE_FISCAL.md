@@ -22,6 +22,31 @@ localmente, sem commit/push/deploy.
 | CSLL de bancos 20% → 25% a partir de abril/2027 | Agências oficiais via imprensa especializada | Confirmado |
 | IR 5% na fonte sobre rendimentos de PF em LCI/LCA e correlatos, para títulos emitidos/integralizados a partir de 2027; até 31/12/2026 preserva isenção | Agências oficiais via imprensa especializada | Confirmado com ressalva de lista |
 
+## Estimativas de 2027 e vigências (revisão 13/12/2026)
+
+Checado contra fontes da tramitação (agências oficiais via imprensa
+especializada e imprensa especializada), sem copiar estimativa como fato:
+
+- **Receita (lado PL):** estimativa original do governo, antes do
+  Congresso: ~R$ 22 bilhões em 2027. Após os destaques da Câmara (retirada
+  da tributação de cigarros eletrônicos), a previsão caiu para até
+  ~R$ 17,5 bilhões (O Globo). Na conta pós-aprovação, ~R$ 10 bilhões de
+  arrecadação. A ficha mostra a faixa ~R$ 10–17,5 bilhões com a fonte de
+  cada número, rotulada como preliminar e não oficial.
+- **Corte de gastos (lado EC/pacote):** estimativa original do governo:
+  R$ 78,4 bilhões em 2027. Com as mudanças do Congresso, a conta
+  pós-aprovação caiu para ~R$ 60 bilhões de contenção em 2027 (total do
+  pacote ~R$ 70 bilhões com a receita acima). Cenários preliminares
+  citados variam em faixa; a ficha não fecha valor único.
+- **Vigências separadas:** Cide-Digital e CSLL de bancos a partir do
+  primeiro dia do quarto mês após a publicação da lei (abril/2027 se
+  publicada em dezembro/2026). IR de 5% sobre títulos novos (LCI, LCA,
+  CRI, CRA, LIG e correlatos) a partir de 01/01/2027; títulos emitidos e
+  integralizados até 31/12/2026 preservam a isenção, inclusive no mercado
+  secundário. A lista final de títulos e as datas só se confirmam na
+  redação sancionada publicada — o PL segue na ficha como aguardando
+  sanção.
+
 ## Divergências e lacunas registradas (não escondidas)
 
 - **Texto no Planalto/DOU:** na consulta de 12/12/2026, o texto da EC
