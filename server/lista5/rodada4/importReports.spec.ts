@@ -118,6 +118,11 @@ describe("relatório de importação (item 17)", () => {
       mk("a", "ok", "2026-12-12T12:00:00Z", 3),
     ]);
     expect(summary[0]).toMatchObject({ importer: "a", runs: 2, lastStatus: "error", errors: 1, rowsRejected: 3 });
+    const comIdade = summarizeImportReports(
+      [mk("a", "ok", "2026-12-13T11:00:00Z", 0)],
+      new Date("2026-12-13T12:30:00Z"),
+    );
+    expect(comIdade[0].ageSeconds).toBe(5400);
     expect(summary[1]).toMatchObject({ importer: "b", runs: 1 });
   });
 });

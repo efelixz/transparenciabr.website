@@ -7,12 +7,18 @@ import { processQueuedEnrichmentJobs } from "./postgres/enrichment";
 import { startAutoSyncScheduler } from "./postgres/autoSync";
 import {
   agendarImportacaoCombustivelAnp,
+  countsFromAnpRodada,
   importarUltimasQuatroSemanasAnp,
   resolveConfigAgendamentoAnp,
 } from "./local/combustivelImportador";
+import {
+  createPgImportReportRepository,
+  withImportReport,
+} from "./lista5/rodada4/importReports";
 import { withAdvisoryLock } from "./postgres/advisoryLock";
 import { scheduleBlogCollection } from "./blog/collect";
 import { startWorkerHeartbeat } from "./lista5/rodada4/health";
+import { startMonitoringScheduler } from "./postgres/monitoringSchedule";
 
 try {
   await assertRedisReadyForProduction();
@@ -39,12 +45,29 @@ const anpHandle = agendarImportacaoCombustivelAnp(resolveConfigAgendamentoAnp(),
   // Trava entre processos: rodada ANP duplicada é pulada (a janela de
   // 4 semanas se recupera na próxima).
   const result = await withAdvisoryLock("transparenciabr:anp-import", () =>
-    importarUltimasQuatroSemanasAnp(),
+    withImportReport(
+      createPgImportReportRepository((sql, params) =>
+        getPgPool().query(sql, params as never[]),
+      ),
+      "anp:combustivel",
+      async () => {
+        const rodada = await importarUltimasQuatroSemanasAnp();
+        const counts = countsFromAnpRodada(rodada);
+        if (rodada.status === "erro") {
+          // Todos os arquivos falharam: relatório "error" com as contagens
+          // reais anexadas; o erro é relançado e logado pelo agendador.
+          throw Object.assign(new Error("ANP: todos os arquivos da rodada falharam"), { counts });
+        }
+        return { ...counts, rodada };
+      },
+      { details: { origem: "agendada", janela: "ultimas-4-semanas" } },
+    ).then(({ rodada }) => rodada),
   );
   if (!result.ran) console.log("[anp] importação já em execução em outro processo; rodada pulada");
   return result.ran ? result.value : { status: "parcial", arquivos: [] };
 });
 const blogHandle = scheduleBlogCollection();
+const monitoringHandle = startMonitoringScheduler();
 
 // Lista 5 item 16: heartbeat em sync_state para o /api/health da API
 // enxergar o worker (ok/stale/unknown) sem acesso ao processo dele.
@@ -56,6 +79,7 @@ const heartbeatHandle = startWorkerHeartbeat({
     autoSync: process.env.AUTO_SYNC_ENABLED !== "false",
     anp: process.env.ANP_IMPORT_ENABLED !== "false",
     blog: process.env.BLOG_ENABLED === "true",
+    monitoring: process.env.MONITORING_ENABLED !== "false",
   },
   onError: () => console.error("[worker] heartbeat não registrado (banco indisponível?)"),
 });
@@ -101,6 +125,7 @@ async function shutdown(signal: string) {
   autoSyncHandle.stop();
   anpHandle.stop();
   blogHandle.stop();
+  monitoringHandle.stop();
   heartbeatHandle.stop();
   clearInterval(heartbeatFileTimer);
   if (enrichmentTimer) {

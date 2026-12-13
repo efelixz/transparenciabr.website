@@ -21,6 +21,7 @@ import type {
   ScandalSectionsResponse,
   ScandalTimelineEvent,
 } from "@shared/api";
+import { classificarCobertura } from "@shared/estado-base";
 
 const TIMELINE_FILTERS = [
   "decisao",
@@ -49,14 +50,14 @@ const slugSchema = z
   .trim()
   .min(3)
   .max(120)
-  .regex(/^[a-z0-9-]+$/, "slug invalido");
+  .regex(/^[a-z0-9-]+$/, "slug inválido");
 
 const userIdSchema = z
   .string()
   .trim()
   .min(1)
   .max(80)
-  .regex(/^[a-zA-Z0-9._:@-]+$/, "userId invalido");
+  .regex(/^[a-zA-Z0-9._:@-]+$/, "userId inválido");
 
 const learningTrackSchema = z.enum(["iniciante", "investigativo", "juridico"]);
 
@@ -70,7 +71,7 @@ const checkpointsSchema = z
 
 const featureEventSchema = z.object({
   feature: z.enum(["replay", "semantic", "learning"]),
-  action: z.string().trim().min(1).max(80).regex(/^[a-z0-9._:-]+$/i, "acao invalida"),
+  action: z.string().trim().min(1).max(80).regex(/^[a-z0-9._:-]+$/i, "ação inválida"),
   userId: userIdSchema.optional(),
 });
 
@@ -547,40 +548,66 @@ export function ensureScandalCompleteness(scandal: Scandal): Scandal {
       scandal.glossario && Object.keys(scandal.glossario).length > 0
         ? scandal.glossario
         : {
-            investigacao: "Fase em que fatos e evidencias ainda estao sendo verificados.",
+            investigação: "Fase em que fatos e evidências ainda estão sendo verificados.",
           },
     mudancasHoje: Array.isArray(scandal.mudancasHoje) ? scandal.mudancasHoje : [],
   };
 }
 
+/** Última atualização parseável dos registros (ISO ou dd/mm/aaaa); null sem data. */
+export function ultimaColetaScandals(items: Array<{ ultimaAtualizacao?: string }>): string | null {
+  let latest: number | null = null;
+  for (const item of items) {
+    const raw = String(item.ultimaAtualizacao ?? "").trim();
+    if (!raw) continue;
+    const br = raw.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    const time = br ? Date.UTC(Number(br[3]), Number(br[2]) - 1, Number(br[1])) : Date.parse(raw);
+    if (Number.isFinite(time) && (latest === null || time > latest)) latest = time;
+  }
+  return latest === null ? null : new Date(latest).toISOString();
+}
+
 export const listScandals: RequestHandler = async (req, res) => {
   const officialCache = await readOfficialScandalsCache();
   const query = typeof req.query.q === "string" ? req.query.q.slice(0, 120) : "";
-  const respond = (source: Scandal[]) =>
-    res.json(
-      source
-        .filter(hasDocumentedPoliticalLink)
-        .filter((item) =>
-          matchesScandalSearch(
-            [
-              item.titulo,
-              item.subtitulo,
-              item.resumo30s,
-              ...(Array.isArray(item.orgaosEnvolvidos) ? item.orgaosEnvolvidos : []),
-              ...(Array.isArray(item.envolvidos) ? item.envolvidos.map((entity: any) => entity?.nome) : []),
-            ],
-            query,
-          ),
-        )
-        .map(ensureScandalCompleteness),
-    );
+  // Envelope { items, cobertura }: base vazia, busca sem resultado e falha
+  // de coleta são estados distintos — nunca um array vazio ambíguo que a UI
+  // transforma em contadores zerados.
+  const respond = (source: Scandal[], bancoFalhou: boolean) => {
+    const naBase = source.filter(hasDocumentedPoliticalLink);
+    const items = naBase
+      .filter((item) =>
+        matchesScandalSearch(
+          [
+            item.titulo,
+            item.subtitulo,
+            item.resumo30s,
+            ...(Array.isArray(item.orgaosEnvolvidos) ? item.orgaosEnvolvidos : []),
+            ...(Array.isArray(item.envolvidos) ? item.envolvidos.map((entity: any) => entity?.nome) : []),
+          ],
+          query,
+        ),
+      )
+      .map(ensureScandalCompleteness);
+    const cobertura = classificarCobertura({
+      rotulo: "dossiês com vínculo político documentado",
+      totalNaBase: bancoFalhou && naBase.length === 0 ? null : naBase.length,
+      totalNoRecorte: items.length,
+      filtroAtivo: Boolean(query),
+      coletaFalhou: bancoFalhou && naBase.length === 0,
+      coletaParcial: bancoFalhou && naBase.length > 0,
+      coletadoEm: ultimaColetaScandals(naBase),
+      oQueFalta: "curadoria com documento primário, vínculo pessoa–documento e revisão dupla para um caso sair do monitoramento e virar dossiê",
+    });
+    res.json({ items, cobertura });
+  };
 
   try {
     const scandals = await getScandals();
-    respond(mergeScandalSources(scandals, officialCache, (process.env.ENABLE_DEMO_DATA === "true" ? SCANDALS_FALLBACK as Scandal[] : [])));
+    respond(mergeScandalSources(scandals, officialCache, (process.env.ENABLE_DEMO_DATA === "true" ? SCANDALS_FALLBACK as Scandal[] : [])), false);
   } catch (error) {
-    console.error("Erro ao listar escandalos, usando fallback:", error);
-    respond(mergeScandalSources([], officialCache, (process.env.ENABLE_DEMO_DATA === "true" ? SCANDALS_FALLBACK as Scandal[] : [])));
+    console.error("Erro ao listar escândalos, usando fallback:", error);
+    respond(mergeScandalSources([], officialCache, (process.env.ENABLE_DEMO_DATA === "true" ? SCANDALS_FALLBACK as Scandal[] : [])), true);
   }
 };
 
@@ -591,7 +618,7 @@ export const getScandalDetails: RequestHandler = async (req, res) => {
     const rawSlug = Array.isArray(req.params.slug) ? req.params.slug[0] : req.params.slug;
     const slug = parseSlug(rawSlug);
     if (!slug) {
-      res.status(400).json({ error: "Slug invalido." });
+      res.status(400).json({ error: "Slug inválido." });
       return;
     }
     const scandal = await getScandalBySlug(slug);
@@ -606,9 +633,9 @@ export const getScandalDetails: RequestHandler = async (req, res) => {
       return;
     }
 
-    res.status(404).json({ error: "Escandalo nao encontrado." });
+    res.status(404).json({ error: "Escândalo não encontrado." });
   } catch (error) {
-    console.error("Erro ao carregar detalhes do escandalo, usando fallback:", error);
+    console.error("Erro ao carregar detalhes do escândalo, usando fallback:", error);
     const slug = Array.isArray(req.params.slug) ? req.params.slug[0] : req.params.slug;
     const fallback = mergeScandalSources([], officialCache, (process.env.ENABLE_DEMO_DATA === "true" ? SCANDALS_FALLBACK as Scandal[] : [])).find((item) => item.id === slug);
     if (fallback) {
@@ -616,7 +643,7 @@ export const getScandalDetails: RequestHandler = async (req, res) => {
       return;
     }
 
-    res.status(500).json({ error: "Erro ao carregar detalhes do escandalo." });
+    res.status(500).json({ error: "Erro ao carregar detalhes do escândalo." });
   }
 };
 
@@ -627,20 +654,20 @@ export const getScandalSections: RequestHandler = async (req, res) => {
     const rawSlug = Array.isArray(req.params.slug) ? req.params.slug[0] : req.params.slug;
     const slug = parseSlug(rawSlug);
     if (!slug) {
-      res.status(400).json({ error: "Slug invalido." });
+      res.status(400).json({ error: "Slug inválido." });
       return;
     }
     const scandal = await getScandalBySlug(slug);
     const fallback = scandal ?? mergeScandalSources([], officialCache, (process.env.ENABLE_DEMO_DATA === "true" ? SCANDALS_FALLBACK as Scandal[] : [])).find((item) => item.id === slug) ?? null;
 
     if (!fallback) {
-      res.status(404).json({ error: "Escandalo nao encontrado." });
+      res.status(404).json({ error: "Escândalo não encontrado." });
       return;
     }
 
     res.json(buildScandalSections(fallback as ScandalCaseDetail));
   } catch (error) {
-    console.error("Erro ao carregar seções do escandalo:", error);
+    console.error("Erro ao carregar seções do escândalo:", error);
     const slug = Array.isArray(req.params.slug) ? req.params.slug[0] : req.params.slug;
     const fallback = mergeScandalSources([], officialCache, (process.env.ENABLE_DEMO_DATA === "true" ? SCANDALS_FALLBACK as Scandal[] : [])).find((item) => item.id === slug);
     if (fallback) {
@@ -648,7 +675,7 @@ export const getScandalSections: RequestHandler = async (req, res) => {
       return;
     }
 
-    res.status(500).json({ error: "Erro ao carregar seções do escandalo." });
+    res.status(500).json({ error: "Erro ao carregar seções do escândalo." });
   }
 };
 
@@ -659,14 +686,14 @@ export const getScandalGeography: RequestHandler = async (req, res) => {
     const rawSlug = Array.isArray(req.params.slug) ? req.params.slug[0] : req.params.slug;
     const slug = parseSlug(rawSlug);
     if (!slug) {
-      res.status(400).json({ error: "Slug invalido." });
+      res.status(400).json({ error: "Slug inválido." });
       return;
     }
     const scandal = await getScandalBySlug(slug);
     const fallback = scandal ?? mergeScandalSources([], officialCache, (process.env.ENABLE_DEMO_DATA === "true" ? SCANDALS_FALLBACK as Scandal[] : [])).find((item) => item.id === slug) ?? null;
 
     if (!fallback) {
-      res.status(404).json({ error: "Escandalo nao encontrado." });
+      res.status(404).json({ error: "Escândalo não encontrado." });
       return;
     }
 
@@ -687,8 +714,8 @@ export const getScandalGeography: RequestHandler = async (req, res) => {
       points: payload,
     });
   } catch (error) {
-    console.error("Erro ao carregar geografia do escandalo:", error);
-    res.status(500).json({ error: "Erro ao carregar geografia do escandalo." });
+    console.error("Erro ao carregar geografia do escândalo:", error);
+    res.status(500).json({ error: "Erro ao carregar geografia do escândalo." });
   }
 };
 
@@ -699,7 +726,7 @@ export const postRefreshScandalGeography: RequestHandler = async (req, res) => {
     const rawSlug = Array.isArray(req.params.slug) ? req.params.slug[0] : req.params.slug;
     const slug = parseSlug(rawSlug);
     if (!slug) {
-      res.status(400).json({ error: "Slug invalido." });
+      res.status(400).json({ error: "Slug inválido." });
       return;
     }
 
@@ -712,7 +739,7 @@ export const postRefreshScandalGeography: RequestHandler = async (req, res) => {
     const fallback = scandal ?? mergeScandalSources([], officialCache, (process.env.ENABLE_DEMO_DATA === "true" ? SCANDALS_FALLBACK as Scandal[] : [])).find((item) => item.id === slug) ?? null;
 
     if (!fallback) {
-      res.status(404).json({ error: "Escandalo nao encontrado." });
+      res.status(404).json({ error: "Escândalo não encontrado." });
       return;
     }
 
@@ -723,8 +750,8 @@ export const postRefreshScandalGeography: RequestHandler = async (req, res) => {
 
     res.json({ success: true, slug, total: computed.length });
   } catch (error) {
-    console.error("Erro ao atualizar geografia do escandalo:", error);
-    res.status(500).json({ success: false, error: "Erro ao atualizar geografia do escandalo." });
+    console.error("Erro ao atualizar geografia do escândalo:", error);
+    res.status(500).json({ success: false, error: "Erro ao atualizar geografia do escândalo." });
   }
 };
 
@@ -733,14 +760,14 @@ export const getScandalLearningProgress: RequestHandler = async (req, res) => {
     const rawSlug = Array.isArray(req.params.slug) ? req.params.slug[0] : req.params.slug;
     const slug = parseSlug(rawSlug);
     if (!slug) {
-      res.status(400).json({ error: "Slug invalido." });
+      res.status(400).json({ error: "Slug inválido." });
       return;
     }
 
     const rawUserId = typeof req.query.userId === "string" ? req.query.userId : "anon";
     const parsedUserId = userIdSchema.safeParse(rawUserId);
     if (!parsedUserId.success) {
-      res.status(400).json({ error: "userId invalido." });
+      res.status(400).json({ error: "userId inválido." });
       return;
     }
     if (!enforceUserHeaderConsistency(req, res, parsedUserId.data)) return;
@@ -792,7 +819,7 @@ export const postScandalLearningProgress: RequestHandler = async (req, res) => {
     const rawSlug = Array.isArray(req.params.slug) ? req.params.slug[0] : req.params.slug;
     const slug = parseSlug(rawSlug);
     if (!slug) {
-      res.status(400).json({ error: "Slug invalido." });
+      res.status(400).json({ error: "Slug inválido." });
       return;
     }
 
@@ -802,13 +829,13 @@ export const postScandalLearningProgress: RequestHandler = async (req, res) => {
 
     const userIdResult = userIdSchema.safeParse(typeof req.body?.userId === "string" ? req.body.userId : "anon");
     if (!userIdResult.success) {
-      res.status(400).json({ error: "userId invalido." });
+      res.status(400).json({ error: "userId inválido." });
       return;
     }
 
     const trackResult = learningTrackSchema.safeParse(typeof req.body?.track === "string" ? req.body.track : "iniciante");
     if (!trackResult.success) {
-      res.status(400).json({ error: "track invalida." });
+      res.status(400).json({ error: "track inválida." });
       return;
     }
 
@@ -870,7 +897,7 @@ export const postScandalFeatureEvent: RequestHandler = async (req, res) => {
     const rawSlug = Array.isArray(req.params.slug) ? req.params.slug[0] : req.params.slug;
     const slug = parseSlug(rawSlug);
     if (!slug) {
-      res.status(400).json({ error: "Slug invalido." });
+      res.status(400).json({ error: "Slug inválido." });
       return;
     }
 
@@ -880,7 +907,7 @@ export const postScandalFeatureEvent: RequestHandler = async (req, res) => {
 
     const parsed = featureEventSchema.safeParse(req.body || {});
     if (!parsed.success) {
-      res.status(400).json({ error: "evento invalido." });
+      res.status(400).json({ error: "evento inválido." });
       return;
     }
 
@@ -905,7 +932,7 @@ export const getScandalFeatureMetricsRoute: RequestHandler = (req, res) => {
   const rawSlug = Array.isArray(req.params.slug) ? req.params.slug[0] : req.params.slug;
   const slug = parseSlug(rawSlug);
   if (!slug) {
-    res.status(400).json({ error: "Slug invalido." });
+    res.status(400).json({ error: "Slug inválido." });
     return;
   }
 

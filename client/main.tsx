@@ -10,7 +10,7 @@ void registrarPwaLista2();
 const rootElement = document.getElementById("root");
 
 if (!rootElement) {
-  throw new Error("Elemento root nao encontrado.");
+  throw new Error("Elemento raiz não encontrado.");
 }
 
 createRoot(rootElement).render(

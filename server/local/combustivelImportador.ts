@@ -28,6 +28,7 @@ import {
   type RepositorioCombustivel,
 } from "./combustivelRepositorio";
 import { closePgPool } from "../postgres/client";
+import type { ImportCounts } from "../lista5/rodada4/importReports";
 
 /** UA honesto; o gov.br aceitou GET com ele (206 em range, 2026-12-12). */
 export const ANP_USER_AGENT = "TransparenciaBR/1.0 (+https://transparenciabr.website)";
@@ -152,6 +153,28 @@ export async function importarUltimasQuatroSemanasAnp(
   return { status, arquivos };
 }
 
+/**
+ * Contagens p/ import_reports (admin): linhas lidas dos CSVs, agregados
+ * gravados (upsert = atualizadas) e rejeitadas = linhas descartadas no
+ * parse + municípios não casados + arquivos que falharam por inteiro.
+ * Contagem desconhecida (arquivo que nem baixou) fica fora, sem estimar.
+ */
+export function countsFromAnpRodada(rodada: {
+  arquivos: RelatorioArquivoAnp[];
+}): ImportCounts {
+  const sum = (pick: (a: RelatorioArquivoAnp) => number | null) =>
+    rodada.arquivos.reduce((acc, a) => acc + (pick(a) ?? 0), 0);
+  return {
+    rowsRead: sum((a) => a.linhasLidas),
+    rowsInserted: 0,
+    rowsUpdated: sum((a) => a.gravados),
+    rowsRejected:
+      sum((a) => a.linhasDescartadas) +
+      rodada.arquivos.reduce((acc, a) => acc + a.naoCasados.length, 0) +
+      rodada.arquivos.filter((a) => a.status === "erro").length,
+  };
+}
+
 /* ------------------------------------------------------------- agendamento */
 
 export type ConfigAgendamentoAnp = { enabled: boolean; cronExpression: string; timezone: string };
@@ -174,8 +197,8 @@ export function resolveConfigAgendamentoAnp(env: NodeJS.ProcessEnv = process.env
 }
 
 /**
- * Agenda a importação semanal. NÃO está ligado ao worker ainda — o
- * coordenador chama isto em server/worker.ts (ver docs/ANP_COMBUSTIVEL.md).
+ * Agenda a importação semanal. Ligado em server/worker.ts com trava
+ * entre processos e relatório em import_reports (ver docs/ATUALIZACAO_DIARIA.md).
  * Rodadas sobrepostas são descartadas (a janela de 4 semanas se recupera).
  */
 export function agendarImportacaoCombustivelAnp(

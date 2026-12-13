@@ -233,8 +233,12 @@ export function createPgImportReportRepository(query: QueryFn): ImportReportRepo
   };
 }
 
-/** Resumo por importador a partir da janela listada (última execução + totais). */
-export function summarizeImportReports(reports: ImportReport[]) {
+/**
+ * Resumo por importador a partir da janela listada (última execução +
+ * totais + idade da última execução, p/ o admin ver dado velho por fonte
+ * sem fazer conta de cabeça). Idade negativa (relógio) vira 0.
+ */
+export function summarizeImportReports(reports: ImportReport[], now: Date = new Date()) {
   const byImporter = new Map<
     string,
     {
@@ -242,6 +246,7 @@ export function summarizeImportReports(reports: ImportReport[]) {
       runs: number;
       lastStatus: ImportStatus;
       lastFinishedAt: string;
+      ageSeconds: number;
       rowsRead: number;
       rowsRejected: number;
       errors: number;
@@ -256,6 +261,10 @@ export function summarizeImportReports(reports: ImportReport[]) {
         runs: 1,
         lastStatus: report.status,
         lastFinishedAt: report.finishedAt,
+        ageSeconds: Math.max(
+          0,
+          Math.round((now.getTime() - new Date(report.finishedAt).getTime()) / 1000),
+        ),
         rowsRead: report.rowsRead,
         rowsRejected: report.rowsRejected,
         errors: report.status === "error" ? 1 : 0,

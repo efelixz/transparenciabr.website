@@ -50,7 +50,7 @@ export function createLista5Rodada4Router(deps: Lista5Rodada4Deps = {}): Router 
         resumo: summarizeImportReports(relatorios),
         lacuna:
           relatorios.length === 0
-            ? "nenhum relatório registrado ainda — os importadores do ciclo automático (auto-sync) registram a cada rodada; importadores manuais ainda não"
+            ? "nenhum relatório registrado ainda — auto-sync, economia, ANP e blog (se ligado) registram a cada rodada; importadores manuais (TSE, DataJud...) ainda não — ver docs/ATUALIZACAO_DIARIA.md"
             : null,
       });
     } catch (error) {

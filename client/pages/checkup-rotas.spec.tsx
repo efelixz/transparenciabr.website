@@ -136,11 +136,13 @@ describe("páginas de dados: estado vazio honesto (lacuna, não zero)", () => {
     stubFetch((url) =>
       url.includes("/suggestions")
         ? ok({ suggestions: [] })
-        : ok({ query: "", total: 0, page: 1, pageSize: 18, totalPages: 1, groups: [], highlights: [], shortcuts: [], facets: { parties: [], states: [], houses: [], resultTypes: [], topics: [], organs: [] }, sync: { status: "ok", updatedAt: null, sources: [] } }),
+        : ok({ query: "", total: 0, page: 1, pageSize: 18, totalPages: 1, groups: [], highlights: [], shortcuts: [], facets: { parties: [], states: [], houses: [], resultTypes: [], topics: [], organs: [] }, sync: { status: "ok", updatedAt: null, sources: [] }, cobertura: { estado: "base_vazia", totalNaBase: 0, totalNoRecorte: 0, coletadoEm: null, explicacao: "Ainda não há resultados oficiais no Explorar coletados nesta base." } }),
     );
     const { container } = mount(<Explore />, "/explorar");
-    expect(await screen.findByText("Nenhum resultado oficial para o recorte atual")).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent(/0 resultado/);
+    expect(await screen.findByText("Base ainda sem registros coletados")).toBeInTheDocument();
+    // Base vazia não vira "0 resultado" como se fosse dado.
+    expect(screen.getByRole("status")).toHaveTextContent(/Base sem registros coletados ainda/);
+    expect(screen.queryByText(/^0 resultado/)).not.toBeInTheDocument();
     expectSingleH1AndMain(container);
   });
 

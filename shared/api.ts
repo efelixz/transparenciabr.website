@@ -1,3 +1,7 @@
+import type { CoberturaBase } from "./estado-base";
+
+export type { CoberturaBase, EstadoBase } from "./estado-base";
+
 export interface DemoResponse {
   message: string;
 }
@@ -673,6 +677,8 @@ export interface ExploreSyncSource {
   id: string;
   label: string;
   active: boolean;
+  /** false = fonte não acionada para este filtro (não conta como falha nem como zero). */
+  acionada: boolean;
   detail: string;
   updatedAt: string | null;
 }
@@ -692,6 +698,8 @@ export interface ExploreResponse {
     updatedAt: string | null;
     sources: ExploreSyncSource[];
   };
+  /** Distingue base vazia/sem coleta de filtro sem resultado e de falha. */
+  cobertura: CoberturaBase;
 }
 
 export type ScandalStatus =
@@ -940,6 +948,28 @@ export interface ScandalCaseDetail extends ScandalCaseSummary {
   processos?: string[];
   fluxoFinanceiro?: ScandalMoneyFlowStep[];
   reacoesPublicas?: ScandalPublicContextItem[];
+}
+
+/**
+ * GET /api/scandals — envelope com cobertura explícita. Antes era um array
+ * puro: base vazia, filtro sem resultado e falha de coleta chegavam iguais
+ * ([]) e a UI mostrava contadores zerados como se fossem dado.
+ */
+export interface ScandalsListResponse {
+  items: ScandalCaseDetail[];
+  cobertura: CoberturaBase;
+}
+
+/** GET /api/escandalos/monitoramento — idem: vazio ≠ indisponível. */
+export interface ScandalMonitoringResponse<TItem = unknown> {
+  items: TItem[];
+  collectedAt: string | null;
+  status: "ok" | "vazio" | "coletando" | "desatualizado" | "indisponivel";
+  collecting: boolean;
+  stale: boolean;
+  source: string;
+  disclaimer: string;
+  cobertura: CoberturaBase;
 }
 
 export interface ExploreSuggestionsResponse {

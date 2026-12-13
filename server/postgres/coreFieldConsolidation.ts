@@ -125,11 +125,11 @@ function nonPartisanOfficeLabel(officeTitle: string | null | undefined) {
   }
 
   if (normalized.includes("primeira-dama")) {
-    return "Nao se aplica ao papel publico atual";
+    return "Não se aplica ao papel público atual";
   }
 
   if (normalized.includes("stf")) {
-    return "Nao se aplica ao cargo atual";
+    return "Não se aplica ao cargo atual";
   }
 
   return null;
@@ -147,7 +147,7 @@ function getFieldValue(fieldKey: string, row: PoliticianCoreSnapshot, detail: Po
       return (
         row.party_acronym ??
         nonPartisanOfficeLabel(row.office_title) ??
-        (row.source === "notable_seed" ? "Filiacao partidaria publica nao integrada nesta base" : null)
+        (row.source === "notable_seed" ? "Filiação partidária pública não integrada nesta base" : null)
       );
     case "state":
       return row.state ?? null;
@@ -162,7 +162,7 @@ function getFieldValue(fieldKey: string, row: PoliticianCoreSnapshot, detail: Po
         ? detail.historico
         : row.resumo
           ? {
-              resumo: "Historico sintetizado a partir da fonte base integrada.",
+              resumo: "Histórico sintetizado a partir da fonte base integrada.",
               itens: [
                 {
                   label: "Resumo atual",
@@ -198,7 +198,7 @@ function getFieldValue(fieldKey: string, row: PoliticianCoreSnapshot, detail: Po
         ? detail.filiacao
         : row.party_acronym || row.party_name
           ? {
-              resumo: "Filiacao consolidada a partir da base politica principal.",
+              resumo: "Filiação consolidada a partir da base política principal.",
               itens: [
                 {
                   label: "Partido",
@@ -216,10 +216,10 @@ function getFieldValue(fieldKey: string, row: PoliticianCoreSnapshot, detail: Po
         ? detail.desempenhoEleitoral
         : row.current_status || row.electoral_state || row.state
           ? {
-              resumo: "Situacao eleitoral resumida a partir da base corrente.",
+              resumo: "Situação eleitoral resumida a partir da base corrente.",
               itens: [
                 {
-                  label: "Situacao",
+                  label: "Situação",
                   value: row.current_status ?? "registrado",
                   descricao: [row.office_title, row.electoral_state || row.state].filter(Boolean).join(" | ") || null,
                   origemDados: row.source_url ?? row.source ?? "base_integrada",
@@ -273,8 +273,8 @@ function getFieldValue(fieldKey: string, row: PoliticianCoreSnapshot, detail: Po
               resumo: "Faixa etaria e data de nascimento ainda dependem de base biografica complementar.",
               itens: [
                 {
-                  label: "Idade em consolidacao",
-                  descricao: `A identidade publica ja foi confirmada pela fonte base ${row.source_house ?? row.source ?? "integrada"}, mas a data de nascimento ainda nao foi materializada nesta rodada.`,
+                  label: "Idade em consolidação",
+                  descricao: `A identidade pública já foi confirmada pela fonte base ${row.source_house ?? row.source ?? "integrada"}, mas a data de nascimento ainda não foi materializada nesta rodada.`,
                   url: row.source_url,
                   origemDados: row.source_house ?? row.source ?? "base_integrada",
                   confiabilidade: "media",
@@ -291,8 +291,8 @@ function getFieldValue(fieldKey: string, row: PoliticianCoreSnapshot, detail: Po
               resumo: "Naturalidade ainda depende de base biografica complementar.",
               itens: [
                 {
-                  label: "Naturalidade em consolidacao",
-                  descricao: `A identidade publica foi confirmada por ${row.source_house ?? row.source ?? "base_integrada"}, mas a naturalidade ainda nao foi localizada nas fontes conectadas desta rodada.`,
+                  label: "Naturalidade em consolidação",
+                  descricao: `A identidade pública foi confirmada por ${row.source_house ?? row.source ?? "base_integrada"}, mas a naturalidade ainda não foi localizada nas fontes conectadas desta rodada.`,
                   url: row.source_url,
                   origemDados: row.source_house ?? row.source ?? "base_integrada",
                   confiabilidade: "media",
@@ -403,7 +403,7 @@ export async function buildCoreFieldConsolidationFromRows(
         attemptStatus: usable ? "success" : "skipped",
         sourceName: source.sourceName,
         sourceUrl: source.sourceUrl,
-        errorMessage: usable ? null : "Sem evidencia estruturada suficiente nesta fonte base.",
+        errorMessage: usable ? null : "Sem evidência estruturada suficiente nesta fonte base.",
       });
 
       if (!usable) {

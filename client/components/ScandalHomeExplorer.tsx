@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { rotuloContador, zeroSeriaEnganoso, type CoberturaBase } from "@shared/estado-base";
+import { normalizarListaEscandalos } from "@/lib/escandalos-client";
 import { Link } from "react-router-dom";
 import {
   ArrowRight,
@@ -587,6 +589,7 @@ function FilterField({
 
 export default function ScandalHomeExplorer() {
   const [scandals, setScandals] = useState<ScandalItem[]>([]);
+  const [cobertura, setCobertura] = useState<CoberturaBase | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
@@ -630,7 +633,9 @@ export default function ScandalHomeExplorer() {
       })
       .then((data) => {
         if (!active) return;
-        setScandals(dedupeEditorialItems(Array.isArray(data) ? data : [], (item: ScandalItem) => ({ id: item.id, title: item.titulo })));
+        const lista = normalizarListaEscandalos<ScandalItem>(data);
+        setCobertura(lista.cobertura);
+        setScandals(dedupeEditorialItems(lista.items, (item: ScandalItem) => ({ id: item.id, title: item.titulo })));
       })
       .catch((error) => {
         console.error("Falha ao carregar escândalos da home:", error);
@@ -664,9 +669,11 @@ export default function ScandalHomeExplorer() {
     organs: scandals.reduce((sum, item) => sum + item.envolvidos.filter((entity) => cleanText(entity.tipo) === "orgao").length, 0),
   };
 
-  // Contador só mostra número quando a coleta respondeu; carregando ou erro
-  // nunca viram "0" como se fosse dado real.
-  const metric = (value: number) => loading ? "…" : loadError ? "Indisponível" : value.toLocaleString("pt-BR");
+  // Contador só mostra número quando ele é dado: carregando, erro, base
+  // vazia/sem coleta e coleta parcial sem registros nunca viram "0".
+  const metric = (value: number) =>
+    loading ? "…" : loadError ? "Indisponível" : rotuloContador(cobertura, value);
+  const baseSemColeta = !loading && !loadError && zeroSeriaEnganoso(cobertura);
 
   const queryTokens = tokenizeQuery(query);
 
@@ -723,6 +730,16 @@ export default function ScandalHomeExplorer() {
   const currentPage = Math.min(page, pageCount);
   const visibleCases = sorted.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const activeFilterCount = Object.values(filters).filter((value) => value !== "all").length;
+  const filtroLocalAtivo = Boolean(query.trim()) || activeFilterCount > 0;
+  // Vazio tem três causas distintas e cada uma diz a sua: falha de coleta,
+  // base sem coleta/curadoria ainda, ou filtro que não casou com a base.
+  const textoVazio = loadError
+    ? "Registros indisponíveis no momento: a consulta falhou. Isso não significa que não existam casos."
+    : baseSemColeta
+      ? (cobertura?.explicacao ?? "Ainda não há dossiês coletados nesta base.")
+      : filtroLocalAtivo
+        ? `Nenhum caso encontrado com a busca/filtros atuais. Há ${scandals.length.toLocaleString("pt-BR")} registro(s) na base antes do filtro — limpe os filtros para vê-los.`
+        : "Nenhum caso retornado nesta consulta.";
 
   const statusCounts = scandals.reduce<Record<string, number>>((accumulator, item) => {
     accumulator[item.status] = (accumulator[item.status] || 0) + 1;
@@ -866,6 +883,20 @@ export default function ScandalHomeExplorer() {
                 <span>Não foi possível carregar os registros agora. Os contadores estão indisponíveis — isso não significa que não existam casos.</span>
                 <Button type="button" variant="outline" onClick={() => setReloadKey((key) => key + 1)}>Tentar novamente</Button>
               </div>
+            ) : baseSemColeta ? (
+              <div role="status" className="max-w-2xl rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm leading-6 text-amber-100">
+                <p className="font-semibold">Base de dossiês ainda sem coleta confirmada</p>
+                <p className="mt-1">{cobertura?.explicacao}</p>
+                <p className="mt-2">
+                  Enquanto isso, as matérias jornalísticas ficam separadas em{" "}
+                  <Link to="/escandalos" className="font-semibold underline underline-offset-4">monitoramento (sem confirmação)</Link>
+                  {" "}— monitoramento não é acusação.
+                </p>
+              </div>
+            ) : cobertura?.estado === "coleta_parcial" ? (
+              <div role="status" className="max-w-2xl rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm leading-6 text-amber-100">
+                {cobertura.explicacao}
+              </div>
             ) : null}
 
             <div className="home-metrics grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -881,7 +912,7 @@ export default function ScandalHomeExplorer() {
               </div>
               <div className="rounded-2xl border border-border/60 bg-card/70 p-4">
                 <div className="text-sm uppercase tracking-[0.22em] text-muted-foreground">Menções a pessoas</div>
-                <div className="mt-2 text-2xl font-black">{loading || loadError ? metric(totals.people) : totals.people ? totals.people.toLocaleString("pt-BR") : "Não consolidado"}</div>
+                <div className="mt-2 text-2xl font-black">{loading || loadError || baseSemColeta ? metric(totals.people) : totals.people ? totals.people.toLocaleString("pt-BR") : "Não consolidado"}</div>
                 <div className="mt-1 text-xs text-muted-foreground">Menções cadastradas; podem repetir pessoas</div>
               </div>
               <div className="rounded-2xl border border-border/60 bg-card/70 p-4">
@@ -929,14 +960,14 @@ export default function ScandalHomeExplorer() {
                 <div className="mt-1 text-lg font-semibold">Publicações em destaque</div>
               </div>
               <div className="rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-200">
-                {loading ? "carregando" : `${sorted.length} visíveis`}
+                {loading ? "carregando" : loadError ? "indisponível" : baseSemColeta ? "sem coleta ainda" : `${sorted.length} visíveis`}
               </div>
             </div>
 
             <div className="mt-5 space-y-3">
               {!loading && topFeed.length === 0 ? (
                 <p role="status" className="rounded-2xl border border-border/60 bg-background/60 p-4 text-sm text-muted-foreground">
-                  {loadError ? "Destaques indisponíveis no momento." : "Nenhum registro retornado nesta consulta."}
+                  {loadError ? "Destaques indisponíveis no momento." : baseSemColeta ? "Sem destaques: a base de dossiês ainda não tem coleta confirmada (não é zero de casos no país)." : "Nenhum registro retornado nesta consulta."}
                 </p>
               ) : null}
               {topFeed.map((item) => {
@@ -990,7 +1021,7 @@ export default function ScandalHomeExplorer() {
           <div className="flex flex-wrap items-center gap-3">
             <div className="inline-flex items-center gap-2 rounded-full border border-border/60 bg-secondary/30 px-3 py-2 text-xs text-muted-foreground">
               <ShieldAlert className="h-4 w-4 text-amber-400" aria-hidden />
-              {loading ? "Carregando status…" : loadError ? "Status indisponível" : Object.entries(statusCounts).map(([status, count]) => `${getStatusMeta(status).label}: ${count}`).join(" · ") || "Nenhum caso retornado"}
+              {loading ? "Carregando status…" : loadError ? "Status indisponível" : baseSemColeta ? "Base sem dossiês coletados ainda" : Object.entries(statusCounts).map(([status, count]) => `${getStatusMeta(status).label}: ${count}`).join(" · ") || "Nenhum caso retornado"}
             </div>
             <Button variant="outline" size="sm" onClick={clearFilters} className="gap-2">
               <RefreshCw className="h-4 w-4" aria-hidden />
@@ -1039,7 +1070,7 @@ export default function ScandalHomeExplorer() {
               <Card className="border-border/60 bg-card/80 p-4">
                 <div className="text-sm uppercase tracking-[0.22em] text-muted-foreground">Resultados</div>
                 <div className="mt-2 text-2xl font-black">{metric(sorted.length)}</div>
-                <div className="mt-1 text-xs text-muted-foreground">Casos que atendem aos critérios</div>
+                <div className="mt-1 text-xs text-muted-foreground">{!loading && !loadError && !baseSemColeta && sorted.length === 0 && filtroLocalAtivo ? `Nenhum neste filtro, de ${scandals.length.toLocaleString("pt-BR")} na base` : "Casos que atendem aos critérios"}</div>
               </Card>
               <Card className="border-border/60 bg-card/80 p-4">
                 <div className="text-sm uppercase tracking-[0.22em] text-muted-foreground">Órgãos cobertos</div>
@@ -1077,7 +1108,7 @@ export default function ScandalHomeExplorer() {
                   ))
                 ) : (
                   <Card className="border-dashed border-border/60 bg-card/70 p-8 text-center text-sm text-muted-foreground xl:col-span-2">
-                    {loadError ? "Registros indisponíveis no momento. Tente novamente." : "Nenhum caso encontrado com os filtros atuais."}
+                    {textoVazio}
                   </Card>
                 )}
               </div>
@@ -1149,7 +1180,7 @@ export default function ScandalHomeExplorer() {
                     ) : (
                       <TableRow>
                         <TableCell colSpan={8} className="py-12 text-center text-muted-foreground">
-                          {loadError ? "Registros indisponíveis no momento. Tente novamente." : "Nenhum caso encontrado com os filtros atuais."}
+                          {textoVazio}
                         </TableCell>
                       </TableRow>
                     )}
@@ -1232,6 +1263,9 @@ export default function ScandalHomeExplorer() {
                 </div>
                 <MapPinned className="h-5 w-5 text-primary" aria-hidden />
               </div>
+              {scandals.length === 0 && !loading ? (
+                <p role="status" className="mt-5 rounded-2xl border border-border/60 bg-background/60 p-4 text-sm text-muted-foreground">{textoVazio}</p>
+              ) : null}
               <div className="mt-5 grid gap-4 lg:grid-cols-2">
                 {scandals.slice(0, 4).map((item) => (
                   <div key={item.id} className="rounded-2xl border border-border/60 bg-background/50 p-4">
@@ -1268,7 +1302,7 @@ export default function ScandalHomeExplorer() {
           </SheetHeader>
           <div className="mt-6">{filterPanel}</div>
           <div className="sticky bottom-0 mt-5 flex gap-3 border-t border-border bg-background py-4">
-            <Button className="flex-1" onClick={() => { setFiltersOpen(false); document.getElementById("explorer")?.scrollIntoView({ behavior: "smooth" }); }}>Ver {sorted.length} resultados</Button>
+            <Button className="flex-1" onClick={() => { setFiltersOpen(false); document.getElementById("explorer")?.scrollIntoView({ behavior: "smooth" }); }}>{baseSemColeta ? "Fechar" : `Ver ${sorted.length} resultados`}</Button>
             <Button variant="outline" onClick={clearFilters}>Limpar</Button>
           </div>
         </SheetContent>

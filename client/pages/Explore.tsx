@@ -24,6 +24,7 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
+import { rotuloContador, zeroSeriaEnganoso } from "@shared/estado-base";
 import type {
   ExploreResponse,
   ExploreResult,
@@ -192,7 +193,9 @@ function TrendingSection({ data, setParam }: { data: ExploreResponse | undefined
           </div>
         ) : activeItems.length === 0 ? (
           <div className="rounded-2xl border border-border/60 bg-background/60 p-6 text-center text-sm text-muted-foreground">
-            Nenhum item em destaque disponível para esta categoria no momento.
+            {zeroSeriaEnganoso(data.cobertura)
+              ? data.cobertura.explicacao
+              : "Nenhum item desta categoria no recorte atual — isso é o filtro/recorte, não ausência na base inteira. Troque de categoria ou limpe a busca."}
           </div>
         ) : (
           <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
@@ -282,6 +285,9 @@ export default function Explore() {
   const data = resultsQuery.data;
   const query = searchParams.get("q") || "";
   const hasActiveSearch = Boolean(query || filtersActive);
+  const cobertura = data?.cobertura;
+  const fontesAcionadas = data?.sync?.sources?.filter((source) => source.acionada) ?? [];
+  const fontesAtivas = fontesAcionadas.filter((source) => source.active).length;
 
   const setParam = (key: string, value: string) => {
     const next = new URLSearchParams(searchParams);
@@ -324,16 +330,22 @@ export default function Explore() {
                 <div className="grid gap-3 sm:grid-cols-3">
                   <Card className="border-border/70 bg-card/80 p-4">
                     <div className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Resultados no recorte</div>
-                    <div className="mt-2 text-3xl font-semibold">{data?.total ?? "—"}</div>
+                    <div className="mt-2 text-3xl font-semibold">{resultsQuery.isLoading ? "…" : resultsQuery.isError ? "Indisponível" : data ? rotuloContador(cobertura, data.total) : "—"}</div>
+                    {cobertura && zeroSeriaEnganoso(cobertura) ? (
+                      <p className="mt-1 text-xs leading-5 text-muted-foreground">{cobertura.explicacao}</p>
+                    ) : cobertura?.estado === "filtro_sem_resultado" ? (
+                      <p className="mt-1 text-xs leading-5 text-muted-foreground">Zero só neste filtro — a base respondeu, o recorte é que não casou.</p>
+                    ) : null}
                   </Card>
                   <Card className="border-border/70 bg-card/80 p-4">
                     <div className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Fontes ativas</div>
-                    <div className="mt-2 text-3xl font-semibold">{data?.sync?.sources?.filter((s) => s.active).length ?? 0}</div>
+                    <div className="mt-2 text-3xl font-semibold">{resultsQuery.isLoading ? "…" : data ? `${fontesAtivas} de ${fontesAcionadas.length}` : "—"}</div>
+                    <p className="mt-1 text-xs leading-5 text-muted-foreground">Só fontes acionadas para este filtro; fonte não acionada não é falha nem zero.</p>
                   </Card>
                   <Card className="border-border/70 bg-card/80 p-4">
                     <div className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Última atualização</div>
                     <div className="mt-2 text-sm font-medium">
-                      {data?.sync?.updatedAt ? formatDateTimeBR(data.sync.updatedAt) : "indisponível"}
+                      {data?.sync?.updatedAt ? formatDateTimeBR(data.sync.updatedAt) : resultsQuery.isLoading ? "consultando…" : "sem coleta registrada nesta consulta"}
                     </div>
                   </Card>
                 </div>
@@ -354,8 +366,8 @@ export default function Explore() {
                           <div className="font-medium">{source.label}</div>
                           <div className="text-sm text-muted-foreground">{source.detail}</div>
                         </div>
-                        <Badge variant="outline" className={source.active ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-100" : "border-rose-500/30 bg-rose-500/10 text-rose-100"}>
-                          {source.active ? "Ativa" : "Indisponível"}
+                        <Badge variant="outline" className={!source.acionada ? "border-border/60 bg-secondary/40 text-muted-foreground" : source.active ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-100" : "border-rose-500/30 bg-rose-500/10 text-rose-100"}>
+                          {!source.acionada ? "Não acionada neste filtro" : source.active ? "Ativa" : "Indisponível"}
                         </Badge>
                       </div>
                     </div>
@@ -450,7 +462,17 @@ export default function Explore() {
                     {query ? `Busca atual: "${query}"` : "Resultados com dados oficiais carregados para descoberta."}
                   </div>
                   <div role="status" aria-live="polite" className="mt-1 text-lg font-semibold">
-                    {resultsQuery.isLoading ? "Consultando fontes..." : `${data?.total ?? 0} resultado(s) neste recorte`}
+                    {resultsQuery.isLoading
+                      ? "Consultando fontes..."
+                      : resultsQuery.isError
+                        ? "Consulta indisponível — contagem desconhecida, não zero"
+                        : cobertura?.estado === "base_vazia"
+                          ? "Base sem registros coletados ainda — nenhum contador zerado é exibido como dado"
+                          : cobertura?.estado === "coleta_indisponivel" || cobertura?.estado === "coletando"
+                            ? "Coleta indisponível — contagem desconhecida, não zero"
+                            : cobertura?.estado === "coleta_parcial" && (data?.total ?? 0) === 0
+                              ? "Coleta parcial sem registros — não dá para concluir ausência"
+                              : `${data?.total ?? 0} resultado(s) neste recorte${cobertura?.estado === "filtro_sem_resultado" ? " (zero do filtro, não da base)" : ""}`}
                   </div>
                 </div>
                 {(filtersActive || query) && (
@@ -498,9 +520,21 @@ export default function Explore() {
                 </Card>
               ) : !data?.groups.length ? (
                 <Card className="border-border/70 bg-card/80 p-6">
-                  <div className="text-lg font-semibold">Nenhum resultado oficial para o recorte atual</div>
-                  <p className="mt-2 text-sm text-muted-foreground">Ajuste a busca, mude os filtros ou limpe o recorte.</p>
-                  <Button className="mt-4" variant="outline" onClick={clearFilters}>Limpar busca e filtros</Button>
+                  <div className="text-lg font-semibold">
+                    {cobertura?.estado === "base_vazia"
+                      ? "Base ainda sem registros coletados"
+                      : cobertura?.estado === "coleta_indisponivel" || cobertura?.estado === "coletando"
+                        ? "Coleta indisponível nesta consulta"
+                        : cobertura?.estado === "coleta_parcial"
+                          ? "Coleta parcial: ausência não concluída"
+                          : "Nenhum resultado oficial para o recorte atual"}
+                  </div>
+                  <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                    {cobertura?.explicacao ?? "Ajuste a busca, mude os filtros ou limpe o recorte."}
+                  </p>
+                  {cobertura?.estado === "filtro_sem_resultado" || hasActiveSearch ? (
+                    <Button className="mt-4" variant="outline" onClick={clearFilters}>Limpar busca e filtros</Button>
+                  ) : null}
                 </Card>
               ) : (
                 <div className="space-y-6">

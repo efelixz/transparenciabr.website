@@ -164,6 +164,28 @@ estado seguro descrito lá (lacuna rotulada, nunca dado presumido).
 
 - [`LISTA2_20_RESUMO.md`](LISTA2_20_RESUMO.md) — segunda lista de 20 melhorias (busca natural, Eleição 2026, imposto, supersalários, empresa, relações, licitações, Diário Oficial, vigência, dívida, aposentadoria, combustível, cesta, escola, saúde, ambiente, glossário, jovem cidadão, PWA, ranking de transparência); detalhe em `LISTA2_RODADA1.md`…`LISTA2_RODADA4.md`. Código local sem loaders ligados não é cobertura.
 
+## Atualização diária (Frente C, 2026-12-13, código local)
+
+- Diário sozinho (worker, com trava entre processos e relatório em
+  `import_reports`): políticos federais, executivo Planalto, cargos,
+  legislativo, votações nominais (janela configurável, padrão 7 dias),
+  contratos PNCP (padrão ontem+hoje), economia (intervalo configurável)
+  e monitoramento jornalístico p/ a fila editorial (nunca promove item).
+- Semanal sozinho: ANP combustível (ter 06:30 SP, janela de 4 semanas).
+- Blog: coleta desligada por padrão; ligada, gera só rascunho — publicação
+  exige gate editorial com revisor.
+- Manual por desenho (comando + frequência na tabela): TSE por eleição,
+  executivo completo, assembleias MG/AM, DataJud, remuneração, gastos,
+  despesas do Senado, biografias/atividade, RREO, notícias por político
+  e o harvest oficial de escândalos (grava direto no público com status
+  inferido — supervisionado, nunca agendado).
+- Idade dos dados por fonte visível no admin
+  (`/api/admin/importacoes/relatorios`, `ageSeconds`) e no
+  `/api/health` (`checks.data.byImporter`).
+- Em produção verificado: nada novo — é código local até deploy do
+  worker com as flags conferidas. Detalhes:
+  [`ATUALIZACAO_DIARIA.md`](ATUALIZACAO_DIARIA.md).
+
 ## Blog automatizado (2026-12-13, código local)
 
 - Código local pronto: coleta RSS de fonte oficial habilitada (Agência

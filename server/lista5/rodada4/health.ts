@@ -43,6 +43,17 @@ export type DeepHealthChecks = {
     lastCollectionAt: string | null;
     ageSeconds: number | null;
     staleAfterHours: number;
+    /**
+     * Idade por fonte (última execução de cada importador em
+     * import_reports). Vazio = nenhum relatório ainda / tabela ausente;
+     * nunca preenchido com estimativa.
+     */
+    byImporter: Array<{
+      importer: string;
+      lastStatus: string;
+      lastFinishedAt: string;
+      ageSeconds: number;
+    }>;
   };
 };
 
@@ -92,6 +103,8 @@ export type HealthProbeResult = {
   lastCollectionAt: Date | null | undefined;
   /** false quando sync_state/import_reports ainda não existem (sem migração). */
   collectionTrackingConfigured: boolean;
+  /** Última execução por importador (import_reports); omitido = sem leitura. */
+  lastRunByImporter?: Array<{ importer: string; lastStatus: string; lastFinishedAt: Date }>;
 };
 
 /** Avaliação pura: sondas entram, veredito sai. Testável sem banco. */
@@ -171,6 +184,14 @@ export function assessHealth(
         lastCollectionAt: probe.lastCollectionAt?.toISOString() ?? null,
         ageSeconds: collectionAge,
         staleAfterHours: thresholds.dataStaleHours,
+        byImporter: (probe.lastRunByImporter ?? [])
+          .map((run) => ({
+            importer: run.importer,
+            lastStatus: run.lastStatus,
+            lastFinishedAt: run.lastFinishedAt.toISOString(),
+            ageSeconds: ageSeconds(run.lastFinishedAt, now) ?? 0,
+          }))
+          .sort((a, b) => b.ageSeconds - a.ageSeconds),
       },
     },
     degradedReasons: reasons,
@@ -225,6 +246,7 @@ export async function collectDeepHealth(deps: HealthDeps): Promise<DeepHealth> {
     const hasImportReports = row.has_import_reports === true;
 
     let lastCollectionAt = toDate(row.last_sync_at);
+    let lastRunByImporter: HealthProbeResult["lastRunByImporter"];
     if (hasImportReports) {
       try {
         const reportRows = await deps.query(
@@ -234,6 +256,20 @@ export async function collectDeepHealth(deps: HealthDeps): Promise<DeepHealth> {
         if (lastImportAt && (!lastCollectionAt || lastImportAt > lastCollectionAt)) {
           lastCollectionAt = lastImportAt;
         }
+        // Idade por fonte: última execução de cada importador (qualquer
+        // status — erro recente também é sinal, não se esconde).
+        const byImporterRows = await deps.query(
+          `SELECT DISTINCT ON (importer) importer, status, finished_at
+             FROM import_reports
+            ORDER BY importer, finished_at DESC
+            LIMIT 50`,
+        );
+        lastRunByImporter = byImporterRows.flatMap((r) => {
+          const finishedAt = toDate(r.finished_at);
+          return typeof r.importer === "string" && finishedAt
+            ? [{ importer: r.importer, lastStatus: String(r.status ?? "unknown"), lastFinishedAt: finishedAt }]
+            : [];
+        });
       } catch {
         // import_reports ilegível não derruba o health; sync_state já deu o que tinha.
       }
@@ -247,6 +283,7 @@ export async function collectDeepHealth(deps: HealthDeps): Promise<DeepHealth> {
         workerHeartbeatAt: hasSyncState ? toDate(row.worker_heartbeat_at) : undefined,
         lastCollectionAt: hasSyncState || hasImportReports ? lastCollectionAt : undefined,
         collectionTrackingConfigured: hasSyncState || hasImportReports,
+        lastRunByImporter,
       },
       thresholds,
       now,

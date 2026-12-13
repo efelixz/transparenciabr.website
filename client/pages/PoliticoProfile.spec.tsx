@@ -1,3 +1,4 @@
+import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import {
   deriveAge,
@@ -5,7 +6,9 @@ import {
   isPendingValue,
   isSectionInTriagem,
   isSocialProfileUrl,
+  partitionSections,
   regionFromUf,
+  SectionGroup,
 } from "./PoliticoProfile";
 import type { PoliticianSection } from "@shared/api";
 
@@ -66,5 +69,40 @@ describe("PoliticoProfile — mapeamento de exibição", () => {
       itens: [{ label: "Patrimonio", value: "Nao informado", descricao: null }],
     };
     expect(isSectionInTriagem(vazia)).toBe(true);
+  });
+  it("seção sem itens é lacuna, não card clicável", () => {
+    expect(isSectionInTriagem({ status: "unavailable", resumo: "Dados não disponíveis nesta base integrada.", itens: [] })).toBe(true);
+  });
+
+  it("agrupa lacunas numa seção única não clicável e destaca o que tem dado", () => {
+    const comDado: PoliticianSection = {
+      status: "available",
+      resumo: "Doações registradas no TSE.",
+      itens: [{ label: "Total recebido", value: "R$ 10.000,00", descricao: null }],
+    };
+    const lacuna = (resumo: string): PoliticianSection => ({
+      status: "unavailable",
+      resumo,
+      itens: [{ label: "Registro", value: "Não informado", descricao: null }],
+    });
+    const sections = [
+      { title: "Doações recebidas", data: comDado },
+      { title: "Licitações", data: lacuna("Dados não disponíveis nesta base integrada.") },
+      { title: "Histórico de trabalho", data: lacuna("Dados não disponíveis nesta base integrada.") },
+      { title: "Contratos públicos", data: { status: "unavailable", resumo: "Dados não disponíveis nesta base integrada.", itens: [] } as PoliticianSection },
+    ];
+    const { comDados, lacunas } = partitionSections(sections);
+    expect(comDados.map((s) => s.title)).toEqual(["Doações recebidas"]);
+    expect(lacunas).toHaveLength(3);
+
+    render(<SectionGroup sections={sections} />);
+    // Um único agrupamento honesto, sem repetir o placeholder por card.
+    expect(screen.getByText(/O que ainda não foi coletado neste perfil \(3 blocos\)/)).toBeInTheDocument();
+    expect(screen.queryByText("Dados não disponíveis nesta base integrada.")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Não integrado/)).not.toBeInTheDocument();
+    // Só o bloco com dado é clicável.
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: /Abrir detalhes de Doações recebidas/ })).toBeInTheDocument();
+    expect(screen.getByText("Licitações")).toBeInTheDocument();
   });
 });

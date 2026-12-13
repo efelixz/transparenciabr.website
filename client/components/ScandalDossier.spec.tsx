@@ -128,7 +128,7 @@ describe("ScandalDossier interactions", () => {
     render(<MemoryRouter><ScandalDossier caseItem={caseFixture} /></MemoryRouter>);
 
     await user.click(screen.getByRole("tab", { name: "Aprendizado" }));
-    await user.click(screen.getByRole("button", { name: "A presenca de evidencia/documento rastreavel" }));
+    await user.click(screen.getByRole("button", { name: "A presença de evidência/documento rastreável" }));
     await user.click(screen.getByRole("button", { name: "Finalizar quiz" }));
 
     expect(screen.getByText(/Pontuação:/i)).toBeInTheDocument();

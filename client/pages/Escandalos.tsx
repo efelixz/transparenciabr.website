@@ -3,6 +3,9 @@ import { seoCaso } from "@shared/seo";
 import { aplicarSeo } from "@/lib/seo";
 import { formatDateBR, formatDateTimeBR } from "@/lib/format";
 import { dedupeEditorialItems, editorialStageLabel, PRESUNCAO_INOCENCIA } from "@/lib/editorial";
+import { deveReconsultarMonitoramento, fetchMonitoramento, MONITORAMENTO_INTERVALO_RECONSULTA_MS, type MonitoramentoStatus } from "@/lib/monitoramento";
+import { normalizarListaEscandalos } from "@/lib/escandalos-client";
+import type { CoberturaBase } from "@shared/estado-base";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import Header from "@/components/Header";
@@ -653,18 +656,23 @@ export default function Escandalos() {
   const [monitoramentoColeta, setMonitoramentoColeta] = useState<string | null>(null);
   const [monitoramentoCarregando, setMonitoramentoCarregando] = useState(true);
   const [monitoramentoErro, setMonitoramentoErro] = useState(false);
+  const [monitoramentoStatus, setMonitoramentoStatus] = useState<MonitoramentoStatus | null>(null);
+  const [monitoramentoReloadKey, setMonitoramentoReloadKey] = useState(0);
   const [monitoramentoSelecionado, setMonitoramentoSelecionado] = useState<typeof monitoramento[number] | null>(null);
   const [monitoramentoLimite, setMonitoramentoLimite] = useState(12);
   const [scandalsErro, setScandalsErro] = useState(false);
+  const [coberturaDossies, setCoberturaDossies] = useState<CoberturaBase | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     setLoading(true);
     setScandalsErro(false);
-    fetch("/api/scandals")
+    fetch("/api/scandals", { signal: AbortSignal.timeout(15000) })
       .then(res => { if (res.ok === false) throw new Error(`HTTP ${res.status}`); return res.json(); })
       .then(data => {
-        setScandals(dedupeEditorialItems(Array.isArray(data) ? data : [], (item: Escandalo) => ({ id: item.id, title: item.titulo })));
+        const lista = normalizarListaEscandalos<Escandalo>(data);
+        setCoberturaDossies(lista.cobertura);
+        setScandals(dedupeEditorialItems(lista.items, (item: Escandalo) => ({ id: item.id, title: item.titulo })));
         setLoading(false);
       })
       .catch(err => {
@@ -676,12 +684,40 @@ export default function Escandalos() {
   }, [reloadKey]);
 
   useEffect(() => {
-    fetch("/api/escandalos/monitoramento")
-      .then((res) => res.ok ? res.json() : Promise.reject(new Error("monitoramento indisponível")))
-      .then((data) => { setMonitoramento(dedupeEditorialItems<typeof monitoramento[number]>(Array.isArray(data?.items) ? data.items : [], (item) => ({ link: item.link, title: item.title }))); setMonitoramentoColeta(typeof data?.collectedAt === "string" ? data.collectedAt : null); })
-      .catch(() => { setMonitoramento([]); setMonitoramentoErro(true); })
-      .finally(() => setMonitoramentoCarregando(false));
-  }, []);
+    // Timeout explícito por requisição e reconsulta limitada enquanto o
+    // servidor declara coleta em andamento: "carregando" só enquanto há
+    // requisição viva ou reconsulta pendente dentro do teto.
+    const controller = new AbortController();
+    let timer: number | undefined;
+    let reconsultas = 0;
+    setMonitoramentoCarregando(true);
+    setMonitoramentoErro(false);
+    const consultar = () => {
+      fetchMonitoramento<typeof monitoramento[number]>(controller.signal)
+        .then((data) => {
+          if (controller.signal.aborted) return;
+          setMonitoramento(dedupeEditorialItems(data.items, (item) => ({ link: item.link, title: item.title })));
+          setMonitoramentoColeta(data.collectedAt);
+          setMonitoramentoStatus(data.status);
+          if (deveReconsultarMonitoramento(data, reconsultas)) {
+            reconsultas += 1;
+            timer = window.setTimeout(consultar, MONITORAMENTO_INTERVALO_RECONSULTA_MS);
+          } else {
+            setMonitoramentoCarregando(false);
+            if (data.status === "indisponivel") setMonitoramentoErro(true);
+          }
+        })
+        .catch(() => {
+          if (controller.signal.aborted) return;
+          setMonitoramento([]);
+          setMonitoramentoStatus("indisponivel");
+          setMonitoramentoErro(true);
+          setMonitoramentoCarregando(false);
+        });
+    };
+    consultar();
+    return () => { controller.abort(); if (timer) window.clearTimeout(timer); };
+  }, [monitoramentoReloadKey]);
 
   useEffect(() => {
     if (!id) {
@@ -769,9 +805,9 @@ export default function Escandalos() {
                     aria-label="Buscar escândalos"
                   />
                 </div>
-                <Badge variant="secondary">{scandalsErro ? "dossiês indisponíveis" : `${filtrados.length} dossiê(s) com vínculo documentado`}</Badge>
+                <Badge variant="secondary">{scandalsErro || coberturaDossies?.estado === "coleta_indisponivel" ? "dossiês indisponíveis" : coberturaDossies?.estado === "base_vazia" ? "dossiês: sem coleta confirmada ainda" : busca && filtrados.length === 0 ? `0 dossiê(s) para a busca (de ${scandals.length} na base)` : `${filtrados.length} dossiê(s) com vínculo documentado`}</Badge>
                 <Badge variant="outline" className="border-amber-500/40 text-amber-200">
-                  {monitoramentoCarregando ? "monitoramento: carregando…" : monitoramentoErro ? "monitoramento indisponível" : `${monitoramentoFiltrado.length} em monitoramento (sem confirmação)`}
+                  {monitoramentoCarregando ? "monitoramento: carregando…" : monitoramentoErro ? "monitoramento indisponível" : monitoramentoStatus === "vazio" && monitoramento.length === 0 ? "monitoramento: coleta sem matérias ainda" : monitoramentoFiltrado.length === 0 && monitoramento.length > 0 ? `0 em monitoramento neste filtro (de ${monitoramento.length} na coleta)` : monitoramentoStatus === "desatualizado" ? `${monitoramentoFiltrado.length} em monitoramento (última coleta, atualizando)` : `${monitoramentoFiltrado.length} em monitoramento (sem confirmação)`}
                 </Badge>
               </div>
               <div className="mb-6 flex flex-wrap gap-2" role="group" aria-label="Tipo de registro">
@@ -856,26 +892,31 @@ export default function Escandalos() {
               {showDossiers && filtrados.length === 0 && (
                 <Card className="p-8 text-center text-muted-foreground">
                   <Info className="mx-auto mb-3 h-10 w-10 opacity-30" aria-hidden />
-                  {scandalsErro
-                    ? "Não foi possível carregar os dossiês agora. Isso não significa que não existam casos."
-                    : busca
-                      ? `Nenhum dossiê com vínculo documentado encontrado para "${busca}"`
-                      : monitoramentoFiltrado.length
-                        ? "Nenhum dossiê com vínculo documentado nesta edição. Há matérias em monitoramento abaixo, ainda sem confirmação."
-                        : "Nenhum dossiê com vínculo político documentado está disponível nesta edição."}
+                  {scandalsErro || coberturaDossies?.estado === "coleta_indisponivel"
+                    ? "Não foi possível carregar os dossiês agora: a consulta falhou. Isso não significa que não existam casos."
+                    : coberturaDossies?.estado === "base_vazia"
+                      ? <>{coberturaDossies.explicacao}{monitoramentoFiltrado.length ? " Há matérias em monitoramento abaixo, ainda sem confirmação — monitoramento não é dossiê nem acusação." : ""}</>
+                      : busca
+                        ? `Nenhum dossiê com vínculo documentado encontrado para "${busca}" — zero só desta busca, de ${scandals.length} registro(s) na base. Limpe a busca para ver a base.`
+                        : monitoramentoFiltrado.length
+                          ? "Nenhum dossiê com vínculo documentado nesta edição. Há matérias em monitoramento abaixo, ainda sem confirmação."
+                          : "Nenhum dossiê com vínculo político documentado está disponível nesta edição."}
                   {scandalsErro && (
                     <Button type="button" variant="outline" className="mt-4" onClick={() => setReloadKey((key) => key + 1)}>Tentar novamente</Button>
                   )}
                 </Card>
               )}
 
-              {showMonitoring && monitoramentoCarregando && <Card className="mt-10 p-6 text-muted-foreground">Consultando fontes jornalísticas...</Card>}
-              {showMonitoring && !monitoramentoCarregando && monitoramentoErro && <Card className="mt-10 flex flex-wrap items-center justify-between gap-4 p-6 text-muted-foreground"><span>Não foi possível consultar as fontes jornalísticas agora.</span><Button type="button" variant="outline" onClick={() => window.location.reload()}>Tentar novamente</Button></Card>}
+              {showMonitoring && monitoramentoCarregando && monitoramentoFiltrado.length === 0 && <Card className="mt-10 p-6 text-muted-foreground">Consultando fontes jornalísticas… Se a coleta estiver em andamento no servidor, esta tela atualiza sozinha por alguns segundos.</Card>}
+              {showMonitoring && !monitoramentoCarregando && monitoramentoErro && <Card className="mt-10 flex flex-wrap items-center justify-between gap-4 p-6 text-muted-foreground"><span>Não foi possível consultar as fontes jornalísticas agora. Isso é falha de coleta, não ausência de matérias.</span><Button type="button" variant="outline" onClick={() => setMonitoramentoReloadKey((key) => key + 1)}>Tentar novamente</Button></Card>}
               {showMonitoring && !monitoramentoCarregando && !monitoramentoErro && monitoramentoFiltrado.length === 0 && (
-                <Card className="mt-10 p-6 text-muted-foreground">
-                  {busca
-                    ? `Nenhuma matéria em monitoramento encontrada para "${busca}" nesta coleta. Isso não significa que o tema não exista — apenas que não apareceu nas fontes jornalísticas monitoradas agora.`
-                    : "Nenhuma matéria em monitoramento nesta coleta."}
+                <Card className="mt-10 flex flex-wrap items-center justify-between gap-4 p-6 text-muted-foreground">
+                  <span>{monitoramento.length > 0
+                    ? `Nenhuma matéria em monitoramento atende à busca/filtros atuais — zero só do filtro, de ${monitoramento.length} matéria(s) nesta coleta. Limpe a busca e os filtros para ver a coleta inteira.`
+                    : monitoramentoStatus === "coletando"
+                      ? "A primeira coleta de monitoramento ainda está em andamento no servidor. Tente de novo em instantes."
+                      : "A coleta de monitoramento rodou e não retornou matérias ainda — base vazia nesta coleta, não prova de que não exista tema a monitorar. Falta a coleta jornalística retornar matérias e a revisão editorial confirmar documento primário."}</span>
+                  {!busca && <Button type="button" variant="outline" onClick={() => setMonitoramentoReloadKey((key) => key + 1)}>Tentar novamente</Button>}
                 </Card>
               )}
               {showMonitoring && !monitoramentoCarregando && monitoramentoFiltrado.length > 0 && (
@@ -884,7 +925,7 @@ export default function Escandalos() {
                     <p className="text-xs font-semibold uppercase tracking-[0.18em] text-amber-300">Descoberta jornalística</p>
                     <h2 id="monitoramento-heading" className="mt-2 text-2xl font-bold">Casos em monitoramento</h2>
                     <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">{editorialStageLabel("monitoramento")}. Matérias recentes que podem originar um dossiê após revisão editorial e confirmação documental. Não são acusações nem condenações. {PRESUNCAO_INOCENCIA}</p>
-                    {monitoramentoColeta && <p className="mt-2 text-xs text-muted-foreground">Coleta atualizada em {formatDateTimeBR(monitoramentoColeta)}</p>}
+                    {monitoramentoColeta && <p className="mt-2 text-xs text-muted-foreground">{monitoramentoStatus === "desatualizado" ? "Última coleta em" : "Coleta atualizada em"} {formatDateTimeBR(monitoramentoColeta)}{monitoramentoStatus === "desatualizado" ? " — uma nova coleta está em andamento ou falhou; os itens abaixo são da última coleta concluída." : ""}</p>}
                     <p className="mt-1 text-xs text-muted-foreground">Origem da descoberta: GDELT e Google Notícias. A fonte original permanece disponível em cada pré-dossiê.</p>
                   </div>
                   <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">

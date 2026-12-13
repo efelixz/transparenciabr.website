@@ -11,8 +11,20 @@ import {
   observedPoints,
 } from "./sources";
 declare global {
-  var __economyDataRefresh: Promise<void> | undefined;
+  var __economyDataRefresh: Promise<EconomyRefreshSummary> | undefined;
 }
+
+/** Contagens reais da rodada (para import_reports); nunca estimadas. */
+export type EconomyRefreshSummary = {
+  /** Séries cuja fonte foi consultada nesta rodada. */
+  seriesChecked: number;
+  /** Séries gravadas com ponto novo da fonte oficial. */
+  seriesUpdated: number;
+  /** Séries cuja fonte falhou (valor anterior preservado, erro registrado). */
+  seriesFailed: number;
+  /** true quando nada foi consultado: tudo dentro da janela de frescor. */
+  skippedFresh: boolean;
+};
 export async function readEconomySeries(): Promise<EconomySeries[]> {
   const result = await getPgPool().query(
     "SELECT label,metadata_json FROM indicadores_economicos",
@@ -44,7 +56,7 @@ export async function readEconomySeries(): Promise<EconomySeries[]> {
     };
   });
 }
-async function refresh(force = false) {
+async function refresh(force = false): Promise<EconomyRefreshSummary> {
   const current = await readEconomySeries();
   if (
     !force &&
@@ -54,7 +66,9 @@ async function refresh(force = false) {
         Date.now() - Date.parse(series.checkedAt) < REFRESH_MS,
     )
   )
-    return;
+    return { seriesChecked: 0, seriesUpdated: 0, seriesFailed: 0, skippedFresh: true };
+  let seriesUpdated = 0;
+  let seriesFailed = 0;
   await Promise.all(
     DEFINITIONS.map(async (def) => {
       const old = current.find((series) => series.id === def.id)!;
@@ -103,7 +117,9 @@ async function refresh(force = false) {
             JSON.stringify(series),
           ],
         );
+        seriesUpdated += 1;
       } catch (error) {
+        seriesFailed += 1;
         const failure = {
           ...old,
           checkedAt,
@@ -118,6 +134,12 @@ async function refresh(force = false) {
     }),
   );
   await bumpCacheNamespaceVersion("indicadores");
+  return {
+    seriesChecked: seriesUpdated + seriesFailed,
+    seriesUpdated,
+    seriesFailed,
+    skippedFresh: false,
+  };
 }
 export function refreshEconomy(force = false) {
   if (!globalThis.__economyDataRefresh)

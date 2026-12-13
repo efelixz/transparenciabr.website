@@ -16,6 +16,12 @@ import { BLOG_SOURCES } from "./sources";
 import { insertDraftIfNew, recordCollectionRun } from "./repository";
 import { assertPublicHttpsUrl, readTextCapped, type LookupImpl } from "../security/safeUrl";
 import { withAdvisoryLock } from "../postgres/advisoryLock";
+import { getPgPool } from "../postgres/client";
+import {
+  createPgImportReportRepository,
+  withImportReport,
+  type ImportCounts,
+} from "../lista5/rodada4/importReports";
 
 export interface CollectOptions {
   maxDraftsPerRun?: number;
@@ -123,6 +129,18 @@ export async function collectBlogDrafts(
   return report;
 }
 
+/** Contagens p/ import_reports: coletados = lidos; rascunho novo = inserido. */
+export function countsFromBlogReport(report: BlogCollectionReport): ImportCounts {
+  return {
+    rowsRead: report.collected,
+    rowsInserted: report.draftsCreated,
+    rowsUpdated: 0,
+    // Fonte que falhou conta como rejeição da rodada (status partial),
+    // sem esconder que a coleta foi incompleta.
+    rowsRejected: report.rejected + Object.keys(report.sourceErrors).length,
+  };
+}
+
 /** Agendamento no worker: desligado por padrão; ligar com BLOG_ENABLED=true. */
 export function scheduleBlogCollection(): { stop: () => void } {
   if (process.env.BLOG_ENABLED !== "true") {
@@ -139,7 +157,17 @@ export function scheduleBlogCollection(): { stop: () => void } {
     running = true;
     // Trava entre processos: dois workers não coletam ao mesmo tempo.
     void withAdvisoryLock("transparenciabr:blog-collect", () =>
-      collectBlogDrafts({ maxDraftsPerRun }),
+      withImportReport(
+        createPgImportReportRepository((sql, params) =>
+          getPgPool().query(sql, params as never[]),
+        ),
+        "blog:coleta-rascunhos",
+        async () => {
+          const report = await collectBlogDrafts({ maxDraftsPerRun });
+          return { ...countsFromBlogReport(report), report };
+        },
+        { details: { origem: "agendada", gate: "rascunho-revisao-editorial" } },
+      ).then(({ report }) => report),
     )
       .then((result) => {
         if (result.ran) console.log("[blog] coleta concluída", result.value);

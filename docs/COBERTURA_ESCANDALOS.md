@@ -16,6 +16,14 @@ podem ser revistas ou anuladas.
 | `/api/escandalos/monitoramento` | HTTP 200, **99 itens**, todos `caseStatus: monitoramento` e `evidenceLevel: notícia não confirmada`; coleta em `2026-12-12T05:43:28Z`; payload de ~2,1 MB |
 | `/api/platform/search/scandals?q=…` | HTTP 200, **total 0** para INSS, mensalão, Banco Master, Lava Jato, orçamento secreto, rachadinha, joias, 8 de janeiro, Americanas e corrupção |
 
+> Nota de contrato (Frente A, 13/12/2026): `GET /api/scandals` deixou de
+> responder array puro e passou a responder `{ items, cobertura }`, com
+> `cobertura.estado` distinguindo `base_vazia` (sem coleta/curadoria),
+> `filtro_sem_resultado`, `coleta_indisponivel` e `coleta_parcial` — a UI
+> não mostra mais contador zerado como dado. O monitoramento ganhou o
+> mesmo campo `cobertura` ao lado do `status` de coleta, e o Explorar
+> (`GET /api/explore`) também. Contrato em `shared/estado-base.ts`.
+
 Qualidade dos 99 itens de monitoramento:
 
 - **Fonte citada:** o campo `source` é "Google Notícias" em 99/99 — o veículo

@@ -35,9 +35,15 @@ async function sleep(ms: number) {
   await new Promise((resolve) => window.setTimeout(resolve, ms));
 }
 
+/** Timeout explícito por tentativa: nenhuma tela fica em "carregando" eterno. */
+export const POLITICIANS_FETCH_TIMEOUT_MS = 20_000;
+
 async function fetchJson<T>(url: string, signal?: AbortSignal, retries = 1): Promise<T> {
   try {
-    const response = await fetch(url, { signal });
+    const timeoutSignal = AbortSignal.timeout(POLITICIANS_FETCH_TIMEOUT_MS);
+    const response = await fetch(url, {
+      signal: signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal,
+    });
     if (!response.ok) {
       throw new Error(`Falha ao carregar ${url}`);
     }
@@ -58,13 +64,14 @@ async function fetchJsonWithCache<T>(
   url: string,
   ttlMs: number,
   signal?: AbortSignal,
+  force = false,
 ) {
   const cached = cache.get(key);
-  if (cached?.value && cached.expiresAt > Date.now()) {
+  if (!force && cached?.value && cached.expiresAt > Date.now()) {
     return cached.value;
   }
 
-  if (cached?.promise) {
+  if (!force && cached?.promise) {
     return cached.promise;
   }
 
@@ -113,6 +120,8 @@ export async function fetchPoliticianDetail(
   options?: {
     signal?: AbortSignal;
     enrich?: "default" | "full";
+    /** Ignora o cache local (ex.: "tentar de novo" das notícias do perfil). */
+    force?: boolean;
   },
 ) {
   const enrich = options?.enrich ?? "default";
@@ -126,6 +135,7 @@ export async function fetchPoliticianDetail(
     url,
     DETAIL_CACHE_MS,
     options?.signal,
+    options?.force ?? false,
   );
 }
 

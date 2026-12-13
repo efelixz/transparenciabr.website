@@ -223,15 +223,15 @@ function buildGeoMarker(label: string, role: "origem" | "intermediario" | "desti
 
 function buildLearningQuestions(caseItem: ScandalCaseDetail): LearningQuestion[] {
   const actor = caseItem.envolvidos[0]?.nome || "ator principal";
-  const org = caseItem.orgaosEnvolvidos[0] || "orgao de controle";
+  const org = caseItem.orgaosEnvolvidos[0] || "órgão de controle";
   return [
     {
       id: "q1",
-      question: "Qual elemento separa fato confirmado de narrativa politica neste dossie?",
+      question: "Qual elemento separa fato confirmado de narrativa política neste dossiê?",
       options: [
         "A quantidade de curtidas nas redes sociais",
-        "A presenca de evidencia/documento rastreavel",
-        "A opiniao do comentarista de TV",
+        "A presença de evidência/documento rastreável",
+        "A opinião do comentarista de TV",
       ],
       correctIndex: 1,
       explanation: "A plataforma exige rastreabilidade documental para classificar algo como confirmado.",
@@ -245,25 +245,25 @@ function buildLearningQuestions(caseItem: ScandalCaseDetail): LearningQuestion[]
     },
     {
       id: "q3",
-      question: "No replay temporal, qual leitura e mais segura?",
+      question: "No replay temporal, qual leitura é mais segura?",
       options: [
-        "Concluir culpa apenas por conexao visual",
-        "Usar o tempo para entender sequencia de eventos e documentos",
-        "Ignorar a cronologia e olhar so o valor financeiro",
+        "Concluir culpa apenas por conexão visual",
+        "Usar o tempo para entender sequência de eventos e documentos",
+        "Ignorar a cronologia e olhar só o valor financeiro",
       ],
       correctIndex: 1,
-      explanation: "O replay temporal serve para contexto e sequencia, nao para inferencia automatica de culpa.",
+      explanation: "O replay temporal serve para contexto e sequência, não para inferência automática de culpa.",
     },
     {
       id: "q4",
-      question: "Qual acao melhora a confianca de leitura do dossie?",
+      question: "Qual ação melhora a confiança de leitura do dossiê?",
       options: [
         "Checar documento de origem e trechos-chave",
-        "Ler apenas o titulo da materia",
-        "Pular os alertas juridicos",
+        "Ler apenas o título da matéria",
+        "Pular os alertas jurídicos",
       ],
       correctIndex: 0,
-      explanation: "A consulta aos documentos originais e aos trechos-chave reduz ruido interpretativo.",
+      explanation: "A consulta aos documentos originais e aos trechos-chave reduz ruído interpretativo.",
     },
   ];
 }

@@ -303,10 +303,21 @@ pela frente dona, não por analogia.
    acento, perfil completo de um deputado e um senador, votações EC 143,
    contratos SP, radar SP (ANP + transporte), economia rotulada,
    escândalos rotulados, página de correção acessível.
-4. Monitoramento: `/api/health`, logs de importação/auto-sync
-   (`auto_sync:last_run`, `nominal_votes:last_run`), alerta de fonte
-   parada. Auto-sync cobre federais, legislativos, votos (7 dias), PNCP
-   diário e economia; TSE e backfills continuam manuais por desenho.
+4. Monitoramento: `/api/health` (`checks.data.byImporter` = idade por
+   fonte; `checks.worker` = heartbeat), admin
+   `/api/admin/importacoes/relatorios` (resumo com `ageSeconds`), logs
+   de importação/auto-sync (`auto_sync:last_run`,
+   `nominal_votes:last_run`), alerta de fonte parada. Diário sozinho:
+   federais, executivo Planalto, cargos, legislativos, votos (janela
+   `AUTO_SYNC_VOTES_DAYS`), PNCP (`AUTO_SYNC_PNCP_DAYS`), economia e
+   monitoramento p/ fila editorial; semanal: ANP. Blog só com revisor
+   (`BLOG_ENABLED`). TSE, executivo completo, assembleias, DataJud e
+   backfills continuam manuais por desenho — tabela completa com
+   comando e frequência em
+   [`ATUALIZACAO_DIARIA.md`](ATUALIZACAO_DIARIA.md). Conferir flags do
+   worker no Coolify (`AUTO_SYNC_ENABLED`, `ANP_IMPORT_ENABLED`,
+   `MONITORING_ENABLED`, `ECONOMY_WORKER_ENABLED`) e
+   `WORKER_HEARTBEAT_EXPECTED=true` no web.
 
 ## 5. Não publicar / não importar se
 

@@ -16,7 +16,9 @@ import {
   ensureScandalCompleteness,
   expandScandalSearchTerms,
   matchesScandalSearch,
+  listScandals,
   mergeScandalSources,
+  ultimaColetaScandals,
 } from "./scandals";
 
 describe("busca por sinônimos de tema", () => {
@@ -90,5 +92,24 @@ describe("defaults honestos", () => {
     expect(result.orgaosEnvolvidos).toEqual(["PF"]);
     expect(result.ultimaAtualizacao).toBe("01/01/2026");
     expect(result.resumo30s).toBe("Resumo real");
+  });
+});
+
+describe("cobertura da listagem (envelope, nunca array vazio ambíguo)", () => {
+  it("responde { items, cobertura } com estado explícito", async () => {
+    const res: any = { body: undefined, json(payload: unknown) { this.body = payload; return this; } };
+    await listScandals({ query: {} } as any, res, (() => undefined) as any);
+    expect(Array.isArray(res.body.items)).toBe(true);
+    expect(res.body.cobertura.estado).toMatch(/^(com_dados|base_vazia|filtro_sem_resultado|coleta_indisponivel|coleta_parcial|coletando)$/);
+    expect(typeof res.body.cobertura.explicacao).toBe("string");
+    if (res.body.items.length === 0 && res.body.cobertura.estado === "base_vazia") {
+      expect(res.body.cobertura.explicacao).toMatch(/curadoria/);
+    }
+  });
+
+  it("última coleta só de data parseável, sem inventar", () => {
+    expect(ultimaColetaScandals([{ ultimaAtualizacao: "09/04/2026" }, { ultimaAtualizacao: "" }]))
+      .toBe("2026-04-09T00:00:00.000Z");
+    expect(ultimaColetaScandals([{ ultimaAtualizacao: "sem data" }, {}])).toBeNull();
   });
 });

@@ -15,6 +15,7 @@ import { politicianSearchClient } from "./politicianSearchClient";
 import { regionSearchClient } from "./regionSearchClient";
 import { unifiedExploreNormalizer } from "./unifiedExploreNormalizer";
 import { votingSearchClient } from "./votingSearchClient";
+import { classificarCobertura } from "@shared/estado-base";
 
 function uniqueValues(values: string[]) {
   return [...new Set(values.filter(Boolean))].sort((left, right) => left.localeCompare(right));
@@ -139,9 +140,11 @@ function buildCommitteeResults(matterResults: ExploreResult[]) {
 }
 
 function buildSync(sources: ExploreResponse["sync"]["sources"]): ExploreResponse["sync"] {
-  const status = sources.every((source) => source.active)
+  // Fonte não acionada para o filtro não é falha: status só sobre as acionadas.
+  const acionadas = sources.filter((source) => source.acionada);
+  const status = acionadas.length > 0 && acionadas.every((source) => source.active)
     ? "ok"
-    : sources.some((source) => source.active)
+    : acionadas.some((source) => source.active)
       ? "partial"
       : "error";
   const updatedAt = sources
@@ -203,6 +206,7 @@ export const exploreSearchService = {
       {
         id: "politicians",
         label: "Políticos oficiais",
+        acionada: shouldLoadPoliticians,
         active: Boolean(politicianPayload),
         detail: politicianPayload
           ? "Dados públicos integrados de Câmara, Senado e TSE."
@@ -214,6 +218,7 @@ export const exploreSearchService = {
       {
         id: "legislative",
         label: "Legislativo oficial",
+        acionada: shouldLoadLegislative,
         active: Boolean(legislativePayload),
         detail: legislativePayload
           ? "Matérias e votações oficiais da Câmara e do Senado."
@@ -225,6 +230,7 @@ export const exploreSearchService = {
       {
         id: "ibge",
         label: "IBGE Localidades",
+        acionada: shouldLoadRegions,
         active: Boolean(regionPayload),
         detail: regionPayload
           ? "Estados e municípios oficiais para navegação regional."
@@ -304,6 +310,25 @@ export const exploreSearchService = {
         .filter(Boolean),
     );
 
+    const filtroAtivo = Boolean(
+      filters.query || filters.entity !== "all" || filters.house || filters.party ||
+      filters.state || filters.region || filters.status || filters.topic ||
+      filters.organ || filters.matterType,
+    );
+    const cobertura = classificarCobertura({
+      rotulo: "resultados oficiais no Explorar",
+      // Total antes dos filtros locais; a base completa não é conhecida aqui
+      // (as fontes já recebem parte da busca), então sem filtro ativo e sem
+      // registros o estado é base_vazia, e com filtro é filtro_sem_resultado.
+      totalNaBase: filtroAtivo ? null : allResults.length,
+      totalNoRecorte: allResults.length,
+      filtroAtivo,
+      coletaFalhou: sync.status === "error",
+      coletaParcial: sync.status === "partial",
+      coletadoEm: sync.updatedAt,
+      oQueFalta: "a coleta das fontes oficiais responder nesta consulta",
+    });
+
     return {
       query: filters.query,
       page: filters.entity === "all" ? 1 : paged.page,
@@ -332,6 +357,7 @@ export const exploreSearchService = {
         organs,
       },
       sync,
+      cobertura,
     };
   },
   async suggest(filters: ExploreFilterState): Promise<ExploreSuggestionsResponse> {

@@ -95,25 +95,30 @@ nomeado — o backend está pronto, a flag é o interruptor.
 
 | Job | Quando | Trava de execução única |
 |---|---|---|
-| Auto-sync (políticos, executivo Planalto, cargos, legislativo, votos 7d, PNCP, economia) | cron `AUTO_SYNC_CRON` (09h/20h SP) + bootstrap se vazio | advisory lock Postgres |
-| Economia | intervalo próprio (`ECONOMY_WORKER_ENABLED`) | advisory lock no relatório |
+| Auto-sync (políticos, executivo Planalto, cargos, legislativo, votos `AUTO_SYNC_VOTES_DAYS`d, PNCP `AUTO_SYNC_PNCP_DAYS`d, economia) | cron `AUTO_SYNC_CRON` (09h/20h SP) + bootstrap se vazio; passo desligável via `AUTO_SYNC_DISABLED_STEPS` | advisory lock Postgres |
+| Economia | intervalo `ECONOMY_INTERVAL_MS` (15 min; fonte só fora da janela de frescor) | advisory lock próprio + relatório `economia:indicadores` |
+| Monitoramento jornalístico → fila editorial | cron `MONITORING_CRON` (07:15/19:15 SP), `MONITORING_ENABLED` | em processo + advisory lock; nunca promove item (gate editorial) |
 | ANP combustível | ter 06:30 SP (`ANP_IMPORT_*`) | em processo + advisory lock |
-| Blog (coleta → rascunho em revisão) | `BLOG_ENABLED=true`, a cada `BLOG_INTERVAL_MS` | em processo + advisory lock |
+| Blog (coleta → rascunho em revisão) | `BLOG_ENABLED=true` (padrão desligado), a cada `BLOG_INTERVAL_MS` | em processo + advisory lock |
 | Enrichment | `ENRICHMENT_WORKER_ENABLED=true` (ligar em **um** processo só: web ou worker) | fila com `FOR UPDATE SKIP LOCKED` |
 | Heartbeat | 60s em `sync_state` + arquivo local | — |
 
-Cada importador do auto-sync registra relatório em `import_reports`
-(linhas lidas/atualizadas/rejeitadas, duração, erro sanitizado) via
-`withImportReport`; upsert não separa inserido/atualizado, então vai
-em "atualizadas" sem inventar a divisão. Importadores manuais (TSE
-bens/doações, CGU, DataJud, assembleias, notícias...) ainda não
-registram — adotam na manutenção de cada um. Comandos em
-`package.json` (`db:pg:import:*`) e ordem pós-deploy em
+Todo coletor automático (auto-sync, economia, ANP, monitoramento e
+blog se ligado) registra relatório em `import_reports` (linhas
+lidas/inseridas/atualizadas/rejeitadas, duração, erro sanitizado);
+upsert não separa inserido/atualizado, então vai em "atualizadas" sem
+inventar a divisão. Idade por fonte: admin
+`GET /api/admin/importacoes/relatorios` (resumo com `ageSeconds`) e
+`GET /api/health` → `checks.data.byImporter`. Importadores manuais
+(TSE bens/doações, DataJud, assembleias, notícias...) ainda não
+registram — adotam na manutenção de cada um. Tabela completa
+(diário/semanal/manual com comando e frequência) em
+[`ATUALIZACAO_DIARIA.md`](ATUALIZACAO_DIARIA.md); ordem pós-deploy em
 `docs/CHECKLIST_PUBLICACAO.md`.
 
-`server/postgres/scheduler.ts` é um orquestrador antigo (exec de
-`npx tsx`) **não ligado** a nenhum processo — não usar em produção;
-o agendamento real é o worker acima.
+O orquestrador antigo `server/postgres/scheduler.ts` (exec de
+`npx tsx`, cron de TSE diário sem trava nem relatório) foi **removido**
+na Frente C — o agendamento real é o worker acima.
 
 ## Variáveis de ambiente
 

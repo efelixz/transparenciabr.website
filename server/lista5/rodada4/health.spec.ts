@@ -77,6 +77,29 @@ describe("health profundo (item 16)", () => {
     expect(disabled.status).toBe("ok");
   });
 
+  it("idade por fonte: byImporter ordenado do mais velho p/ o mais novo, com status", () => {
+    const health = assessHealth(
+      probe({
+        lastRunByImporter: [
+          { importer: "pncp:contratos", lastStatus: "ok", lastFinishedAt: new Date(NOW.getTime() - 3_600_000) },
+          { importer: "anp:combustivel", lastStatus: "partial", lastFinishedAt: new Date(NOW.getTime() - 6 * 86_400_000) },
+          { importer: "economia:indicadores", lastStatus: "error", lastFinishedAt: new Date(NOW.getTime() - 900_000) },
+        ],
+      }),
+      THRESHOLDS,
+      NOW,
+    );
+    expect(health.checks.data.byImporter).toEqual([
+      { importer: "anp:combustivel", lastStatus: "partial", lastFinishedAt: "2026-12-07T12:00:00.000Z", ageSeconds: 6 * 86_400 },
+      { importer: "pncp:contratos", lastStatus: "ok", lastFinishedAt: "2026-12-13T11:00:00.000Z", ageSeconds: 3600 },
+      { importer: "economia:indicadores", lastStatus: "error", lastFinishedAt: "2026-12-13T11:45:00.000Z", ageSeconds: 900 },
+    ]);
+  });
+
+  it("sem relatórios por fonte: byImporter vazio (não estimativa)", () => {
+    expect(assessHealth(probe(), THRESHOLDS, NOW).checks.data.byImporter).toEqual([]);
+  });
+
   it("heartbeat nunca registrado: unknown; só degrada se o operador espera o worker", () => {
     const relaxed = assessHealth(probe({ workerHeartbeatAt: null }), THRESHOLDS, NOW);
     expect(relaxed.checks.worker.status).toBe("unknown");

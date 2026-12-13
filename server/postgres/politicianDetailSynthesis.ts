@@ -122,7 +122,7 @@ function normalizePartyKey(value: string | null | undefined) {
 }
 
 function inferIdeology(_row: PoliticianDetailSynthesisRow) {
-  return "nao aferida individualmente";
+  return "não aferida individualmente";
 }
 
 function sourceKind(row: PoliticianDetailSynthesisRow) {
@@ -137,7 +137,7 @@ function sourceKind(row: PoliticianDetailSynthesisRow) {
 
   if (row.source_house === "camara") {
     return {
-      nome: "Camara dos Deputados",
+      nome: "Câmara dos Deputados",
       tipo: "oficial" as const,
       categoria: "legislativo" as const,
     };
@@ -278,7 +278,7 @@ function parseSocialProfiles(
       }
 
       collected.push({
-        label: toStringValue(profile.label ?? profile.nome ?? profile.rede) ?? "Perfil publico",
+        label: toStringValue(profile.label ?? profile.nome ?? profile.rede) ?? "Perfil público",
         url,
       });
     }
@@ -307,7 +307,7 @@ function parseSocialProfiles(
   const mail = toStringValue(email);
   if (mail && mail.includes("@")) {
     collected.push({
-      label: "Email publico",
+      label: "E-mail público",
       url: `mailto:${mail}`,
     });
   }
@@ -315,7 +315,7 @@ function parseSocialProfiles(
   const profileUrl = toStringValue(sourceUrl);
   if (profileUrl) {
     collected.push({
-      label: "Ficha publica",
+      label: "Ficha pública",
       url: profileUrl,
     });
   }
@@ -346,8 +346,11 @@ function parseNewsItems(raw: unknown): PoliticianNewsItem[] {
     items.push({
       title,
       link,
-      source: toStringValue(news.source ?? news.fonte) ?? "Fonte nao identificada",
-      publishedAt: toStringValue(news.publishedAt ?? news.publicadoEm ?? news.date),
+      // latest_news_json gravado a partir de politician_news usa
+      // publisher/published_at; sem aceitar essas chaves a notícia
+      // aparecia como "Fonte não identificada" e sem data.
+      source: toStringValue(news.source ?? news.fonte ?? news.publisher) ?? "Fonte não identificada",
+      publishedAt: toStringValue(news.publishedAt ?? news.publicadoEm ?? news.date ?? news.published_at),
     });
   }
 
@@ -379,16 +382,16 @@ function buildStructuredFields(
   };
 
   push("nome_completo", "Nome completo", toStringValue(row.full_name) ?? toStringValue(row.display_name));
-  push("nome_exibicao", "Nome publico", toStringValue(row.display_name));
+  push("nome_exibicao", "Nome público", toStringValue(row.display_name));
   push("cargo_principal", "Cargo principal", toStringValue(row.office_title));
-  push("situacao_atual", "Situacao atual", toStringValue(row.current_status));
+  push("situacao_atual", "Situação atual", toStringValue(row.current_status));
   push("partido", "Partido", toStringValue(row.party_acronym));
   push("partido_nome", "Nome do partido", toStringValue(row.party_name));
   push("estado", "Estado", toStringValue(row.state));
-  push("regiao", "Regiao", toStringValue(row.region));
-  push("email", "Email publico", toStringValue(row.email));
+  push("regiao", "Região", toStringValue(row.region));
+  push("email", "E-mail público", toStringValue(row.email));
   push("site", "Site oficial", toStringValue(row.website));
-  push("id_publico", "Identificador publico", toStringValue(row.external_id) ?? row.slug);
+  push("id_publico", "Identificador público", toStringValue(row.external_id) ?? row.slug);
   push(
     "id_tse",
     "ID TSE",
@@ -421,8 +424,8 @@ function buildAttempt(
     metodo: source.tipo === "oficial" ? "fonte_estruturada" : "multifonte",
     resultado: printable ? "preenchido" : "vazio",
     detalhe: printable
-      ? "Campo materializado a partir dos dados estruturados ja integrados ao perfil."
-      : "Ainda nao existe valor estruturado importado para este campo nesta leitura.",
+      ? "Campo materializado a partir dos dados estruturados já integrados ao perfil."
+      : "Ainda não existe valor estruturado importado para este campo nesta leitura.",
     confidence: source.tipo === "oficial" ? 0.86 : 0.62,
     coletadoEm: updatedAt,
   };
@@ -479,20 +482,20 @@ function buildDossierMeta(
     completudePercentual:
       requiredFields.length > 0 ? Math.round((camposPreenchidos / requiredFields.length) * 100) : 0,
     observacaoColeta:
-      "Dossie materializado a partir das bases publicas ja integradas ao Postgres. Campos externos ainda nao conectados permanecem como parciais.",
+      "Dossiê materializado a partir das bases públicas já integradas ao Postgres. Campos externos ainda não conectados permanecem como parciais.",
     tentativasPorCampo,
   };
 }
 
 function mandateLabel(row: PoliticianDetailSynthesisRow) {
   if (row.source_house === "camara") {
-    return "Camara dos Deputados";
+    return "Câmara dos Deputados";
   }
   if (row.source_house === "senado") {
     return "Senado Federal";
   }
   if (row.source_house === "tse") {
-    return "Justica Eleitoral";
+    return "Justiça Eleitoral";
   }
   if (row.source_house === "editorial") {
     return "Curadoria editorial";
@@ -508,7 +511,7 @@ function buildSectionValues(
   const source = sourceKind(row);
   const mainSummary =
     toStringValue(row.resumo) ??
-    `${toStringValue(row.display_name) ?? "Este perfil"} aparece na base integrada como ${toStringValue(row.office_title) ?? "agente politico"}${row.party_acronym ? ` pelo ${row.party_acronym}` : ""}.`;
+    `${toStringValue(row.display_name) ?? "Este perfil"} aparece na base integrada como ${toStringValue(row.office_title) ?? "agente político"}${row.party_acronym ? ` pelo ${row.party_acronym}` : ""}.`;
 
   const historyItems: SectionItem[] = [
     {
@@ -538,7 +541,7 @@ function buildSectionValues(
         {
           label: row.party_acronym,
           value: toStringValue(row.party_name),
-          descricao: "Filiacao partidaria atual consolidada na base.",
+          descricao: "Filiação partidária atual consolidada na base.",
           url: row.source_url ?? null,
           origemDados: source.nome,
           confiabilidade: source.tipo === "oficial" ? "alta" : "media",
@@ -550,7 +553,7 @@ function buildSectionValues(
     row.source?.startsWith("tse_consulta_cand_") || toStringValue(row.current_status)
       ? [
           {
-            label: "Situacao eleitoral consolidada",
+            label: "Situação eleitoral consolidada",
             value: toStringValue(row.current_status) ?? "registrada",
             descricao: [
               toStringValue(row.office_title),
@@ -569,7 +572,7 @@ function buildSectionValues(
   const workItems: SectionItem[] = row.website || row.email
     ? [
         {
-          label: "Canais publicos do gabinete/perfil",
+          label: "Canais públicos do gabinete/perfil",
           descricao: [toStringValue(row.website), toStringValue(row.email)].filter(Boolean).join(" | "),
           url: row.website ?? null,
           origemDados: source.nome,
@@ -581,10 +584,10 @@ function buildSectionValues(
   if (workItems.length === 0) {
     workItems.push(
       makeAuditItem(
-        "Atuacao publica atual identificada",
+        "Atuação pública atual identificada",
         [toStringValue(row.office_title), toStringValue(row.current_status), toStringValue(row.party_acronym), toStringValue(row.state)]
           .filter(Boolean)
-          .join(" | ") || "Presenca publica identificada na base integrada atual.",
+          .join(" | ") || "Presença pública identificada na base integrada atual.",
         {
           url: row.source_url ?? null,
           origemDados: source.nome,
@@ -608,7 +611,7 @@ function buildSectionValues(
 
   const sourceAuditLabel =
     source.tipo === "oficial"
-      ? `${source.nome} ja integrado nesta leitura`
+      ? `${source.nome} já integrado nesta leitura`
       : `${source.nome} utilizado como base consolidada desta leitura`;
   const electoralAudit =
     row.source?.startsWith("tse_consulta_cand_") || row.source_house === "tse"
@@ -627,73 +630,73 @@ function buildSectionValues(
       : null;
 
   return {
-    historico: makeSection("Panorama politico consolidado a partir da base integrada.", historyItems, {
-      label: "Resumo ainda nao estruturado",
-      descricao: "A fonte principal foi identificada, mas o resumo desta secao ainda nao foi expandido.",
+    historico: makeSection("Panorama político consolidado a partir da base integrada.", historyItems, {
+      label: "Resumo ainda não estruturado",
+      descricao: "A fonte principal foi identificada, mas o resumo desta seção ainda não foi expandido.",
       url: row.source_url ?? null,
       origemDados: source.nome,
     }),
     cargosPoliticos: makeSection("Cargo principal e contexto institucional desta leitura.", officeItems, {
-      label: "Cargo ainda em consolidacao",
-      descricao: "A pessoa ja existe na base, mas a ficha institucional desta secao ainda nao foi expandida.",
+      label: "Cargo ainda em consolidação",
+      descricao: "A pessoa já existe na base, mas a ficha institucional desta seção ainda não foi expandida.",
       url: row.source_url ?? null,
       origemDados: source.nome,
     }),
-    filiacao: makeSection("Filiacao partidaria visivel na base consolidada.", partyItems, {
-      label: "Filiacao nao encontrada",
-      descricao: "Nao ha sigla partidaria estruturada para este perfil na base atual.",
+    filiacao: makeSection("Filiação partidária visível na base consolidada.", partyItems, {
+      label: "Filiação não encontrada",
+      descricao: "Não há sigla partidária estruturada para este perfil na base atual.",
       url: row.source_url ?? null,
       origemDados: source.nome,
     }),
     patrimonioDeclarado: makeSection(
-      "Patrimonio declarado em bases eleitorais oficiais quando integrado.",
+      "Patrimônio declarado em bases eleitorais oficiais quando integrado.",
       auditOnlyItem(
         "Cobertura patrimonial da rodada",
         row.source?.startsWith("tse_consulta_cand_")
-          ? `A candidatura ja esta vinculada a ${source.nome}${electoralAudit ? ` (${electoralAudit})` : ""}; a carga detalhada de bens e valores ainda nao foi anexada a este perfil.`
-          : `A pessoa ja esta integrada por ${source.nome}, mas o detalhamento patrimonial depende de uma base declaratoria complementar ainda nao conectada.`,
+          ? `A candidatura já está vinculada a ${source.nome}${electoralAudit ? ` (${electoralAudit})` : ""}; a carga detalhada de bens e valores ainda não foi anexada a este perfil.`
+          : `A pessoa já está integrada por ${source.nome}, mas o detalhamento patrimonial depende de uma base declaratória complementar ainda não conectada.`,
       ),
       {
-        label: "Patrimonio em consolidacao",
-        descricao: "A trilha patrimonial desta pessoa esta identificada, mas a materializacao detalhada ainda nao terminou.",
+        label: "Patrimônio em consolidação",
+        descricao: "A trilha patrimonial desta pessoa está identificada, mas a materialização detalhada ainda não terminou.",
         url: row.source_url ?? null,
         origemDados: source.nome,
       },
     ),
     presencaPlenario: makeSection(
-      "Dados de presenca parlamentar dependem de integracao legislativa adicional.",
+      "Dados de presença parlamentar dependem de integração legislativa adicional.",
       row.source_house === "camara" || row.source_house === "senado"
         ? auditOnlyItem(
             "Origem legislativa oficial identificada",
-            `O perfil ja esta conectado a ${mandateLabel(row)}${legislativeAudit ? ` (${legislativeAudit})` : ""}; a estatistica de presenca em plenario ainda nao foi resumida por sessao.`,
+            `O perfil já está conectado a ${mandateLabel(row)}${legislativeAudit ? ` (${legislativeAudit})` : ""}; a estatística de presença em plenário ainda não foi resumida por sessão.`,
           )
         : [],
       {
-        label: "Sem presenca parlamentar estruturada",
-        descricao: "Esta secao so ganha dados quando a fonte legislativa detalhada estiver conectada.",
+        label: "Sem presença parlamentar estruturada",
+        descricao: "Esta seção só ganha dados quando a fonte legislativa detalhada estiver conectada.",
         url: row.source_url ?? null,
         origemDados: source.nome,
       },
     ),
     desempenhoEleitoral: makeSection(
-      "Situacao eleitoral e desempenho consolidado a partir das bases disponiveis.",
+      "Situação eleitoral e desempenho consolidado a partir das bases disponíveis.",
       electionItems,
       {
-        label: "Desempenho eleitoral nao materializado",
-        descricao: "A ficha eleitoral ainda nao foi expandida com votos, turnos e patrimonio nesta base.",
+        label: "Desempenho eleitoral não materializado",
+        descricao: "A ficha eleitoral ainda não foi expandida com votos, turnos e patrimônio nesta base.",
         url: row.source_url ?? null,
         origemDados: source.nome,
       },
     ),
     agendasEconomicas: makeSection(
-      "Leitura economica depende de historico legislativo, executivos ou entrevistas materializadas.",
+      "Leitura econômica depende de histórico legislativo, executivos ou entrevistas materializadas.",
       auditOnlyItem(
-        "Agenda economica em triagem",
-        `Ja existe identificacao publica consolidada por ${source.nome}, mas ainda nao ha corpus suficiente de proposicoes, entrevistas ou programas para resumir agendas economicas com seguranca.`,
+        "Agenda econômica em triagem",
+        `Já existe identificação pública consolidada por ${source.nome}, mas ainda não há corpus suficiente de proposições, entrevistas ou programas para resumir agendas econômicas com segurança.`,
       ),
       {
-        label: "Agenda economica pendente",
-        descricao: "Nao ha base estruturada suficiente para resumir agendas economicas deste perfil ainda.",
+        label: "Agenda econômica pendente",
+        descricao: "Não há base estruturada suficiente para resumir agendas econômicas deste perfil ainda.",
         url: row.source_url ?? null,
         origemDados: source.nome,
       },
@@ -701,27 +704,27 @@ function buildSectionValues(
     empresasLigadas: makeSection(
       "Empresas relacionadas dependem de cruzamento societario externo.",
       auditOnlyItem(
-        "Triagem societaria inicial concluida",
+        "Triagem societária inicial concluida",
         `Nenhum vinculo societario estruturado foi anexado a partir das fontes integradas desta rodada. ${sourceAuditLabel}. O aprofundamento depende de Receita, Sintegra ou juntas comerciais.`,
       ),
       {
-        label: "Empresas em verificacao",
-        descricao: "A consulta societaria desta pessoa ficou registrada, mas ainda nao retornou entidades estruturadas.",
+        label: "Empresas em verificação",
+        descricao: "A consulta societária desta pessoa ficou registrada, mas ainda não retornou entidades estruturadas.",
         url: row.source_url ?? null,
         origemDados: source.nome,
       },
     ),
     doacoesRecebidas: makeSection(
-      "Doacoes recebidas aparecem quando a camada eleitoral detalhada estiver conectada.",
+      "Doações recebidas aparecem quando a camada eleitoral detalhada estiver conectada.",
       auditOnlyItem(
         "Camada financeira eleitoral em triagem",
         row.source?.startsWith("tse_consulta_cand_")
-          ? `A candidatura ja esta amarrada ao ${source.nome}${electoralAudit ? ` (${electoralAudit})` : ""}, mas a carga detalhada de receitas e doadores ainda nao foi materializada neste perfil.`
-          : "O conector financeiro eleitoral detalhado segue desconectado para esta pessoa nesta rodada.",
+          ? `A candidatura já está amarrada ao ${source.nome}${electoralAudit ? ` (${electoralAudit})` : ""}, mas a carga detalhada de receitas e doadores ainda não foi materializada neste perfil.`
+          : "O conector financeiro eleitoral detalhado segue desconectado para está pessoa nesta rodada.",
       ),
       {
-        label: "Doacoes em consolidacao",
-        descricao: "Esta base ainda nao trouxe as doacoes eleitorais detalhadas para o perfil.",
+        label: "Doações em consolidação",
+        descricao: "Esta base ainda não trouxe as doações eleitorais detalhadas para o perfil.",
         url: row.source_url ?? null,
         origemDados: source.nome,
       },
@@ -734,43 +737,43 @@ function buildSectionValues(
       ),
       {
         label: "Relacoes familiares pendentes",
-        descricao: "Nao ha cruzamento familiar estruturado disponivel nesta leitura.",
+        descricao: "Não há cruzamento familiar estruturado disponível nesta leitura.",
         url: row.source_url ?? null,
         origemDados: source.nome,
       },
     ),
     contratosPublicos: makeSection(
-      "Contratos publicos dependem de integracao com transparencia e compras.",
+      "Contratos públicos dependem de integração com transparência e compras.",
       auditOnlyItem(
         "Triagem de contratos registrada",
-        `Nenhum contrato publico estruturado foi agregado a partir das fontes integradas desta rodada. ${sourceAuditLabel}.`,
+        `Nenhum contrato público estruturado foi agregado a partir das fontes integradas desta rodada. ${sourceAuditLabel}.`,
       ),
       {
-        label: "Contratos em consolidacao",
-        descricao: "A camada de contratos publicos para este perfil ainda nao foi materializada.",
+        label: "Contratos em consolidação",
+        descricao: "A camada de contratos públicos para este perfil ainda não foi materializada.",
         url: row.source_url ?? null,
         origemDados: source.nome,
       },
     ),
     licitacoes: makeSection(
-      "Historico de licitacoes exige cruzamento externo por CPF/CNPJ ou entidade relacionada.",
+      "Histórico de licitações exige cruzamento externo por CPF/CNPJ ou entidade relacionada.",
       auditOnlyItem(
-        "Triagem de licitacoes registrada",
+        "Triagem de licitações registrada",
         "Nenhuma licitacao estruturada foi associada a este perfil nas fontes integradas desta rodada. O cruzamento completo depende de entidades relacionadas e bases de compras.",
       ),
       {
-        label: "Licitacoes em consolidacao",
-        descricao: "Nao ha licitacoes estruturadas associadas a este perfil na base atual.",
+        label: "Licitações em consolidação",
+        descricao: "Não há licitações estruturadas associadas a este perfil na base atual.",
         url: row.source_url ?? null,
         origemDados: source.nome,
       },
     ),
     historicoDeTrabalho: makeSection(
-      "Canais institucionais e fonte principal indicam a trilha publica hoje conhecida.",
+      "Canais institucionais e fonte principal indicam a trilha pública hoje conhecida.",
       workItems,
       {
-        label: "Historico profissional pendente",
-        descricao: "A base atual ainda nao materializou ocupacoes anteriores ou biografia profissional.",
+        label: "Histórico profissional pendente",
+        descricao: "A base atual ainda não materializou ocupações anteriores ou biografia profissional.",
         url: row.source_url ?? null,
         origemDados: source.nome,
       },
@@ -779,42 +782,42 @@ function buildSectionValues(
       "Sinais financeiros dependem de cruzamentos externos e bases judiciais/administrativas.",
       auditOnlyItem(
         "Triagem financeira inicial registrada",
-        "Nao ha ocorrencias financeiras estruturadas anexadas a este perfil nas fontes integradas desta rodada. Isso nao substitui verificacao em bases de controle e processos.",
+        "Não há ocorrências financeiras estruturadas anexadas a este perfil nas fontes integradas desta rodada. Isso não substitui verificação em bases de controle e processos.",
       ),
       {
         label: "Sem sinal financeiro materializado",
-        descricao: "Nao ha leitura estruturada de movimentacoes suspeitas para este perfil ate agora.",
+        descricao: "Não há leitura estruturada de movimentações suspeitas para este perfil até agora.",
         url: row.source_url ?? null,
         origemDados: source.nome,
       },
     ),
     votacoesEComportamento: makeSection(
-      "Comportamento politico exige historico nominal de votacoes ou posicionamentos estruturados.",
+      "Comportamento político exige histórico nominal de votações ou posicionamentos estruturados.",
       row.source_house === "camara" || row.source_house === "senado"
         ? auditOnlyItem(
             "Origem legislativa pronta para agregacao",
-            `O perfil ja possui origem legislativa oficial em ${mandateLabel(row)}${legislativeAudit ? ` (${legislativeAudit})` : ""}, mas o historico nominal de votacoes ainda nao foi resumido por materia.`,
+            `O perfil já possui origem legislativa oficial em ${mandateLabel(row)}${legislativeAudit ? ` (${legislativeAudit})` : ""}, mas o histórico nominal de votações ainda não foi resumido por matéria.`,
           )
         : auditOnlyItem(
             "Escopo legislativo fora da rodada atual",
-            "Este perfil esta fora da malha legislativa federal integrada nesta rodada; o historico nominal de votacoes nao entra nesta consolidacao.",
+            "Este perfil está fora da malha legislativa federal integrada nesta rodada; o histórico nominal de votações não entra nesta consolidação.",
           ),
       {
-        label: "Votacoes em consolidacao",
-        descricao: "O historico de votacoes ou posicionamentos ainda nao foi integrado para este perfil.",
+        label: "Votações em consolidação",
+        descricao: "O histórico de votações ou posicionamentos ainda não foi integrado para este perfil.",
         url: row.source_url ?? null,
         origemDados: source.nome,
       },
     ),
     historicoProcessosEInvestigacoes: makeSection(
-      "Historico de investigacoes depende de base judicial ou de controle conectada.",
+      "Histórico de investigações depende de base judicial ou de controle conectada.",
       auditOnlyItem(
-        "Triagem juridica inicial registrada",
-        `Nenhum evento estruturado de investigacao foi anexado a este perfil nas fontes integradas desta rodada. ${sourceAuditLabel}.`,
+        "Triagem jurídica inicial registrada",
+        `Nenhum evento estruturado de investigação foi anexado a este perfil nas fontes integradas desta rodada. ${sourceAuditLabel}.`,
       ),
       {
-        label: "Investigacoes em consolidacao",
-        descricao: "Ainda nao existe cruzamento processual estruturado nesta leitura.",
+        label: "Investigações em consolidação",
+        descricao: "Ainda não existe cruzamento processual estruturado nesta leitura.",
         url: row.source_url ?? null,
         origemDados: source.nome,
       },
@@ -826,39 +829,39 @@ function buildSectionValues(
         "Nenhum processo estruturado foi agregado a este perfil nas fontes integradas desta rodada. O aprofundamento depende de conectores judiciais e administrativos dedicados.",
       ),
       {
-        label: "Processos em consolidacao",
-        descricao: "Nao ha relacao de processos estruturados para este perfil no momento.",
+        label: "Processos em consolidação",
+        descricao: "Não há relação de processos estruturados para este perfil no momento.",
         url: row.source_url ?? null,
         origemDados: source.nome,
       },
     ),
     usoDeVerbaPublica: makeSection(
-      "Uso de verba publica depende de integracao legislativa e de transparencia por rubrica.",
+      "Uso de verba pública depende de integração legislativa e de transparência por rubrica.",
       row.source_house === "camara" || row.source_house === "senado"
         ? auditOnlyItem(
-            "Origem de gasto publico identificada",
-            `Ha base legislativa oficial conectada em ${mandateLabel(row)}${legislativeAudit ? ` (${legislativeAudit})` : ""}, mas os gastos por rubrica ainda nao foram resumidos neste perfil.`,
+            "Origem de gasto público identificada",
+            `Ha base legislativa oficial conectada em ${mandateLabel(row)}${legislativeAudit ? ` (${legislativeAudit})` : ""}, mas os gastos por rubrica ainda não foram resumidos neste perfil.`,
           )
         : auditOnlyItem(
-            "Triagem de verba publica registrada",
-            "A leitura de gasto publico segue em consolidacao por falta de base legislativa ou de transparencia detalhada nesta rodada.",
+            "Triagem de verba pública registrada",
+            "A leitura de gasto público segue em consolidação por falta de base legislativa ou de transparência detalhada nesta rodada.",
           ),
       {
-        label: "Uso de verba em consolidacao",
-        descricao: "Os dados detalhados de verba publica ainda nao foram materializados nesta base.",
+        label: "Uso de verba em consolidação",
+        descricao: "Os dados detalhados de verba pública ainda não foram materializados nesta base.",
         url: row.source_url ?? null,
         origemDados: source.nome,
       },
     ),
     privilegiosERegalias: makeSection(
-      "Beneficios e regalias exigem cruzamento normativo e financeiro adicional.",
+      "Benefícios e regalias exigem cruzamento normativo e financeiro adicional.",
       auditOnlyItem(
-        "Triagem de beneficios registrada",
-        `Nenhuma leitura estruturada de privilegios ou regalias foi anexada nesta rodada. ${sourceAuditLabel}.`,
+        "Triagem de benefícios registrada",
+        `Nenhuma leitura estruturada de privilégios ou regalias foi anexada nesta rodada. ${sourceAuditLabel}.`,
       ),
       {
-        label: "Privilegios em consolidacao",
-        descricao: "Nao ha leitura estruturada de regalias para este perfil nesta rodada.",
+        label: "Privilégios em consolidação",
+        descricao: "Não há leitura estruturada de regalias para este perfil nesta rodada.",
         url: row.source_url ?? null,
         origemDados: source.nome,
       },
@@ -870,23 +873,23 @@ function buildSectionValues(
         "Nenhum indicio estruturado de proxy societario foi anexado a este perfil nas fontes integradas desta rodada.",
       ),
       {
-        label: "Proxy societario em consolidacao",
-        descricao: "Ainda nao existe avaliacao estruturada de empresa de fachada para este perfil.",
+        label: "Proxy societario em consolidação",
+        descricao: "Ainda não existe avaliação estruturada de empresa de fachada para este perfil.",
         url: row.source_url ?? null,
         origemDados: source.nome,
       },
     ),
     analiseNoticiasEscandalos: makeSection(
-      "Leitura de noticias depende de fontes jornalisticas integradas.",
+      "Leitura de notícias depende de fontes jornalísticas integradas.",
       newsSectionItems.length > 0
         ? newsSectionItems
         : auditOnlyItem(
             "Cobertura jornalistica ainda vazia",
-            `Nenhuma noticia estruturada foi salva para este perfil ate a rodada atual. ${sourceAuditLabel}.`,
+            `Nenhuma notícia estruturada foi salva para este perfil até a rodada atual. ${sourceAuditLabel}.`,
           ),
       {
-        label: "Noticias em consolidacao",
-        descricao: "Nao ha noticias estruturadas salvas para este perfil nesta leitura.",
+        label: "Notícias em consolidação",
+        descricao: "Não há notícias estruturadas salvas para este perfil nesta leitura.",
         url: row.source_url ?? null,
         origemDados: source.nome,
       },
@@ -943,7 +946,7 @@ export function synthesizePoliticianDetail(
       ? existing.mandatos
       : [
           {
-            titulo: toStringValue(row.office_title) ?? "Cargo politico registrado",
+            titulo: toStringValue(row.office_title) ?? "Cargo político registrado",
             casa: mandateLabel(row),
             estado: toStringValue(row.state),
             inicio: null,
@@ -956,9 +959,9 @@ export function synthesizePoliticianDetail(
     ...existing,
     idade: ageAt(existing.dataNascimento),
     dataNascimento: birthDate(existing.dataNascimento),
-    estadoNascimento: toStringValue(existing.estadoNascimento) ?? "Nao informado na base integrada",
-    naturalidade: toStringValue(existing.naturalidade) ?? "Nao informada na base integrada",
-    cpf: toStringValue(existing.cpf) ?? "Nao divulgado em base publica integrada",
+    estadoNascimento: toStringValue(existing.estadoNascimento) ?? "Não informado na base integrada",
+    naturalidade: toStringValue(existing.naturalidade) ?? "Não informada na base integrada",
+    cpf: toStringValue(existing.cpf) ?? "Não divulgado em base pública integrada",
     identificadoresPublicos: {
       idNoTse,
       numeroCandidatura: toStringValue(existing.identificadoresPublicos?.numeroCandidatura),
@@ -981,7 +984,7 @@ export function synthesizePoliticianDetail(
         .join(" | "),
     sumarioIA:
       toStringValue(existing.sumarioIA) ??
-      `${synthesizedSections.mainSummary} A ficha atual foi consolidada a partir de ${sourceName}, com campos complementares ainda em expansao quando a base externa correspondente nao esta conectada.`,
+      `${synthesizedSections.mainSummary} A ficha atual foi consolidada a partir de ${sourceName}, com campos complementares ainda em expansão quando a base externa correspondente não está conectada.`,
     patrimonioDeclarado: mergeSection(existing.patrimonioDeclarado, synthesizedSections.patrimonioDeclarado),
     historico: mergeSection(existing.historico, synthesizedSections.historico),
     empresasLigadas: mergeSection(existing.empresasLigadas, synthesizedSections.empresasLigadas),
@@ -1009,8 +1012,8 @@ export function synthesizePoliticianDetail(
     ideologiaEstimada: {
       classificacao: "Não aferida individualmente",
       baseadoEmPartido: "Filiação partidária isolada não estabelece ideologia individual.",
-      baseadoEmVotacoes: "Sem metodologia individual validada e série de votos auditada para esta classificação.",
-      baseadoEmDiscursos: "Sem corpus auditado de discursos para esta classificação.",
+      baseadoEmVotacoes: "Sem metodologia individual validada e série de votos auditada para está classificação.",
+      baseadoEmDiscursos: "Sem corpus auditado de discursos para está classificação.",
     },
     cargosPoliticos: mergeSection(existing.cargosPoliticos, synthesizedSections.cargosPoliticos),
     historicoDeTrabalho: mergeSection(existing.historicoDeTrabalho, synthesizedSections.historicoDeTrabalho),

@@ -112,3 +112,40 @@ it("erro de coleta mostra indisponível, nunca zero enganoso", async () => {
   expect(screen.getByText("Registros coletados").parentElement).toHaveTextContent("Indisponível");
   expect(screen.getByRole("button", { name: "Tentar novamente" })).toBeInTheDocument();
 });
+
+it("base vazia/sem coleta: contadores não mostram zero e o vazio explica a lacuna", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+    ok: true,
+    json: async () => ({
+      items: [],
+      cobertura: {
+        estado: "base_vazia",
+        totalNaBase: 0,
+        totalNoRecorte: 0,
+        coletadoEm: null,
+        explicacao: "Ainda não há dossiês com vínculo político documentado coletados nesta base. Falta curadoria com documento primário e revisão dupla.",
+      },
+    }),
+  }));
+  render(<MemoryRouter><ScandalHomeExplorer /></MemoryRouter>);
+  expect(await screen.findByText("Base de dossiês ainda sem coleta confirmada")).toBeInTheDocument();
+  expect(screen.getByText("Registros coletados").parentElement).toHaveTextContent("Sem coleta ainda");
+  expect(screen.getByText("Registros coletados").parentElement).not.toHaveTextContent(/^Registros coletados0/);
+  expect(screen.getByText("Fontes referenciadas").parentElement).toHaveTextContent("Sem coleta ainda");
+  expect(screen.queryByText("Nenhum caso encontrado com os filtros atuais.")).not.toBeInTheDocument();
+});
+
+it("filtro sem resultado com base cheia diz que o zero é do filtro", async () => {
+  const item = { ...SAMPLE_SCANDAL, envolvidos: [] };
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+    ok: true,
+    json: async () => ({
+      items: [item],
+      cobertura: { estado: "com_dados", totalNaBase: 1, totalNoRecorte: 1, coletadoEm: null, explicacao: "Registros retornados pela coleta." },
+    }),
+  }));
+  render(<MemoryRouter><ScandalHomeExplorer /></MemoryRouter>);
+  await screen.findAllByText(item.titulo);
+  fireEvent.change(screen.getByLabelText("Buscar dossiês"), { target: { value: "termo-que-nao-existe" } });
+  expect(await screen.findByText(/Nenhum caso encontrado com a busca\/filtros atuais\. Há 1 registro\(s\) na base/)).toBeInTheDocument();
+});

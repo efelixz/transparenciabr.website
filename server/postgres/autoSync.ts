@@ -18,12 +18,35 @@ const AUTO_SYNC_LOCK_KEY = "transparenciabr:auto-sync";
 export const DEFAULT_AUTO_SYNC_CRON = "0 9,20 * * *";
 export const DEFAULT_AUTO_SYNC_TIMEZONE = "America/Sao_Paulo";
 
+/** Passos do ciclo, na ordem de execução. Desligável um a um via AUTO_SYNC_DISABLED_STEPS. */
+export const AUTO_SYNC_STEPS = [
+  "federal_politicians",
+  "executive_offices_planalto",
+  "elected_offices",
+  "federal_legislative",
+  "federal_votes",
+  "pncp_contracts",
+  "economy_indicators",
+] as const;
+export type AutoSyncStep = (typeof AUTO_SYNC_STEPS)[number];
+
 export interface AutoSyncConfig {
   enabled: boolean;
   bootstrapOnEmpty: boolean;
   cronExpression: string;
   timezone: string;
   votesLimit: number;
+  /** Janela de votações nominais em dias (sobreposição p/ registro tardio). */
+  votesDays: number;
+  /** Janela PNCP: dias para trás a partir de hoje (1 = ontem+hoje). */
+  pncpDaysBack: number;
+  /** Passos desligados pelo operador (nome inválido é ignorado, não quebra o ciclo). */
+  disabledSteps: AutoSyncStep[];
+}
+
+function clampInt(raw: string | undefined, fallback: number, min: number, max: number): number {
+  const value = Number(raw ?? fallback);
+  return Number.isFinite(value) ? Math.max(min, Math.min(max, Math.floor(value))) : fallback;
 }
 
 export function resolveAutoSyncConfig(env: NodeJS.ProcessEnv = process.env): AutoSyncConfig {
@@ -36,6 +59,14 @@ export function resolveAutoSyncConfig(env: NodeJS.ProcessEnv = process.env): Aut
     cronExpression,
     timezone: (env.AUTO_SYNC_TIMEZONE || DEFAULT_AUTO_SYNC_TIMEZONE).trim() || DEFAULT_AUTO_SYNC_TIMEZONE,
     votesLimit: Number.isFinite(votesRaw) ? Math.max(1, Math.min(200, Math.floor(votesRaw))) : 50,
+    votesDays: clampInt(env.AUTO_SYNC_VOTES_DAYS, 7, 1, 31),
+    pncpDaysBack: clampInt(env.AUTO_SYNC_PNCP_DAYS, 1, 0, 31),
+    disabledSteps: (env.AUTO_SYNC_DISABLED_STEPS || "")
+      .split(",")
+      .map((step) => step.trim())
+      .filter((step): step is AutoSyncStep =>
+        (AUTO_SYNC_STEPS as readonly string[]).includes(step),
+      ),
   };
 }
 
@@ -135,6 +166,13 @@ export function countsFromStepSummary(step: string, summary: unknown): ImportCou
         rowsRejected: Math.max(0, seen - persisted) + houses.filter((h: any) => h?.error).length,
       };
     }
+    case "economy_indicators":
+      return {
+        ...zero,
+        rowsRead: num(s.seriesChecked),
+        rowsUpdated: num(s.seriesUpdated),
+        rowsRejected: num(s.seriesFailed),
+      };
     case "pncp_contracts":
       return {
         ...zero,
@@ -206,40 +244,58 @@ export async function runAutoSyncCycle(
     console.log(`[auto-sync] iniciando ciclo (${reason}) às ${startedAt}`);
 
     const steps: StepResult[] = [];
+    const disabled = new Set(config.disabledSteps);
+    const pushStep = async (
+      step: AutoSyncStep,
+      fn: () => Promise<unknown>,
+      importer?: string,
+    ) => {
+      if (disabled.has(step)) {
+        console.log(`[auto-sync] passo "${step}" desligado por AUTO_SYNC_DISABLED_STEPS; pulando.`);
+        return;
+      }
+      steps.push(await runStep(step, fn, importer));
+    };
 
-    steps.push(await runStep("federal_politicians", () => importFederalPoliticians(), "federal:politicos"));
+    await pushStep("federal_politicians", () => importFederalPoliticians(), "federal:politicos");
     // Executivo em exercício (presidente/vice/ministros do Planalto): leve e
     // diário. TSE eleitos, ex-presidentes e mesas são importação manual/
     // semanal documentada em docs/CARGOS_EXECUTIVO.md (mesas do Senado
     // consultam cargo a cargo; TSE baixa o ZIP completo).
-    steps.push(
-      await runStep("executive_offices_planalto", () =>
-        importExecutiveOffices({ tseYears: [], exPresidentes: false, mesas: false }),
-        "executivo:cargos",
-      ),
+    await pushStep(
+      "executive_offices_planalto",
+      () => importExecutiveOffices({ tseYears: [], exPresidentes: false, mesas: false }),
+      "executivo:cargos",
     );
-    steps.push(await runStep("elected_offices", () => syncFederalElectedOffices(), "federal:cargos-em-exercicio"));
-    steps.push(await runStep("federal_legislative", () => importFederalLegislative(), "federal:legislativo"));
-    // Votações nominais: janela diária com sobreposição de 7 dias (registros
+    await pushStep("elected_offices", () => syncFederalElectedOffices(), "federal:cargos-em-exercicio");
+    await pushStep("federal_legislative", () => importFederalLegislative(), "federal:legislativo");
+    // Votações nominais: janela diária com sobreposição (AUTO_SYNC_VOTES_DAYS, padrão 7; registros
     // tardios entram na rodada seguinte; a gravação é idempotente).
     // AUTO_SYNC_VOTES_LIMIT é o teto de votações por casa nesta rodada.
-    steps.push(
-      await runStep("federal_votes", () =>
-        importFederalVotes({ days: 7, maxVotingsPerHouse: Math.max(config.votesLimit, 500) }),
-        "federal:votos-nominais",
-      ),
+    await pushStep(
+      "federal_votes",
+      () =>
+        importFederalVotes({
+          days: config.votesDays,
+          maxVotingsPerHouse: Math.max(config.votesLimit, 500),
+        }),
+      "federal:votos-nominais",
     );
 
-    const pncpStart = reason === "bootstrap" ? isoDateSaoPaulo(3) : isoDateSaoPaulo(1);
+    // Bootstrap alarga a janela PNCP (mínimo 3 dias atrás); no diário vale
+    // AUTO_SYNC_PNCP_DAYS. Reimportar dia já importado é upsert idempotente.
+    const pncpDaysBack =
+      reason === "bootstrap" ? Math.max(3, config.pncpDaysBack) : config.pncpDaysBack;
+    const pncpStart = isoDateSaoPaulo(pncpDaysBack);
     const pncpEnd = isoDateSaoPaulo(0);
-    steps.push(
-      await runStep(
-        "pncp_contracts",
-        () => importPncpContracts({ start: pncpStart, end: pncpEnd }),
-        "pncp:contratos",
-      ),
+    await pushStep(
+      "pncp_contracts",
+      () => importPncpContracts({ start: pncpStart, end: pncpEnd }),
+      "pncp:contratos",
     );
-    steps.push(await runStep("economy_indicators", () => runEconomicWorker(true)));
+    // Economia registra o próprio relatório (economia:indicadores) dentro
+    // de runEconomicWorker, com trava própria — sem importer aqui p/ não duplicar.
+    await pushStep("economy_indicators", () => runEconomicWorker(true));
 
     await Promise.allSettled([
       bumpCacheNamespaceVersion("politicians"),
