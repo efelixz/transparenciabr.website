@@ -15,6 +15,8 @@ const NAV = [
 ];
 
 const INSTITUCIONAL = [
+  { to: "/como-trabalhamos", label: "Como trabalhamos" },
+  { to: "/cobertura", label: "Status de cobertura" },
   { to: "/correcao", label: "Correção e contestação" },
   { to: "/privacidade", label: "Privacidade" },
   { to: "/termos", label: "Termos de uso" },

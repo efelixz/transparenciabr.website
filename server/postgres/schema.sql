@@ -1152,3 +1152,28 @@ CREATE TABLE IF NOT EXISTS blog_collection_runs (
   report JSONB NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Lista 5, item 17: relatório de importação consultável no admin.
+-- Cada importador registra linhas lidas/inseridas/atualizadas/rejeitadas,
+-- duração e desfecho via withImportReport (server/lista5/rodada4).
+-- error_code é código sanitizado, nunca mensagem crua de provedor.
+CREATE TABLE IF NOT EXISTS import_reports (
+  id BIGSERIAL PRIMARY KEY,
+  importer TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('ok', 'partial', 'error')),
+  rows_read BIGINT NOT NULL DEFAULT 0 CHECK (rows_read >= 0),
+  rows_inserted BIGINT NOT NULL DEFAULT 0 CHECK (rows_inserted >= 0),
+  rows_updated BIGINT NOT NULL DEFAULT 0 CHECK (rows_updated >= 0),
+  rows_rejected BIGINT NOT NULL DEFAULT 0 CHECK (rows_rejected >= 0),
+  started_at TIMESTAMPTZ NOT NULL,
+  finished_at TIMESTAMPTZ NOT NULL,
+  duration_ms BIGINT NOT NULL DEFAULT 0 CHECK (duration_ms >= 0),
+  error_code TEXT,
+  details JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CHECK (finished_at >= started_at)
+);
+CREATE INDEX IF NOT EXISTS idx_import_reports_importer_finished
+  ON import_reports(importer, finished_at DESC);
+CREATE INDEX IF NOT EXISTS idx_import_reports_finished
+  ON import_reports(finished_at DESC);

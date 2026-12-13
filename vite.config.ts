@@ -32,17 +32,26 @@ return ({
     outDir: "dist/spa",
     rollupOptions: {
       output: {
+        // Lista 5, Rodada 1 (item 2): match por nome EXATO do pacote.
+        // O match antigo por substring ("react", "d3") arrastava Radix,
+        // lucide-react, react-query e recharts para react-core/graph-vendor,
+        // e o chunk genérico "vendor" + "scandal-dossier" forçavam
+        // modulepreload de gráfico/dossiê na home (390KB gzip medidos).
+        // Só o núcleo estável ganha chunk nomeado (cache longo entre
+        // deploys). Nomear também graph/charts/map foi medido e REPROVADO:
+        // este bundler puxa dependências compartilhadas (o próprio React)
+        // para dentro do chunk manual, que aí vira modulepreload da home.
+        // recharts/force-graph/d3/leaflet dividem naturalmente nos chunks
+        // das rotas lazy que os usam. Orçamento: scripts/medir-bundle.mjs.
         manualChunks(id) {
-          if (id.includes("node_modules")) {
-            if (id.includes("react-force-graph-2d") || id.includes("d3")) return "graph-vendor";
-            if (id.includes("leaflet") || id.includes("react-leaflet")) return "map-vendor";
-            if (id.includes("react") || id.includes("react-dom") || id.includes("react-router-dom")) return "react-core";
-            return "vendor";
+          // Último segmento node_modules (pnpm: node_modules/.pnpm/x/node_modules/react/...)
+          const matches = [...id.matchAll(/node_modules\/((?:@[^/]+\/)?[^/]+)\//g)];
+          const pacote = matches[matches.length - 1]?.[1];
+          if (!pacote) return undefined;
+          if (["react", "react-dom", "react-router", "react-router-dom", "scheduler", "clsx", "tailwind-merge", "class-variance-authority"].includes(pacote)) {
+            return "core-vendor";
           }
-
-          if (id.includes("client/components/ScandalDossier") || id.includes("client/pages/Escandalos")) {
-            return "scandal-dossier";
-          }
+          return undefined;
         },
       },
     },

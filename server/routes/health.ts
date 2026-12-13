@@ -1,18 +1,20 @@
 import type { RequestHandler } from "express";
 import { getPgPool } from "../postgres/client";
 import { getRedisHealth } from "../cache/redis";
+import { collectDeepHealth } from "../lista5/rodada4/health";
 
+/**
+ * GET /api/health — contrato original (status/application/database/redis/
+ * redisRequired/checkedAt) + bloco `checks` profundo (Lista 5, item 16):
+ * latência do banco, Redis, heartbeat do worker e idade dos dados.
+ * HTTP 503 só em falha crítica; degradado (worker/dado velho) responde
+ * 200 com status "degraded" e `degradedReasons`. Sem segredo/URL aqui.
+ */
 export const getHealth: RequestHandler = async (_req, res) => {
-  let database: "ok" | "unavailable" = "unavailable";
-  try { await getPgPool().query("SELECT 1"); database = "ok"; } catch { /* não expor detalhes */ }
-  const redis = await getRedisHealth();
-  const healthy = database === "ok" && redis.status !== "unavailable";
-  res.status(healthy ? 200 : 503).json({
-    status: healthy ? "ok" : "degraded",
-    application: "ok",
-    database,
-    redis: redis.status,
-    redisRequired: redis.required,
-    checkedAt: new Date().toISOString(),
+  const health = await collectDeepHealth({
+    query: async (sql) => (await getPgPool().query(sql)).rows as Array<Record<string, unknown>>,
+    redisHealth: getRedisHealth,
   });
+  const { critical, ...body } = health;
+  res.status(critical ? 503 : 200).json(body);
 };

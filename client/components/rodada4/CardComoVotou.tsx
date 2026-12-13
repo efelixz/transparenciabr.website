@@ -36,6 +36,8 @@ export default function CardComoVotou({ input }: { input: VoteCardInput }) {
         alt={result.altText}
         width={1200}
         height={630}
+        loading="lazy"
+        decoding="async"
         className="h-auto w-full rounded-xl"
       />
       <figcaption className="mt-3 text-sm text-muted-foreground">{result.altText}</figcaption>

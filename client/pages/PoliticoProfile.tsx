@@ -702,7 +702,10 @@ export default function PoliticoProfile() {
                       ref={profileImageRef}
                       src={politicianImageSrc(politician.slug, politician.fotoUrl, politician.updatedAt ?? null) ?? undefined}
                       alt={politician.nome}
+                      width={224}
+                      height={224}
                       loading="eager"
+                      decoding="async"
                       className="mb-6 h-48 w-48 rounded-lg object-cover shadow-lg md:h-56 md:w-56"
                       onError={(event) => {
                         const target = event.currentTarget;
@@ -1299,16 +1302,20 @@ export default function PoliticoProfile() {
                       </p>
                       {votes.length > 0 ? (
                         <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_220px]">
-                          <input value={voteSearch} onChange={(e) => setVoteSearch(e.target.value)} placeholder="Buscar por matéria ou ementa" aria-label="Buscar votação" className="h-10 rounded-md border border-input bg-background px-3 text-sm" />
-                          <select value={voteChoiceFilter} onChange={(e) => setVoteChoiceFilter(e.target.value)} className="h-10 rounded-md border border-input bg-background px-3 text-sm" aria-label="Filtrar por voto">
+                          <label className="block text-sm font-medium" htmlFor="perfil-busca-voto">Buscar votação
+                            <input id="perfil-busca-voto" value={voteSearch} onChange={(e) => setVoteSearch(e.target.value)} placeholder="Buscar por matéria ou ementa" className="mt-1 block h-11 w-full rounded-md border border-input bg-background px-3 text-sm" />
+                          </label>
+                          <label className="block text-sm font-medium" htmlFor="perfil-filtro-voto">Filtrar por voto
+                            <select id="perfil-filtro-voto" value={voteChoiceFilter} onChange={(e) => setVoteChoiceFilter(e.target.value)} className="mt-1 block h-11 w-full rounded-md border border-input bg-background px-3 text-sm">
                             <option value="">Todos os votos</option>
                             <option value="SIM">Sim</option>
                             <option value="NAO">Não</option>
                             <option value="ABSTENCAO">Abstenção</option>
                             <option value="OBSTRUCAO">Obstrução</option>
                             <option value="AUSENTE">Ausente (declarado pela fonte)</option>
-                            <option value="PRESIDENTE">Presidindo a sessão</option>
-                          </select>
+                              <option value="PRESIDENTE">Presidindo a sessão</option>
+                            </select>
+                          </label>
                         </div>
                       ) : null}
                       {loadingVotes ? (

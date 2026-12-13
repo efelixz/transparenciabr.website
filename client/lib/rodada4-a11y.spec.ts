@@ -30,8 +30,8 @@ describe("contraste WCAG", () => {
     expect(contrastLevel(2.9)).toBe("fail");
     const destructive = contrastRatio(THEME_TOKENS.destructiveForeground, THEME_TOKENS.destructive);
     expect(destructive).not.toBeNull();
-    // Registrado no doc: branco sobre --destructive fica abaixo de AA normal;
-    // só é aceitável em texto grande/negrito ou com token ajustado.
-    expect(meetsAA(THEME_TOKENS.destructiveForeground, THEME_TOKENS.destructive, true)).toBe(true);
+    // Lista 5 (item 6): token corrigido — AA para texto normal, não só grande.
+    expect(meetsAA(THEME_TOKENS.destructiveForeground, THEME_TOKENS.destructive)).toBe(true);
+    expect(meetsAA(THEME_TOKENS.destructive, THEME_TOKENS.background)).toBe(true);
   });
 });

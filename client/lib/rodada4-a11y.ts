@@ -99,5 +99,5 @@ export const THEME_TOKENS = {
   primaryForeground: "232 52% 9%",
   mutedForeground: "224 20% 73%",
   destructive: "0 78% 62%",
-  destructiveForeground: "0 0% 100%",
+  destructiveForeground: "232 52% 9%",
 } as const;

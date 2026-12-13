@@ -21,23 +21,28 @@ const Contratos = lazy(() => import("./pages/Contratos"));
 const Supersalarios = lazy(() => import("./pages/Supersalarios"));
 const Simulador = lazy(() => import("./pages/Simulador"));
 const Dossies = lazy(() => import("./pages/Dossies"));
-import Login from "./pages/Login";
-import Dashboard from "./pages/Dashboard";
-import Perfil from "./pages/Perfil";
-import Configuracoes from "./pages/Configuracoes";
-import CriarConta from "./pages/CriarConta";
-import RecuperarConta from "./pages/RecuperarConta";
-import BackfillAdmin from "./pages/BackfillAdmin";
-import AdminDashboard from "./pages/AdminDashboard";
-import Termos from "./pages/Termos";
+// Lista 5, Rodada 1 (item 1): só a home (Index) e o NotFound entram na carga
+// inicial; conta/admin/textos legais carregam sob demanda por rota.
+const Login = lazy(() => import("./pages/Login"));
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const Perfil = lazy(() => import("./pages/Perfil"));
+const Configuracoes = lazy(() => import("./pages/Configuracoes"));
+const CriarConta = lazy(() => import("./pages/CriarConta"));
+const RecuperarConta = lazy(() => import("./pages/RecuperarConta"));
+const BackfillAdmin = lazy(() => import("./pages/BackfillAdmin"));
+const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
+const Termos = lazy(() => import("./pages/Termos"));
 import Footer from "./components/Footer";
 const Correcao = lazy(() => import("./pages/Correcao"));
-import Privacidade from "./pages/Privacidade";
+const Privacidade = lazy(() => import("./pages/Privacidade"));
 import { SkipLink } from "./components/rodada4/Acessibilidade";
 const Municipio = lazy(() => import("./pages/rodada2/Municipio"));
 const JovemCidadao = lazy(() => import("./components/lista2/rodada4/JovemCidadao"));
 const Blog = lazy(() => import("./pages/Blog"));
 const BlogPost = lazy(() => import("./pages/BlogPost"));
+const ComoTrabalhamos = lazy(() => import("./pages/ComoTrabalhamos"));
+const Cobertura = lazy(() => import("./pages/Cobertura"));
+import SeoManager from "./components/lista5/SeoManager";
 
 const Escandalos = lazy(() => import("./pages/Escandalos"));
 
@@ -54,6 +59,7 @@ export default function App() {
         <Toaster />
         <Sonner />
         <BrowserRouter>
+          <SeoManager />
           <SkipLink />
           <Suspense fallback={<div className="min-h-screen bg-background p-6 text-sm text-muted-foreground">Carregando página...</div>}>
           <Routes>
@@ -102,6 +108,8 @@ export default function App() {
             <Route path="/blog" element={<Blog />} />
             <Route path="/blog/:slug" element={<BlogPost />} />
             <Route path="/privacidade" element={<Privacidade />} />
+            <Route path="/como-trabalhamos" element={<ComoTrabalhamos />} />
+            <Route path="/cobertura" element={<Cobertura />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>

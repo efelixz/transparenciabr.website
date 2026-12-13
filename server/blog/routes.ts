@@ -1,6 +1,7 @@
 import type { Express, Request, Response } from "express";
 import { BLOG_CATEGORIES } from "@shared/blog";
-import { buildBlogRss, buildSitemap, publishPost } from "./core";
+import { buildBlogRss, publishPost } from "./core";
+import { montarRobotsTxt, montarSitemapXml } from "@shared/seo";
 import {
   getPostBySlugAnyStatus,
   getPublishedPost,
@@ -62,13 +63,20 @@ export function registerBlogRoutes(app: Express): void {
     }
   });
 
+  // Lista 5 · Rodada 3: sitemap completo das rotas públicas + posts
+  // publicados (shared/seo.ts). Sem banco, as rotas públicas continuam
+  // no sitemap — só os posts somem, nunca o contrário.
   app.get("/sitemap.xml", async (_req: Request, res: Response) => {
     try {
       const posts = await listPublishedPosts({ limit: 100 });
-      res.type("application/xml").send(buildSitemap(posts, SITE_URL));
+      res.type("application/xml").send(montarSitemapXml(posts, SITE_URL));
     } catch {
-      res.type("application/xml").send(buildSitemap([], SITE_URL));
+      res.type("application/xml").send(montarSitemapXml([], SITE_URL));
     }
+  });
+
+  app.get("/robots.txt", (_req: Request, res: Response) => {
+    res.type("text/plain").send(montarRobotsTxt(SITE_URL));
   });
 
   // Fila de revisão editorial: só admin, aprovação registrada com revisor.

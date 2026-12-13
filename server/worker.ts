@@ -1,11 +1,12 @@
 import "dotenv/config";
-import { closePgPool } from "./postgres/client";
+import { closePgPool, getPgPool } from "./postgres/client";
 import { assertRedisReadyForProduction, closeRedisClient } from "./cache/redis";
 import { scheduleEconomicWorker } from "./economy/worker";
 import { processQueuedEnrichmentJobs } from "./postgres/enrichment";
 import { startAutoSyncScheduler } from "./postgres/autoSync";
 import { agendarImportacaoCombustivelAnp } from "./local/combustivelImportador";
 import { scheduleBlogCollection } from "./blog/collect";
+import { startWorkerHeartbeat } from "./lista5/rodada4/health";
 
 try {
   await assertRedisReadyForProduction();
@@ -30,6 +31,14 @@ if (economyEnabled) {
 const autoSyncHandle = startAutoSyncScheduler();
 const anpHandle = agendarImportacaoCombustivelAnp();
 const blogHandle = scheduleBlogCollection();
+
+// Lista 5 item 16: heartbeat em sync_state para o /api/health da API
+// enxergar o worker (ok/stale/unknown) sem acesso ao processo dele.
+const heartbeatHandle = startWorkerHeartbeat({
+  query: (sql, params) => getPgPool().query(sql, params as never[]),
+  details: { economy: economyEnabled, enrichment: enrichmentEnabled },
+  onError: () => console.error("[worker] heartbeat não registrado (banco indisponível?)"),
+});
 
 if (enrichmentEnabled) {
   enrichmentTimer = setInterval(() => {
@@ -62,6 +71,7 @@ async function shutdown(signal: string) {
   autoSyncHandle.stop();
   anpHandle.stop();
   blogHandle.stop();
+  heartbeatHandle.stop();
   if (enrichmentTimer) {
     clearInterval(enrichmentTimer);
     enrichmentTimer = null;

@@ -38,6 +38,7 @@
     "start": "node dist/server/node-build.mjs",
     "start:worker": "node dist/server/worker.mjs",
     "verify:bundle": "node scripts/verify-prod-bundle.mjs",
+    "medir:bundle": "node scripts/medir-bundle.mjs dist/spa",
     "test:smoke:prod": "node scripts/smoke-prod-server.mjs",
     "test": "vitest --run",
     "format.fix": "prettier --write .",
@@ -65,7 +66,11 @@
     "db:pg:import:executivo": "tsx server/postgres/importExecutiveOffices.ts",
     "db:pg:backfill:historico": "tsx server/postgres/backfillHistorico.ts",
     "db:pg:import:gastos-publicos": "tsx server/postgres/importPublicSpending.ts",
-    "blog:collect": "tsx server/blog/collectCli.ts"
+    "blog:collect": "tsx server/blog/collectCli.ts",
+    "ops:backup": "node scripts/backup-postgres.mjs",
+    "ops:restore:staging": "node scripts/restore-postgres-staging.mjs",
+    "ops:smoke:pos-deploy": "node scripts/smoke-pos-deploy.mjs",
+    "ops:check": "node scripts/lib/backup-manifest.check.mjs && node scripts/lib/smoke-checks.check.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1171.0",

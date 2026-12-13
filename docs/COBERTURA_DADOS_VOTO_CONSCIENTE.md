@@ -200,3 +200,17 @@ estado seguro descrito lá (lacuna rotulada, nunca dado presumido).
   250 KB declarado.
 - Detalhes: `docs/LISTA4_20_RESUMO.md` e `LISTA4_RODADA1.md`…
   `LISTA4_RODADA4.md`.
+
+## Quinta lista de 20 melhorias (2026-12-13, código local)
+
+- Correções dos achados da lista 4 + preparo para deploy/descoberta:
+  carga inicial 391.023 → 155.681 B gzip (orçamento 250.000), contraste
+  `destructive` 3,58:1 → 5,32:1, SEO/sitemap/robots/schema.org, páginas
+  `/como-trabalhamos` e `/cobertura`, health profundo, relatório de
+  importação, backup/restore com travas, logs estruturados e smoke
+  pós-deploy executável.
+- Em produção verificado: nada — não publicado. Matriz responsiva
+  visual e ciclo real de backup/restore seguem lacunas nomeadas
+  (harness/Postgres indisponíveis neste ambiente).
+- Detalhes: `docs/LISTA5_20_RESUMO.md` e `LISTA5_RODADA1.md`…
+  `LISTA5_RODADA4.md`.

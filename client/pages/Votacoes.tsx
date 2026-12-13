@@ -230,21 +230,30 @@ export default function Votacoes() {
           <div className="mx-auto max-w-7xl px-4 py-4 md:px-6">
             <div className="grid gap-3 lg:grid-cols-[1.3fr_repeat(4,0.7fr)_auto]">
               <div className="relative">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input value={searchDraft} onChange={(e) => setSearchDraft(e.target.value)} className="pl-9" placeholder="Buscar por código, ementa, tema, autor, relator, partido ou comissão" aria-label="Buscar matérias" />
+                <label htmlFor="votacoes-busca" className="mb-1 block text-sm font-medium">Buscar matérias</label>
+                <Search className="pointer-events-none absolute left-3 top-[calc(50%+0.75rem)] h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input id="votacoes-busca" value={searchDraft} onChange={(e) => setSearchDraft(e.target.value)} className="pl-9" placeholder="Buscar por código, ementa, tema, autor, relator, partido ou comissão" />
               </div>
-              <select value={filters.house} onChange={(e) => applyParam("house", e.target.value)} className="h-10 rounded-md border border-input bg-background px-3 text-sm" aria-label="Casa">
-                <option value="">Todas as casas</option>
-                <option value="camara">Câmara</option>
-                <option value="senado">Senado</option>
-              </select>
-              <Input value={filters.type} onChange={(e) => applyParam("type", e.target.value.toUpperCase())} placeholder="Tipo" aria-label="Tipo" />
-              <Input value={filters.status} onChange={(e) => applyParam("status", e.target.value)} placeholder="Situação" aria-label="Situação" />
-              <select value={filters.sort} onChange={(e) => applyParam("sort", e.target.value)} className="h-10 rounded-md border border-input bg-background px-3 text-sm" aria-label="Ordenar">
-                <option value="atividade">Atividade recente</option>
-                <option value="atualizacao">Última atualização</option>
-                <option value="data">Data de apresentação</option>
-              </select>
+              <label className="block text-sm font-medium" htmlFor="votacoes-casa">Casa
+                <select id="votacoes-casa" value={filters.house} onChange={(e) => applyParam("house", e.target.value)} className="mt-1 block h-11 w-full rounded-md border border-input bg-background px-3 text-sm">
+                  <option value="">Todas as casas</option>
+                  <option value="camara">Câmara</option>
+                  <option value="senado">Senado</option>
+                </select>
+              </label>
+              <label className="block text-sm font-medium" htmlFor="votacoes-tipo">Tipo
+                <Input id="votacoes-tipo" value={filters.type} onChange={(e) => applyParam("type", e.target.value.toUpperCase())} placeholder="Tipo" className="mt-1" />
+              </label>
+              <label className="block text-sm font-medium" htmlFor="votacoes-situacao">Situação
+                <Input id="votacoes-situacao" value={filters.status} onChange={(e) => applyParam("status", e.target.value)} placeholder="Situação" className="mt-1" />
+              </label>
+              <label className="block text-sm font-medium" htmlFor="votacoes-ordenar">Ordenar
+                <select id="votacoes-ordenar" value={filters.sort} onChange={(e) => applyParam("sort", e.target.value)} className="mt-1 block h-11 w-full rounded-md border border-input bg-background px-3 text-sm">
+                  <option value="atividade">Atividade recente</option>
+                  <option value="atualizacao">Última atualização</option>
+                  <option value="data">Data de apresentação</option>
+                </select>
+              </label>
               <div className="flex items-center justify-end gap-2">
                 <Button variant="outline" onClick={() => listQuery.refetch()} aria-label="Atualizar"><RefreshCw className="h-4 w-4" /></Button>
                 <Button variant="outline" onClick={clearFilters}>Limpar filtros</Button>

@@ -1,5 +1,5 @@
 import { formatDateBR, labelCasa, parseDateBR } from "@/lib/format";
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import Header from "@/components/Header";
 import { TrendingUp, TrendingDown, Minus, Search, Radio, Users, Vote, AlertTriangle, RefreshCw, ExternalLink } from "lucide-react";
@@ -7,7 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { BOOTSTRAP_CACHE_KEYS, readBootstrapCache } from "@/lib/bootstrap-cache";
-import ScandalHomeExplorer from "@/components/ScandalHomeExplorer";
+// Lista 5, Rodada 1 (item 1): explorador pesado (select/sheet/table/tabs do
+// Radix) fora da carga inicial da home; carrega logo em seguida, com espaço
+// reservado para não deslocar o conteúdo abaixo.
+const ScandalHomeExplorer = lazy(() => import("@/components/ScandalHomeExplorer"));
 import type { EconomicIndicator } from "@shared/api";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -202,7 +205,9 @@ export default function Index() {
 
       <main id="main-content" className="pt-24 md:pt-28">
 
-        <ScandalHomeExplorer />
+        <Suspense fallback={<div aria-busy="true" className="min-h-[32rem] border-b border-border/30"><h1 className="sr-only">Entenda os dados. Acompanhe o poder público.</h1></div>}>
+          <ScandalHomeExplorer />
+        </Suspense>
 
         {/* Indicadores Econômicos */}
         <section className="border-b border-border/30 py-12 md:py-16" aria-labelledby="indicadores-heading">

@@ -571,13 +571,13 @@ function DossieDetalhe({ caso }: { caso: Escandalo }) {
                 onChange={e => setChatInput(e.target.value)}
                 onKeyDown={e => e.key === "Enter" && handleChat()}
                 placeholder="Digite sua pergunta..."
-                className="flex-1 rounded-lg border border-border/60 bg-background/60 px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-primary"
+                className="min-h-11 flex-1 rounded-lg border border-border/60 bg-background/60 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                 aria-label="Campo de pergunta sobre o caso"
               />
               <button
                 onClick={handleChat}
                 disabled={!chatInput.trim()}
-                className="rounded-lg bg-primary px-3 py-2 text-xs font-medium text-primary-foreground transition hover:bg-primary/80 disabled:opacity-50"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground transition hover:bg-primary/80 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 aria-label="Enviar pergunta"
               >
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden />
@@ -772,17 +772,17 @@ export default function Escandalos() {
                 ))}
               </div>
               <div className="mb-6 flex flex-wrap items-center gap-3">
-                <label className="text-sm text-muted-foreground">Veículo
-                  <select value={sourceFilter} onChange={(event) => setSourceFilter(event.target.value)} className="ml-2 min-h-11 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+                <label className="text-sm text-muted-foreground" htmlFor="escandalos-veiculo">Veículo
+                  <select id="escandalos-veiculo" value={sourceFilter} onChange={(event) => setSourceFilter(event.target.value)} className="ml-2 min-h-11 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
                     <option value="all">Todos</option>{monitoringSources.map((source) => <option key={source} value={source}>{source}</option>)}
                   </select>
                 </label>
                 <label className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground"><input type="checkbox" className="h-5 w-5" checked={linkedOnly} onChange={(event) => setLinkedOnly(event.target.checked)} /> Só com político relacionado</label>
-                <label className="text-sm text-muted-foreground">Período
-                  <select value={periodFilter} onChange={(event) => setPeriodFilter(event.target.value)} className="ml-2 min-h-11 rounded-lg border border-border bg-background px-3 text-sm text-foreground"><option value="all">Todo o histórico</option><option value="1">Últimas 24 horas</option><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option></select>
+                <label className="text-sm text-muted-foreground" htmlFor="escandalos-periodo">Período
+                  <select id="escandalos-periodo" value={periodFilter} onChange={(event) => setPeriodFilter(event.target.value)} className="ml-2 min-h-11 rounded-lg border border-border bg-background px-3 text-sm text-foreground"><option value="all">Todo o histórico</option><option value="1">Últimas 24 horas</option><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option></select>
                 </label>
-                <label className="text-sm text-muted-foreground">Ordenar
-                  <select value={sortFilter} onChange={(event) => setSortFilter(event.target.value)} className="ml-2 min-h-11 rounded-lg border border-border bg-background px-3 text-sm text-foreground"><option value="newest">Mais recentes</option><option value="oldest">Mais antigas</option><option value="source">Por veículo</option></select>
+                <label className="text-sm text-muted-foreground" htmlFor="escandalos-ordenar">Ordenar
+                  <select id="escandalos-ordenar" value={sortFilter} onChange={(event) => setSortFilter(event.target.value)} className="ml-2 min-h-11 rounded-lg border border-border bg-background px-3 text-sm text-foreground"><option value="newest">Mais recentes</option><option value="oldest">Mais antigas</option><option value="source">Por veículo</option></select>
                 </label>
               </div>
 

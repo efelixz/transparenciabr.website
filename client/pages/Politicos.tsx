@@ -14,7 +14,7 @@ const SOURCES: Record<string, string> = { camara: "Câmara dos Deputados", senad
 function initials(name: string) { return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase(); }
 function Photo({ person }: { person: PoliticianListItem }) {
   const [failed, setFailed] = useState(false);
-  return person.fotoUrl && !failed ? <img src={`/api/politicos/${encodeURIComponent(person.slug)}/foto?v=${encodeURIComponent(person.updatedAt)}`} alt="" loading="lazy" onError={() => setFailed(true)} className="h-20 w-20 shrink-0 rounded-2xl object-cover" /> : <div aria-hidden className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl border border-primary/20 bg-primary/10 text-2xl font-bold text-primary">{initials(person.nome)}</div>;
+  return person.fotoUrl && !failed ? <img src={`/api/politicos/${encodeURIComponent(person.slug)}/foto?v=${encodeURIComponent(person.updatedAt)}`} alt="" width={80} height={80} loading="lazy" decoding="async" onError={() => setFailed(true)} className="h-20 w-20 shrink-0 rounded-2xl object-cover" /> : <div aria-hidden className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl border border-primary/20 bg-primary/10 text-2xl font-bold text-primary">{initials(person.nome)}</div>;
 }
 function date(value: string) { const parsed = new Date(value); return Number.isNaN(parsed.getTime()) ? "não informada" : parsed.toLocaleDateString("pt-BR"); }
 export default function Politicos() {

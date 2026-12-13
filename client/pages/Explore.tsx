@@ -374,14 +374,15 @@ export default function Explore() {
           <div className="mx-auto max-w-7xl px-4 py-5 md:px-6">
             <div className="grid gap-4 xl:grid-cols-[1.25fr_0.75fr]">
               <div className="relative">
-                <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
+                <label htmlFor="explorar-busca" className="mb-1 block text-sm font-medium">Buscar</label>
+                <Search className="pointer-events-none absolute left-4 top-[calc(50%+0.75rem)] h-5 w-5 -translate-y-1/2 text-muted-foreground" />
                 <Input
+                  id="explorar-busca"
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
                   onFocus={() => setAutocompleteOpen(true)}
                   placeholder="Buscar por político, partido, número de matéria, ementa, comissão, cidade, UF ou tema"
                   className="h-12 rounded-2xl pl-12 pr-4 text-base"
-                  aria-label="Buscar na experiência Explorar"
                 />
                 {autocompleteOpen && draft.trim().length >= 2 ? (
                   <div className="absolute left-0 right-0 top-[calc(100%+0.5rem)] z-50 rounded-2xl border border-border/70 bg-popover shadow-2xl">
@@ -410,31 +411,31 @@ export default function Explore() {
               </div>
             </div>
             <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-6">
-              <select value={searchParams.get("entity") || "all"} onChange={(e) => setParam("entity", e.target.value === "all" ? "" : e.target.value)} className="h-11 rounded-xl border border-input bg-background px-3 text-sm" aria-label="Filtrar por tipo">
+              <label className="block text-sm font-medium" htmlFor="explorar-entity">Tipo<select id="explorar-entity" value={searchParams.get("entity") || "all"} onChange={(e) => setParam("entity", e.target.value === "all" ? "" : e.target.value)} className="mt-1 block h-11 w-full rounded-xl border border-input bg-background px-3 text-sm" aria-label="Filtrar por tipo">
                 <option value="all">Tudo</option>
                 {data?.facets.resultTypes.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-              </select>
-              <select value={searchParams.get("house") || ""} onChange={(e) => setParam("house", e.target.value)} className="h-11 rounded-xl border border-input bg-background px-3 text-sm" aria-label="Filtrar por casa">
+              </select></label>
+              <label className="block text-sm font-medium" htmlFor="explorar-house">Casa<select id="explorar-house" value={searchParams.get("house") || ""} onChange={(e) => setParam("house", e.target.value)} className="mt-1 block h-11 w-full rounded-xl border border-input bg-background px-3 text-sm" aria-label="Filtrar por casa">
                 <option value="">Todas as casas</option>
                 {data?.facets.houses.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-              </select>
-              <select value={searchParams.get("party") || ""} onChange={(e) => setParam("party", e.target.value)} className="h-11 rounded-xl border border-input bg-background px-3 text-sm" aria-label="Filtrar por partido">
+              </select></label>
+              <label className="block text-sm font-medium" htmlFor="explorar-party">Partido<select id="explorar-party" value={searchParams.get("party") || ""} onChange={(e) => setParam("party", e.target.value)} className="mt-1 block h-11 w-full rounded-xl border border-input bg-background px-3 text-sm" aria-label="Filtrar por partido">
                 <option value="">Todos os partidos</option>
                 {data?.facets.parties.slice(0, 80).map((p) => <option key={p} value={p}>{p}</option>)}
-              </select>
-              <select value={searchParams.get("state") || ""} onChange={(e) => setParam("state", e.target.value)} className="h-11 rounded-xl border border-input bg-background px-3 text-sm" aria-label="Filtrar por UF">
+              </select></label>
+              <label className="block text-sm font-medium" htmlFor="explorar-state">UF<select id="explorar-state" value={searchParams.get("state") || ""} onChange={(e) => setParam("state", e.target.value)} className="mt-1 block h-11 w-full rounded-xl border border-input bg-background px-3 text-sm" aria-label="Filtrar por UF">
                 <option value="">Todas as UFs</option>
                 {data?.facets.states.map((s) => <option key={s} value={s}>{s}</option>)}
-              </select>
-              <select value={searchParams.get("organ") || ""} onChange={(e) => setParam("organ", e.target.value)} className="h-11 rounded-xl border border-input bg-background px-3 text-sm" aria-label="Filtrar por órgão">
+              </select></label>
+              <label className="block text-sm font-medium" htmlFor="explorar-organ">Órgão<select id="explorar-organ" value={searchParams.get("organ") || ""} onChange={(e) => setParam("organ", e.target.value)} className="mt-1 block h-11 w-full rounded-xl border border-input bg-background px-3 text-sm" aria-label="Filtrar por órgão">
                 <option value="">Todos os órgãos</option>
                 {data?.facets.organs.slice(0, 80).map((o) => <option key={o} value={o}>{o}</option>)}
-              </select>
-              <select value={searchParams.get("sort") || "relevance"} onChange={(e) => setParam("sort", e.target.value)} className="h-11 rounded-xl border border-input bg-background px-3 text-sm" aria-label="Ordenar">
+              </select></label>
+              <label className="block text-sm font-medium" htmlFor="explorar-sort">Ordenar<select id="explorar-sort" value={searchParams.get("sort") || "relevance"} onChange={(e) => setParam("sort", e.target.value)} className="mt-1 block h-11 w-full rounded-xl border border-input bg-background px-3 text-sm" aria-label="Ordenar">
                 <option value="relevance">Relevância</option>
                 <option value="updated">Atualização</option>
                 <option value="activity">Atividade recente</option>
-              </select>
+              </select></label>
             </div>
           </div>
         </section>

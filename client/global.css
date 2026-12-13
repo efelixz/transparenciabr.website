@@ -1,5 +1,12 @@
-/** @import must precede all other statements */
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap");
+/**
+ * Lista 5, Rodada 1 (item 4): a Inter era baixada aqui via @import
+ * (cadeia bloqueante: HTML -> CSS -> CSS da fonte -> woff2), mas nenhum
+ * font-family do app a usava — o texto sempre renderizou na pilha de
+ * sistema do Tailwind. Remover o download mantém o visual idêntico e
+ * elimina o bloqueio. Se o design decidir usar Inter de verdade, o
+ * caminho é <link rel="stylesheet" ...&display=swap> no index.html
+ * (subset latin automático via unicode-range) + font-family no body.
+ */
 
 @tailwind base;
 @tailwind components;
@@ -27,7 +34,7 @@
     --accent: 38 100% 64%;
     --accent-foreground: 232 52% 9%;
     --destructive: 0 78% 62%;
-    --destructive-foreground: 0 0% 100%;
+    --destructive-foreground: 232 52% 9%; /* Lista 5: branco sobre destructive era 3,58:1 (<AA); texto escuro = 5,32:1 e destructive como texto no fundo escuro segue 5,45:1 */
     --border: 231 23% 23%;
     --input: 231 28% 18%;
     --ring: 38 100% 64%;
@@ -90,7 +97,7 @@
 
 /* Comfortable reading and keyboard/touch targets across the application. */
 @layer base {
-  html { font-size: 17px; }
+  html { font-size: 106.25%; } /* Lista 5: mesmo tamanho nominal (17/16), mas respeita a preferência do navegador */
   input, textarea, select { font-size: 1rem; }
 }
 #explorer { scroll-margin-top: 6rem; }

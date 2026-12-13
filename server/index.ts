@@ -71,6 +71,9 @@ import { registerLista4Rodada1Routes } from "./lista4/rodada1";
 import { registerLista4Rodada2Routes } from "./lista4/rodada2";
 import { registerLista4Rodada3Routes } from "./lista4/rodada3/routes";
 import { createLista4Rodada4Router } from "./lista4/rodada4";
+import { requestLogger } from "./lista5/rodada4/logger";
+import { createLista5Rodada4Router } from "./lista5/rodada4/routes";
+import { cacheApiPadrao } from "./lista5/rodada1/cacheHttp";
 import {
   getCacheNamespaceVersionRoute,
   getInfraStatus,
@@ -148,6 +151,8 @@ export function createServer() {
   const app = express();
 
   app.set("trust proxy", 1);
+  // Lista 5 item 19: log JSON em stdout com request-id, sem dado pessoal.
+  app.use(requestLogger());
   app.disable("x-powered-by");
   if (process.env.NODE_ENV === "production") {
     app.use((req, res, next) => {
@@ -204,6 +209,9 @@ export function createServer() {
     }
     next();
   });
+  // Lista 5 Rodada 1 (item 5): API nunca cacheada por engano — padrão
+  // no-store; handler público declara o próprio Cache-Control e sobrescreve.
+  app.use("/api", cacheApiPadrao);
   app.use(express.json({ limit: "100kb" }));
   app.use(express.urlencoded({ extended: false, limit: "100kb" }));
   const authMutationLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: "draft-8", legacyHeaders: false, store: createRateLimitStore("auth") });
@@ -351,6 +359,10 @@ export function createServer() {
   registerLista4Rodada3Routes(app);
   app.use("/api/lista4/rodada4", createLista4Rodada4Router());
 
+  // Lista 5 rodada 4 (operação): relatórios de importação no admin
+  // (item 17); health profundo estende /api/health (item 16).
+  app.use("/api", createLista5Rodada4Router());
+
   // Rotas de scoring de confiabilidade
   registerScoringRoutes(app);
 
@@ -368,9 +380,11 @@ export function createServer() {
   scheduleScoringMaintenance();
   setupPostgresEnrichmentWorker();
 
-  app.use((error: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  app.use((error: any, req: express.Request, res: express.Response, _next: express.NextFunction) => {
     // Não registrar mensagens de provedores externos, URLs assinadas ou credenciais.
-    console.error("[api] request failed", { name: error?.name, code: error?.code, type: error?.type });
+    const fields = { name: error?.name, code: error?.code, type: error?.type };
+    if (req.log) req.log.error("request_failed", fields);
+    else console.error("[api] request failed", fields);
     const status = error?.type === "entity.too.large" ? 413 : error instanceof SyntaxError ? 400 : 500;
     res.status(status).json({ error: status === 500 ? "Erro interno do servidor." : "Requisição inválida." });
   });

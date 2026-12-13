@@ -3,6 +3,7 @@ import { createServer } from "./index";
 import * as express from "express";
 import { closePgPool } from "./postgres/client";
 import { assertRedisReadyForProduction, closeRedisClient } from "./cache/redis";
+import { CACHE_REVALIDAR, opcoesStaticProducao } from "./lista5/rodada1/cacheHttp";
 
 const app = createServer();
 const port = Number(process.env.PORT || 3000);
@@ -11,8 +12,9 @@ const port = Number(process.env.PORT || 3000);
 const __dirname = import.meta.dirname;
 const distPath = path.join(__dirname, "../spa");
 
-// Serve static files
-app.use(express.static(distPath));
+// Serve static files (Lista 5 Rodada 1: asset com hash imutável por 1 ano,
+// HTML/manifest/SW revalidando — ver lista5/rodada1/cacheHttp.ts)
+app.use(express.static(distPath, opcoesStaticProducao()));
 
 // Handle React Router - serve index.html for all non-API routes
 app.get("/{*path}", (req, res) => {
@@ -21,6 +23,7 @@ app.get("/{*path}", (req, res) => {
     return res.status(404).json({ error: "API endpoint not found" });
   }
 
+  res.setHeader("Cache-Control", CACHE_REVALIDAR);
   res.sendFile(path.join(distPath, "index.html"));
 });
 

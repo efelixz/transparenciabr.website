@@ -156,7 +156,7 @@ export default function Header() {
 
         <div className="relative hidden min-w-48 flex-1 2xl:flex 2xl:max-w-xs">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-          <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar no site" aria-label="Buscar no site" className="h-10 w-full rounded-full border border-border bg-secondary/40 pl-9 pr-3 text-sm outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary" />
+          <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar no site" aria-label="Buscar no site" className="h-11 w-full rounded-full border border-border bg-secondary/40 pl-9 pr-3 text-sm outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary" />
           {searchResults.length > 0 && <div className="absolute left-0 right-0 top-12 z-50 rounded-xl border border-border bg-background p-2 shadow-xl">{searchResults.slice(0, 6).map((result) => <Link key={`${result.type}-${result.href}`} to={result.href} onClick={() => { setSearch(""); setSearchResults([]); }} className="flex min-h-11 flex-col justify-center rounded-lg px-3 py-2 hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><span className="text-xs uppercase text-primary">{result.type}</span><span className="mt-1 block text-sm font-medium">{result.title}</span></Link>)}</div>}
         </div>
 
@@ -267,7 +267,7 @@ export default function Header() {
           ) : null}
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="flex h-12 w-12 items-center justify-center rounded-lg p-2 text-muted-foreground hover:bg-secondary hover:text-foreground transition"
+            className="flex h-12 w-12 items-center justify-center rounded-lg p-2 text-muted-foreground hover:bg-secondary hover:text-foreground transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             aria-label={mobileMenuOpen ? "Fechar menu" : "Abrir menu"}
             aria-expanded={mobileMenuOpen}
           >
@@ -281,8 +281,9 @@ export default function Header() {
         <div className="border-t border-border bg-background 2xl:hidden">
           <nav className="flex flex-col gap-1 px-4 py-3" aria-label="Menu móvel">
             <div className="relative mb-2">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-              <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar no site" aria-label="Buscar no site" className="h-11 w-full rounded-xl border border-border bg-secondary/40 pl-9 pr-3 text-base outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary" />
+              <label htmlFor="busca-menu-movel" className="mb-1 block text-sm font-medium">Buscar no site</label>
+              <Search className="pointer-events-none absolute left-3 top-[calc(50%+0.75rem)] h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+              <input id="busca-menu-movel" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar no site" className="h-11 w-full rounded-xl border border-border bg-secondary/40 pl-9 pr-3 text-base outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary" />
               {searchResults.length > 0 && <div className="mt-2 rounded-xl border border-border bg-background p-2">{searchResults.slice(0, 5).map((result) => <Link key={`mobile-${result.type}-${result.href}`} to={result.href} onClick={() => { setSearch(""); setSearchResults([]); setMobileMenuOpen(false); }} className="flex min-h-11 flex-col justify-center rounded-lg px-3 py-2 hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><span className="text-xs uppercase text-primary">{result.type}</span><span className="mt-1 block text-sm font-medium">{result.title}</span></Link>)}</div>}
             </div>
             {navLinks.map((link) => (

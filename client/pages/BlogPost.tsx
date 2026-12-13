@@ -3,6 +3,8 @@ import { Link, useParams } from "react-router-dom";
 import Header from "@/components/Header";
 import { Card } from "@/components/ui/card";
 import { BLOG_CATEGORY_LABELS, type BlogPost as BlogPostType } from "@shared/blog";
+import { artigoBlogJsonLd } from "@shared/seo";
+import { aplicarSeo } from "@/lib/seo";
 
 export default function BlogPost() {
   const { slug } = useParams();
@@ -21,7 +23,13 @@ export default function BlogPost() {
         const data = (await response.json()) as { post: BlogPostType };
         setPost(data.post);
         setState("ok");
-        document.title = `${data.post.title} — Blog TransparênciaBR`;
+        // Meta de artigo + JSON-LD Article com as datas reais do post.
+        aplicarSeo(`/blog/${data.post.slug}`, {
+          titulo: `${data.post.title} — Blog TransparênciaBR`,
+          descricao: data.post.summary,
+          tipoOg: "article",
+          jsonLdExtra: artigoBlogJsonLd(data.post, window.location.origin),
+        });
       })
       .catch(() => setState("error"));
   }, [slug]);
