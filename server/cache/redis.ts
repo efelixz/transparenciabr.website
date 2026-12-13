@@ -103,15 +103,30 @@ export async function getRedisClient(): Promise<RedisClient | null> {
   });
   redisClient = client;
   redisConnectPromise = (async () => {
+    // O cliente Redis tenta reconectar para sempre: sem teto, connect()
+    // nunca rejeita com o Redis fora do ar e o gate de startup trava em
+    // vez de falhar fechado (processo vivo, porta nunca escuta). Teto
+    // explícito: estourou, destrói o cliente e o erro sobe; a próxima
+    // chamada tenta uma conexão nova.
+    const connectTimeoutMs = Math.max(500, Number(process.env.REDIS_CONNECT_TIMEOUT_MS || 5_000) || 5_000);
+    let timer: NodeJS.Timeout | undefined;
     try {
-      await client.connect();
-      await client.ping();
+      await Promise.race([
+        (async () => {
+          await client.connect();
+          await client.ping();
+        })(),
+        new Promise<never>((_resolve, reject) => {
+          timer = setTimeout(() => reject(new Error("Redis connect timeout")), connectTimeoutMs);
+        }),
+      ]);
       return client;
     } catch (error) {
       if (redisClient === client) redisClient = null;
       try { client.destroy(); } catch { /* cliente já fechado */ }
       throw error;
     } finally {
+      if (timer) clearTimeout(timer);
       redisConnectPromise = null;
     }
   })();

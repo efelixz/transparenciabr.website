@@ -61,9 +61,12 @@ async function assertFailClosedWithoutRedis() {
   console.log("[smoke-prod] OK: fail-closed sem Redis confirmado");
 }
 
-async function waitForServer(url, timeoutMs = 10_000) {
+async function waitForServer(url, child, getStderr, timeoutMs = 30_000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
+    if (child.exitCode !== null) {
+      throw new Error(`Servidor encerrou antes de responder (exit ${child.exitCode}). stderr:\n${getStderr()}`);
+    }
     try {
       const res = await fetch(url);
       if (res.status > 0) return;
@@ -72,7 +75,7 @@ async function waitForServer(url, timeoutMs = 10_000) {
     }
     await new Promise((r) => setTimeout(r, 150));
   }
-  throw new Error(`Servidor não respondeu em ${url} dentro de ${timeoutMs}ms`);
+  throw new Error(`Servidor não respondeu em ${url} dentro de ${timeoutMs}ms. stderr:\n${getStderr()}`);
 }
 
 async function runLiveProdChecks() {
@@ -90,6 +93,10 @@ async function runLiveProdChecks() {
       DATABASE_URL: "postgres://user:pass@127.0.0.1:1/testdb",
       CPF_HASH_SECRET: secret,
       CORS_ORIGINS: "https://app.exemplo.herokuapp.com",
+      // O redirect http->https só usa host da allowlist (anti open
+      // redirect): o host local do smoke entra explicitamente, como o
+      // domínio real entra em produção via SITE_URL/CORS_ORIGINS.
+      TRUSTED_HOSTS: "127.0.0.1",
       ECONOMY_WORKER_ENABLED: "false",
       ENRICHMENT_WORKER_ENABLED: "false",
       OPENSEARCH_ENABLED: "false",
@@ -106,7 +113,7 @@ async function runLiveProdChecks() {
   });
 
   try {
-    await waitForServer(`${baseUrl}/api/ping`);
+    await waitForServer(`${baseUrl}/api/ping`, child, () => stderr);
 
     // 1. /api/ping + headers Helmet/CSP + ausência de X-Powered-By
     const ping = await fetch(`${baseUrl}/api/ping`, {
