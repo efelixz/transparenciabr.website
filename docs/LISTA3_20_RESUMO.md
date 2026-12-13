@@ -67,9 +67,24 @@ MP4 do vídeo curto; store Postgres + revisor + storage de fotos da
 zeladoria; ampliar allowlist de domínios oficiais (`.edu.br`, prefeituras
 fora de `.gov.br`) só com revisão explícita.
 
-## Decisões de Jefferson
-Revisor de zeladoria e de conteúdo aprovado que alimenta
-newsletter/podcast/vídeo; provedor de envio de newsletter e de TTS;
-cidades prioritárias para obras/coleta/ar; e aprovar commit → push →
-deploy pela via combinada, com os segredos do Coolify/GitHub cadastrados
-direto por ele.
+## Decisões registradas (2026-12-13)
+
+Jefferson delegou a escolha ("você escolhe o que é melhor"). Fica assim:
+
+- **Revisor único inicial: Jefferson** — zeladoria, blog e o conteúdo
+  aprovado que alimenta newsletter, podcast e vídeo passam pela mesma
+  aprovação registrada. Segundo revisor entra depois, sem mudar o gate.
+- **Newsletter: sem provedor por enquanto.** A fila local já existe;
+  provedor de envio só depois do deploy e de existir lista real com
+  opt-in, para não pagar nem coletar e-mail antes da hora. Quando
+  entrar, será provedor com descadastro e reputação própria, chave
+  cadastrada por Jefferson direto no ambiente.
+- **Podcast: TTS genérico configurável**, nunca imitação de voz real;
+  sem provedor configurado, sai o roteiro e o RSS sem áudio, com a
+  lacuna nomeada.
+- **Cidades prioritárias: São Paulo primeiro** (piloto já existente de
+  transporte, combustível e contratos), depois as capitais por ordem de
+  população conforme as fontes oficiais de cada uma responderem.
+- Commit local feito (blog + lista 3); push e deploy pela via combinada
+  do pacote pelo PC de Jefferson, com os segredos do Coolify/GitHub
+  cadastrados direto por ele.
