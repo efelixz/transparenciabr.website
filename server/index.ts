@@ -72,6 +72,10 @@ import { registerLista4Rodada1Routes } from "./lista4/rodada1";
 import { registerLista4Rodada2Routes } from "./lista4/rodada2";
 import { registerLista4Rodada3Routes } from "./lista4/rodada3/routes";
 import { createLista4Rodada4Router } from "./lista4/rodada4";
+import { registerLista50Rodada2Routes } from "./lista50/rodada2";
+import { registerLista50Rodada3Routes } from "./lista50/rodada3/rotas";
+import { registerLista50Rodada4Routes } from "./lista50/rodada4/routes";
+import { createLista50Rodada5Router } from "./lista50/rodada5";
 import { requestLogger } from "./lista5/rodada4/logger";
 import { createLista5Rodada4Router } from "./lista5/rodada4/routes";
 import { cacheApiPadrao } from "./lista5/rodada1/cacheHttp";
@@ -449,6 +453,13 @@ export function createServer() {
   // Lista 5 rodada 4 (operação): relatórios de importação no admin
   // (item 17); health profundo estende /api/health (item 16).
   app.use("/api", createLista5Rodada4Router());
+
+  // Lista 50 (rodadas 2-5): leituras com lacuna honesta sem loaders;
+  // fila de revisão gated; nenhum envio externo; gate editorial intacto.
+  registerLista50Rodada2Routes(app);
+  registerLista50Rodada3Routes(app);
+  registerLista50Rodada4Routes(app, { requireAdmin });
+  app.use("/api/lista50/rodada5", createLista50Rodada5Router());
 
   // Rotas de scoring de confiabilidade
   registerScoringRoutes(app);
