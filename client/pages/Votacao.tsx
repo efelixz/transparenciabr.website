@@ -14,6 +14,7 @@ import type { LegislativeMatterDetail } from "@shared/api";
 import { EngagementPanel } from "@/components/EngagementPanel";
 import ComoIssoTeAfeta from "@/components/ComoIssoTeAfeta";
 import { impactoAjusteFiscal } from "@/lib/ajusteFiscal2026";
+import { impactoPautasDez2026 } from "@/lib/pautasDez2026";
 import { seoDetalheVotacao } from "@shared/seo";
 import { aplicarSeo } from "@/lib/seo";
 
@@ -220,7 +221,7 @@ export default function Votacao() {
                 </Card>
 
                 {(() => {
-                  const impacto = impactoAjusteFiscal(item);
+                  const impacto = impactoAjusteFiscal(item) ?? impactoPautasDez2026(item);
                   return impacto ? <ComoIssoTeAfeta data={impacto} /> : null;
                 })()}
 
