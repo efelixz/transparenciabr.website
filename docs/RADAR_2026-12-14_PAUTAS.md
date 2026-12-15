@@ -1,5 +1,12 @@
 # Radar 14/12/2026 — pautas legislativas da semana (fichas honestas)
 
+> **SUPERADO em 15/12/2026** — ver `docs/RADAR_2026-12-15_ATUALIZACAO.md`.
+> A sessão conjunta de terça-feira, 15/12, às 10h foi adiada para
+> quinta-feira, 17/12/2026, às 12h, e a pauta de vetos passou de 34 para
+> 36 (30 parciais + 6 totais). As contagens e horários abaixo ficam apenas
+> como histórico da conferência de 14/12; as fichas visíveis já refletem
+> a atualização de 15/12.
+
 Conferência em 14/12/2026 (segunda-feira). Regra aplicada: fato só com fonte
 primária oficial aberta e conferida; reprodução de texto de agência oficial
 em veículo de imprensa é indício forte, mas fica rotulada como

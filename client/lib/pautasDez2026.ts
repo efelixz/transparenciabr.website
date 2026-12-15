@@ -1,18 +1,25 @@
 import type { ComoIssoTeAfetaData } from "@/components/ComoIssoTeAfeta";
 
 /**
- * Fichas de pauta do radar de 14/12/2026: LDO 2027 (PLN 2/2026), LOA 2027
- * (PLN 24/2026), vetos presidenciais na pauta de 15/12 e PEC da maioridade
- * penal. Nenhuma votação de plenário tinha ocorrido na conferência:
- * nenhum placar é exibido antes da votação, e número sem confirmação na
- * página primária oficial fica nomeado como "a verificar" nas incertezas.
- * Detalhes, fontes e checklist pós-votação em docs/RADAR_2026-12-14_PAUTAS.md.
+ * Fichas de pauta do radar de 14/12/2026, atualizadas em 15/12/2026: LDO 2027
+ * (PLN 2/2026), LOA 2027 (PLN 24/2026), vetos presidenciais e PEC da maioridade
+ * penal. A sessão conjunta prevista para terça-feira, 15/12/2026, às 10h, foi
+ * adiada para quinta-feira, 17/12/2026, às 12h (agenda oficial do Congresso
+ * Nacional conferida em 15/12/2026). Nenhuma votação de plenário tinha
+ * ocorrido na conferência: nenhum placar é exibido antes da votação, e número
+ * sem confirmação na página primária oficial fica nomeado como "a verificar"
+ * nas incertezas. Detalhes, fontes e checklist pós-votação em
+ * docs/RADAR_2026-12-15_ATUALIZACAO.md (histórico em RADAR_2026-12-14_PAUTAS.md).
  */
 const REPRO_AGENCIA = {
   name: "Agência Câmara / Agência Senado (texto reproduzido em veículos consultados em 14/12/2026; página primária oficial a verificar)",
   date: "08–12/12/2026",
 };
 const DADOS_ABERTOS = { name: "Dados Abertos da Câmara e do Senado (placar nominal só após a votação)" };
+const AGENDA_OFICIAL = {
+  name: "Agenda oficial do Congresso Nacional (congressonacional.leg.br, sessão conjunta de 17/12/2026 conferida em 15/12/2026)",
+  date: "15/12/2026",
+};
 
 export type PautaDez2026 = {
   codigo: string;
@@ -24,27 +31,30 @@ export type PautaDez2026 = {
   lacunas: string[];
 };
 
-/** Vetos na pauta da sessão conjunta de terça-feira 15/12/2026 (a verificar na pauta primária). */
-export const PAUTA_VETOS_15_12_2026 = {
-  totalAnunciado: 34,
-  parciais: 29,
-  totais: 5,
+/** Vetos na pauta da sessão conjunta adiada para quinta-feira 17/12/2026, 12h. */
+export const PAUTA_VETOS_17_12_2026 = {
+  totalAnunciado: 36,
+  parciais: 30,
+  totais: 6,
   destaquesParciais: ["VET 14/2023 (Lei Geral do Esporte)", "VET 32/2025 (Estatuto Digital da Criança e do Adolescente)", "VET 30/2026 (marco legal do transporte público coletivo urbano)"],
   destaquesTotais: ["VET 24/2024 (uso do vale-cultura em atividades esportivas)", "VET 1/2026 (idades máximas para ingresso nas polícias militares e corpos de bombeiros)"],
   confirmacaoPrimaria: "pendente" as const,
-  lacuna: "Lista completa e ordem de votação a verificar na pauta oficial da sessão conjunta (Senado/Câmara) antes de qualquer exibição item a item.",
+  lacuna: "A agenda oficial de 17/12/2026 foi conferida em 15/12/2026 e lista os vetos por número; a classificação parciais/totais (30+6) e a ordem efetiva de deliberação seguem a verificar item a item antes de qualquer exibição detalhada.",
 };
+
+/** @deprecated Nome da pauta anterior (15/12). Mantido só para compatibilidade de import; usar PAUTA_VETOS_17_12_2026. */
+export const PAUTA_VETOS_15_12_2026 = PAUTA_VETOS_17_12_2026;
 
 export const PAUTAS_DEZ_2026: PautaDez2026[] = [
   {
     codigo: "PLN 2/2026",
     titulo: "LDO 2027 — Lei de Diretrizes Orçamentárias",
     status: "Aguardando votação em sessão conjunta do Congresso",
-    sessaoPrevista: "Terça-feira, 15/12/2026, às 10h (previsto; pode mudar)",
+    sessaoPrevista: "Quinta-feira, 17/12/2026, às 12h (sessão conjunta adiada de terça-feira, 15/12/2026, 10h; agenda oficial conferida em 15/12/2026)",
     relator: "Senador Eduardo Gomes (PL-TO) na CMO — a verificar na fonte primária",
     confirmacaoPrimaria: "pendente",
     lacunas: [
-      "Página primária da Agência Câmara/Senado com a pauta da sessão de 15/12 não foi localizada nesta conferência (14/12/2026): horário, ordem dos itens e destaques a verificar.",
+      "Agenda oficial do Congresso Nacional conferida em 15/12/2026 confirma a sessão conjunta de 17/12/2026, às 12h, com o PLN 2/2026 na pauta; ordem dos itens e destaques seguem a verificar na sessão.",
       "Números da meta (superávit, tolerância, estatais, limite de despesas) vêm de reproduções do texto das agências: conferir no relatório final do PLN 2/2026 antes de tratar como fato.",
       "Placar nominal só existe depois da votação: conferir nos Dados Abertos das duas Casas (contagem separada Câmara/Senado).",
     ],
@@ -53,12 +63,12 @@ export const PAUTAS_DEZ_2026: PautaDez2026[] = [
     codigo: "PLN 24/2026",
     titulo: "LOA 2027 — Lei Orçamentária Anual (Orçamento da União)",
     status: "Aguardando relatório-geral na CMO e votação em sessão conjunta",
-    sessaoPrevista: "Relatório-geral na CMO em 16/12/2026 e plenário em 17/12/2026 (previsto no calendário da CMO; a verificar)",
+    sessaoPrevista: "Relatório-geral na CMO em 16/12/2026 (a verificar) e plenário na sessão conjunta de 17/12/2026, às 12h (agenda oficial conferida em 15/12/2026)",
     relator: "Senador Eduardo Braga (MDB-AM), relator-geral — a verificar na fonte primária",
     confirmacaoPrimaria: "pendente",
     lacunas: [
       "Valores de receita e despesa da LOA 2027 não confirmados em fonte primária nesta conferência: nenhum total é exibido antes do relatório-geral publicado.",
-      "Data de 16/12 (CMO) e 17/12 (plenário) é previsão de calendário reproduzida pela imprensa: conferir no calendário oficial da CMO.",
+      "Relatório-geral de 16/12 (CMO) segue a verificar no calendário/texto oficial da CMO; a sessão conjunta de 17/12, às 12h, com o PLN 24/2026 consta da agenda oficial do Congresso Nacional conferida em 15/12/2026.",
       "Placar nominal só após a votação, nos Dados Abertos das duas Casas.",
     ],
   },
@@ -79,12 +89,17 @@ export const PAUTAS_DEZ_2026: PautaDez2026[] = [
 export function impactoLdo2027(): ComoIssoTeAfetaData {
   return {
     completeness: "parcial",
-    status: "PLN 2/2026 — aguardando votação em sessão conjunta (prevista para terça-feira, 15/12/2026, 10h)",
+    status: "PLN 2/2026 — aguardando votação em sessão conjunta adiada para quinta-feira, 17/12/2026, às 12h",
     confidence: "baixa",
     oQueAconteceu: [
       {
-        text: "Segundo reprodução do texto da Agência Câmara consultada em 14/12/2026, o relatório final da LDO 2027 (PLN 2/2026), relatado na CMO pelo senador Eduardo Gomes (PL-TO), foi aprovado na comissão em 09/12/2026 e seguiu para o Plenário do Congresso. A página primária oficial não foi conferida nesta rodada — ver incertezas.",
+        text: "Segundo reprodução do texto da Agência Câmara consultada em 14/12/2026, o relatório final da LDO 2027 (PLN 2/2026), relatado na CMO pelo senador Eduardo Gomes (PL-TO), foi aprovado na comissão em 09/12/2026 e seguiu para o Plenário do Congresso. Em 15/12/2026, a agenda oficial do Congresso Nacional passou a listar a sessão conjunta para quinta-feira, 17/12/2026, às 12h, com o PLN 2/2026 na pauta — a sessão prevista para terça-feira, 15/12/2026, às 10h, foi adiada.",
         source: REPRO_AGENCIA,
+      },
+      {
+        text: "A agenda oficial do Congresso Nacional conferida em 15/12/2026 lista a sessão conjunta de 17/12/2026, às 12h, no Plenário da Câmara dos Deputados, destinada à deliberação dos vetos e dos PLNs nºs 2 (PLDO 2027) e 24 (PLOA 2027), entre outros itens. Isso confirma pauta e horário; não é placar nem aprovação.",
+        evidence: "fato",
+        source: AGENDA_OFICIAL,
       },
       {
         text: "A LDO fixa as regras e a meta fiscal para elaborar o Orçamento de 2027. Nas reproduções consultadas, a meta é superávit primário de R$ 73,22 bilhões (0,5% do PIB), com tolerância de R$ 36,61 bilhões, déficit primário de R$ 7,56 bilhões para as estatais federais e limite de despesas primárias de R$ 2,56 trilhões — números a verificar no relatório final antes de serem tratados como fato.",
@@ -100,24 +115,24 @@ export function impactoLdo2027(): ComoIssoTeAfetaData {
     ],
     fiscalizar: [
       {
-        text: "Confira a pauta oficial da sessão de 15/12, o relatório final do PLN 2/2026 na CMO e, depois da votação, o placar nominal de cada Casa. Se houver mudança de mérito entre as Casas, a matéria volta para a outra Casa deliberar.",
+        text: "Confira a pauta oficial da sessão conjunta de 17/12/2026, o relatório final do PLN 2/2026 na CMO e, depois da votação, o placar nominal de cada Casa. Se houver mudança de mérito entre as Casas, a matéria volta para a outra Casa deliberar.",
         evidence: "fato",
         source: DADOS_ABERTOS,
       },
     ],
     incertezas: PAUTAS_DEZ_2026[0].lacunas,
-    sources: [REPRO_AGENCIA, DADOS_ABERTOS],
+    sources: [REPRO_AGENCIA, AGENDA_OFICIAL, DADOS_ABERTOS],
   };
 }
 
 export function impactoLoa2027(): ComoIssoTeAfetaData {
   return {
     completeness: "parcial",
-    status: "PLN 24/2026 — aguardando relatório-geral na CMO (previsto para 16/12/2026) e plenário (previsto para 17/12/2026)",
+    status: "PLN 24/2026 — aguardando relatório-geral na CMO (previsto para 16/12/2026) e plenário na sessão conjunta de 17/12/2026, às 12h",
     confidence: "baixa",
     oQueAconteceu: [
       {
-        text: "Segundo reproduções consultadas em 14/12/2026, o relator-geral do Orçamento de 2027 é o senador Eduardo Braga (MDB-AM) e o calendário da CMO prevê o relatório-geral em 16/12/2026 e a votação em sessão conjunta em 17/12/2026. Nada disso foi confirmado na página primária nesta conferência.",
+        text: "Segundo reproduções consultadas em 14/12/2026, o relator-geral do Orçamento de 2027 é o senador Eduardo Braga (MDB-AM) e o calendário da CMO prevê o relatório-geral em 16/12/2026. A agenda oficial do Congresso Nacional conferida em 15/12/2026 lista o PLN 24/2026 (PLOA 2027) na sessão conjunta de quinta-feira, 17/12/2026, às 12h. O relatório-geral e seus valores seguem a verificar no texto oficial da CMO.",
         source: REPRO_AGENCIA,
       },
       {
@@ -141,7 +156,7 @@ export function impactoLoa2027(): ComoIssoTeAfetaData {
       },
     ],
     incertezas: PAUTAS_DEZ_2026[1].lacunas,
-    sources: [REPRO_AGENCIA, DADOS_ABERTOS],
+    sources: [REPRO_AGENCIA, AGENDA_OFICIAL, DADOS_ABERTOS],
   };
 }
 
