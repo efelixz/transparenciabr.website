@@ -125,18 +125,19 @@ export default function Configuracoes() {
         ) : null}
 
         <div className="grid grid-cols-1 gap-6">
-          <Card className="p-6">
+          <Card className="p-4 sm:p-6">
             <h2 className="text-lg font-semibold">Notificações</h2>
             <p className="mb-5 text-sm text-muted-foreground">Defina como deseja receber atualizações da plataforma.</p>
 
             <div className="space-y-5">
               <div className="flex items-center justify-between gap-4">
-                <div>
+                <div className="min-w-0">
                   <Label htmlFor="cfg-email">Alertas por e-mail</Label>
                   <p className="text-xs text-muted-foreground">Avisos sobre novas votações e movimentações de políticos monitorados.</p>
                 </div>
                 <Switch
                   id="cfg-email"
+                  className="shrink-0"
                   disabled={saving}
                   checked={settings.emailAlerts}
                   onCheckedChange={(checked) => void updateSetting("emailAlerts", checked)}
@@ -144,12 +145,13 @@ export default function Configuracoes() {
               </div>
 
               <div className="flex items-center justify-between gap-4">
-                <div>
+                <div className="min-w-0">
                   <Label htmlFor="cfg-push">Notificações push</Label>
                   <p className="text-xs text-muted-foreground">Notificações diretas no navegador em tempo quase real.</p>
                 </div>
                 <Switch
                   id="cfg-push"
+                  className="shrink-0"
                   disabled={saving}
                   checked={settings.pushAlerts}
                   onCheckedChange={(checked) => void updateSetting("pushAlerts", checked)}
@@ -157,12 +159,13 @@ export default function Configuracoes() {
               </div>
 
               <div className="flex items-center justify-between gap-4">
-                <div>
+                <div className="min-w-0">
                   <Label htmlFor="cfg-weekly">Resumo semanal</Label>
                   <p className="text-xs text-muted-foreground">Receba uma síntese semanal com destaques e indicadores.</p>
                 </div>
                 <Switch
                   id="cfg-weekly"
+                  className="shrink-0"
                   disabled={saving}
                   checked={settings.weeklySummary}
                   onCheckedChange={(checked) => void updateSetting("weeklySummary", checked)}
@@ -171,18 +174,19 @@ export default function Configuracoes() {
             </div>
           </Card>
 
-          <Card className="p-6">
+          <Card className="p-4 sm:p-6">
             <h2 className="text-lg font-semibold">Privacidade e Experiência</h2>
             <p className="mb-5 text-sm text-muted-foreground">Controle de exposição de dados e comportamento da interface.</p>
 
             <div className="space-y-5">
               <div className="flex items-center justify-between gap-4">
-                <div>
+                <div className="min-w-0">
                   <Label htmlFor="cfg-privacy">Perfil público</Label>
                   <p className="text-xs text-muted-foreground">Permite que seu nome e preferências públicas apareçam em rankings comunitários.</p>
                 </div>
                 <Switch
                   id="cfg-privacy"
+                  className="shrink-0"
                   disabled={saving}
                   checked={settings.privacyProfilePublic}
                   onCheckedChange={(checked) => void updateSetting("privacyProfilePublic", checked)}
@@ -190,12 +194,13 @@ export default function Configuracoes() {
               </div>
 
               <div className="flex items-center justify-between gap-4">
-                <div>
+                <div className="min-w-0">
                   <Label htmlFor="cfg-autoplay">Reprodução automática de mídia</Label>
                   <p className="text-xs text-muted-foreground">Ativa vídeos e prévias automáticas em cards de conteúdo.</p>
                 </div>
                 <Switch
                   id="cfg-autoplay"
+                  className="shrink-0"
                   disabled={saving}
                   checked={settings.autoPlayMedia}
                   onCheckedChange={(checked) => void updateSetting("autoPlayMedia", checked)}
@@ -204,7 +209,7 @@ export default function Configuracoes() {
             </div>
           </Card>
 
-          <Card className="p-6">
+          <Card className="p-4 sm:p-6">
             <h2 className="text-lg font-semibold">Sessão e Segurança</h2>
             <p className="mb-5 text-sm text-muted-foreground">Ações rápidas de gerenciamento da sua conta.</p>
 

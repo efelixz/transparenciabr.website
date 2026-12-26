@@ -1,5 +1,5 @@
 import { safeImageSrc } from "@shared/safe-url";
-import { LayoutDashboard, LogOut, Menu, Search, Settings, Shield, User, X } from "lucide-react";
+import { ChevronDown, LayoutDashboard, LogOut, Menu, Search, Settings, Shield, User, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -132,6 +132,10 @@ export default function Header() {
   };
 
   useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
     if (!mobileMenuOpen) return;
     const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") setMobileMenuOpen(false); };
     window.addEventListener("keydown", onKey);
@@ -152,7 +156,7 @@ export default function Header() {
 
   return (
     <header className="fixed inset-x-0 top-0 z-50 border-b border-border/60 bg-background/85 backdrop-blur-xl" role="banner">
-      <div className="mx-auto flex h-20 max-w-[1440px] items-center gap-4 px-4 md:px-6">
+      <div className="mx-auto flex h-20 max-w-[1440px] items-center justify-between gap-3 px-4 md:gap-4 md:px-6">
 
         {/* Logo */}
         <Link to="/" aria-label="TransparênciaBR — Página inicial" className="flex min-h-11 flex-shrink-0 items-center gap-2 rounded-md px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
@@ -162,7 +166,7 @@ export default function Header() {
           </span>
         </Link>
 
-        <div className="relative hidden min-w-0 flex-1 md:flex md:max-w-56 xl:max-w-xs">
+        <div className="relative hidden min-w-0 flex-1 md:flex md:max-w-sm xl:max-w-xs">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
           <input value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") { setSearch(""); setSearchResults([]); setSearchState("idle"); } }} placeholder="Buscar no site" aria-label="Buscar no site" aria-expanded={search.trim().length >= 2 && searchState !== "idle"} className="h-11 w-full rounded-full border border-border bg-secondary/40 pl-9 pr-3 text-sm outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary" />
           {searchResults.length > 0 && <div className="absolute left-0 right-0 top-12 z-50 rounded-xl border border-border bg-background p-2 shadow-xl">{searchResults.slice(0, 6).map((result) => <Link key={`${result.type}-${result.href}`} to={result.href} onClick={() => { setSearch(""); setSearchResults([]); }} className="flex min-h-11 flex-col justify-center rounded-lg px-3 py-2 hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><span className="text-xs uppercase text-primary">{result.type}</span><span className="mt-1 block text-sm font-medium">{result.title}</span></Link>)}</div>}
@@ -199,10 +203,28 @@ export default function Header() {
           >
             Dossiês
           </Link>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                className="inline-flex min-h-11 items-center gap-1 rounded-full px-3 py-2 text-sm font-medium text-muted-foreground transition hover:bg-secondary hover:text-foreground whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary 2xl:hidden"
+                aria-label="Mais seções"
+              >
+                Mais <ChevronDown className="h-3.5 w-3.5" aria-hidden />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-48">
+              {navLinks.filter((l) => !NAV_PRIORITARIA.has(l.to)).map((link) => (
+                <DropdownMenuItem key={`more-${link.to}`} onSelect={() => navigate(link.to)}>
+                  {link.label}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </nav>
 
         {/* Desktop CTA */}
-        <div className="hidden md:flex items-center gap-3 flex-shrink-0">
+        <div className="hidden md:ml-auto md:flex xl:ml-0 items-center gap-3 flex-shrink-0">
           {authUser ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -245,7 +267,7 @@ export default function Header() {
         </div>
 
         {/* Mobile: Conta + Hamburger */}
-        <div className="flex items-center justify-end gap-2 2xl:hidden">
+        <div className="ml-auto flex items-center justify-end gap-2 md:ml-0 xl:hidden">
           {authUser ? (
             <span className="md:hidden"><DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -292,12 +314,14 @@ export default function Header() {
 
       {/* Mobile Menu */}
       {mobileMenuOpen && (
-        <div className="border-t border-border bg-background 2xl:hidden">
-          <nav className="flex flex-col gap-1 px-4 py-3" aria-label="Menu móvel">
-            <div className="relative mb-2">
+        <div className="max-h-[calc(100dvh-5rem)] overflow-y-auto overscroll-contain border-t border-border bg-background xl:hidden">
+          <nav className="flex flex-col gap-1 px-4 py-3 pb-6" aria-label="Menu móvel">
+            <div className="mb-2">
               <label htmlFor="busca-menu-movel" className="mb-1 block text-sm font-medium">Buscar no site</label>
-              <Search className="pointer-events-none absolute left-3 top-[calc(50%+0.75rem)] h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-              <input id="busca-menu-movel" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar no site" className="h-11 w-full rounded-xl border border-border bg-secondary/40 pl-9 pr-3 text-base outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary" />
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+                <input id="busca-menu-movel" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar no site" className="h-11 w-full rounded-xl border border-border bg-secondary/40 pl-9 pr-3 text-base outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary" />
+              </div>
               {searchResults.length > 0 && <div className="mt-2 rounded-xl border border-border bg-background p-2">{searchResults.slice(0, 5).map((result) => <Link key={`mobile-${result.type}-${result.href}`} to={result.href} onClick={() => { setSearch(""); setSearchResults([]); setMobileMenuOpen(false); }} className="flex min-h-11 flex-col justify-center rounded-lg px-3 py-2 hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><span className="text-xs uppercase text-primary">{result.type}</span><span className="mt-1 block text-sm font-medium">{result.title}</span></Link>)}</div>}
               {search.trim().length >= 2 && searchResults.length === 0 && searchState !== "idle" && (
                 <p role={searchState === "erro" ? "alert" : "status"} className="mt-2 rounded-xl border border-border bg-background p-3 text-sm text-muted-foreground">

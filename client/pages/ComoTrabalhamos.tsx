@@ -14,15 +14,15 @@ export default function ComoTrabalhamos() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <Header />
-      <main id="main-content" className="mx-auto max-w-3xl px-4 pb-16 pt-28 md:px-6">
-        <h1 className="text-3xl font-bold md:text-4xl">Como trabalhamos</h1>
+      <main id="main-content" className="mx-auto max-w-3xl px-4 pb-16 pt-24 md:px-6 md:pt-28">
+        <h1 className="text-2xl font-bold sm:text-3xl md:text-4xl">Como trabalhamos</h1>
         <p className="mt-4 leading-7 text-muted-foreground">
           O TransparênciaBR reúne dados públicos para você acompanhar quem decide, como vota e
           quanto custa. Esta página explica, sem juridiquês, de onde os dados vêm, o que cada
           rótulo significa e o que fazemos quando algo está errado ou faltando.
         </p>
 
-        <Card className="mt-8 border-border/60 p-6">
+        <Card className="mt-8 border-border/60 p-4 sm:p-6">
           <h2 className="text-xl font-semibold">Fontes: fato oficial separado de notícia</h2>
           <ul className="mt-3 list-disc space-y-2 pl-5 leading-7 text-muted-foreground">
             <li>
@@ -41,7 +41,7 @@ export default function ComoTrabalhamos() {
               aparece quando a coleta respondeu e o resultado é zero de verdade. Campo vazio
               significa “ainda não coletado”, “a fonte não publica” ou “integração não
               publicada” — a{" "}
-              <Link to="/cobertura" className="inline-flex min-h-11 items-center text-primary underline">
+              <Link to="/cobertura" className="py-1 text-primary underline underline-offset-4">
                 página de cobertura
               </Link>{" "}
               mostra o estado de cada módulo.
@@ -80,7 +80,7 @@ export default function ComoTrabalhamos() {
           <h2 className="mt-6 text-xl font-semibold">Correções</h2>
           <p className="mt-3 leading-7 text-muted-foreground">
             Encontrou dado errado, desatualizado ou sem fonte? A página de{" "}
-            <Link to="/correcao" className="inline-flex min-h-11 items-center text-primary underline">
+            <Link to="/correcao" className="py-1 text-primary underline underline-offset-4">
               correção e contestação
             </Link>{" "}
             explica o que enviar (link da página, o que está incorreto e o documento ou fonte
@@ -92,11 +92,11 @@ export default function ComoTrabalhamos() {
           <h2 className="mt-6 text-xl font-semibold">Contato</h2>
           <p className="mt-3 leading-7 text-muted-foreground">
             O canal de contato publicado é o e-mail que consta nos{" "}
-            <Link to="/termos" className="inline-flex min-h-11 items-center text-primary underline">
+            <Link to="/termos" className="py-1 text-primary underline underline-offset-4">
               Termos de uso
             </Link>
             ; para dados pessoais, vale o canal da{" "}
-            <Link to="/privacidade" className="inline-flex min-h-11 items-center text-primary underline">
+            <Link to="/privacidade" className="py-1 text-primary underline underline-offset-4">
               Política de Privacidade
             </Link>
             . Lacuna nomeada: não publicamos telefone nem endereço postal porque esses canais não
@@ -108,7 +108,7 @@ export default function ComoTrabalhamos() {
           <h2 id="faq-titulo" className="text-2xl font-bold">Perguntas frequentes</h2>
           <div className="mt-4 space-y-4">
             {COMO_TRABALHAMOS_FAQ.map((item) => (
-              <Card key={item.pergunta} className="border-border/60 p-6">
+              <Card key={item.pergunta} className="border-border/60 p-4 sm:p-6">
                 <h3 className="text-lg font-semibold">{item.pergunta}</h3>
                 <p className="mt-2 leading-7 text-muted-foreground">{item.resposta}</p>
               </Card>

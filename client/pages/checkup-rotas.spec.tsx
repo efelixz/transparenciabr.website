@@ -32,7 +32,7 @@ import Termos from "./Termos";
 import Privacidade from "./Privacidade";
 import Correcao from "./Correcao";
 import NotFound from "./NotFound";
-import JovemCidadao from "@/components/lista2/rodada4/JovemCidadao";
+import JovemCidadao from "@/components/lista2/rodada4/JovemCidadao.tsx";
 
 vi.mock("@/components/Header", () => ({ default: () => null }));
 

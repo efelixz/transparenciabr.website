@@ -50,5 +50,5 @@ export function PremissasLimitacoes({ premissas, limitacoes }: { premissas: stri
     </div>
   );
 }
-export const campoCls = "w-full rounded-md border bg-background px-3 py-2 text-sm";
-export const botaoCls = "rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground";
+export const campoCls = "mt-1 min-h-11 w-full rounded-md border bg-background px-3 py-2 text-base sm:text-sm";
+export const botaoCls = "min-h-11 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground sm:col-span-2 sm:w-fit";

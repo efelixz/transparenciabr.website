@@ -66,9 +66,9 @@ export default function BlogPost() {
                 ? ` · Publicado em ${new Date(post.publishedAt).toLocaleDateString("pt-BR")}`
                 : ""}
             </p>
-            <h1 className="mt-2 text-3xl font-bold md:text-4xl">{post.title}</h1>
+            <h1 className="mt-2 break-words text-2xl font-bold sm:text-3xl md:text-4xl">{post.title}</h1>
 
-            <Card className="mt-6 border-border/60 p-6">
+            <Card className="mt-6 border-border/60 p-4 sm:p-6">
               <h2 className="text-lg font-semibold">Resumo automático</h2>
               <p className="mt-2 leading-7 text-muted-foreground">{post.summary}</p>
               <p className="mt-2 text-sm text-muted-foreground">
@@ -117,19 +117,19 @@ export default function BlogPost() {
             )}
 
             {post.divergence && (
-              <Card className="mt-8 border-border/60 p-6">
+              <Card className="mt-8 border-border/60 p-4 sm:p-6">
                 <h2 className="text-lg font-semibold">Divergência entre fontes</h2>
                 <p className="mt-2 leading-7 text-muted-foreground">{post.divergence}</p>
               </Card>
             )}
             {post.counterpoint && (
-              <Card className="mt-8 border-border/60 p-6">
+              <Card className="mt-8 border-border/60 p-4 sm:p-6">
                 <h2 className="text-lg font-semibold">Contraditório</h2>
                 <p className="mt-2 leading-7 text-muted-foreground">{post.counterpoint}</p>
               </Card>
             )}
             {post.howItAffectsYou && (
-              <Card className="mt-8 border-border/60 p-6">
+              <Card className="mt-8 border-border/60 p-4 sm:p-6">
                 <h2 className="text-lg font-semibold">Como isso te afeta?</h2>
                 <p className="mt-2 leading-7 text-muted-foreground">{post.howItAffectsYou}</p>
               </Card>

@@ -16,7 +16,7 @@ import { Button } from "../components/ui/button";
 type Estado = "carregando" | "sucesso" | "erro" | "sem-token";
 
 const inputCls =
-  "w-full rounded-lg border border-border bg-secondary/40 px-4 py-2.5 text-foreground placeholder-muted-foreground transition focus:outline-none focus:ring-2 focus:ring-primary";
+  "min-h-11 w-full rounded-lg border border-border bg-secondary/40 px-4 py-2.5 text-foreground placeholder-muted-foreground transition focus:outline-none focus:ring-2 focus:ring-primary";
 
 export default function ConfirmarEmail() {
   const [searchParams] = useSearchParams();
@@ -102,7 +102,7 @@ export default function ConfirmarEmail() {
       <Header />
       <main id="main-content" className="flex min-h-[calc(100vh-4rem)] items-center justify-center pb-12 pt-24 md:pt-28">
         <section className="w-full max-w-md px-4 md:px-0">
-          <Card className="border border-border p-8 shadow-xl md:p-10">
+          <Card className="border border-border p-5 shadow-xl sm:p-8 md:p-10">
             <div className="mb-8 text-center">
               <h1 className="text-3xl font-bold md:text-4xl">Confirmar e-mail</h1>
               <p className="mt-2 text-sm text-muted-foreground">

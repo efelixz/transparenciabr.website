@@ -48,7 +48,7 @@ export default function Supersalarios() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <Header />
-      <main id="main-content" className="mx-auto max-w-6xl px-4 pb-16 pt-28 md:px-6">
+      <main id="main-content" className="mx-auto max-w-6xl px-4 pb-16 pt-24 md:px-6 md:pt-28">
         <div className="mb-8">
           <div className="mb-3 flex items-center gap-2 text-sm text-primary"><AlertTriangle className="h-4 w-4" />Auditoria de remunerações</div>
           <h1 className="text-3xl font-bold md:text-4xl">Supersalários</h1>
@@ -60,16 +60,16 @@ export default function Supersalarios() {
 
         <form className="mb-6 grid gap-3 md:grid-cols-3" onSubmit={(event) => { event.preventDefault(); }}>
           <label className="text-sm">Período (AAAA-MM)
-            <input className="mt-1 w-full rounded-md border bg-background px-3 py-2" value={period} onChange={(event) => { setPeriod(event.target.value.trim()); setPage(1); }} placeholder="2026-03" maxLength={7} />
+            <input className="mt-1 min-h-11 w-full rounded-md border bg-background px-3 py-2" value={period} onChange={(event) => { setPeriod(event.target.value.trim()); setPage(1); }} placeholder="2026-03" maxLength={7} />
           </label>
           <label className="text-sm">Esfera
-            <select className="mt-1 w-full rounded-md border bg-background px-3 py-2" value={sphere} onChange={(event) => { setSphere(event.target.value); setPage(1); }}>
+            <select className="mt-1 min-h-11 w-full rounded-md border bg-background px-3 py-2" value={sphere} onChange={(event) => { setSphere(event.target.value); setPage(1); }}>
               <option value="">Todas</option>
               {Object.entries(sphereLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
           </label>
-          <label className="flex items-end gap-2 text-sm">
-            <input type="checkbox" checked={onlyAbove} onChange={(event) => { setOnlyAbove(event.target.checked); setPage(1); }} />
+          <label className="flex min-h-11 items-center gap-2 self-end text-sm">
+            <input type="checkbox" className="h-5 w-5" checked={onlyAbove} onChange={(event) => { setOnlyAbove(event.target.checked); setPage(1); }} />
             Mostrar só acima do teto
           </label>
         </form>
@@ -98,13 +98,13 @@ export default function Supersalarios() {
                   <p>Indenizações: <span className="text-foreground">{money(item.indemnityCents)}</span></p>
                   <p>Total considerado: <span className="text-foreground">{money(item.evaluation.totalCents)}</span></p>
                 </div>
-                <a className="mt-4 inline-block text-sm text-primary hover:underline" href={safeHref(item.sourceUrl)} target="_blank" rel="noreferrer">Ver fonte oficial</a>
+                <a className="mt-3 inline-flex min-h-11 items-center text-sm text-primary hover:underline" href={safeHref(item.sourceUrl)} target="_blank" rel="noreferrer">Ver fonte oficial</a>
               </Card>
             ))}
           </div>
         )}
         {data && data.pagination.totalPages > 1 && (
-          <nav aria-label="Paginação das remunerações" className="mt-8 flex items-center justify-between">
+          <nav aria-label="Paginação das remunerações" className="mt-8 flex flex-wrap items-center justify-between gap-3">
             <Button variant="outline" disabled={loading || page === 1} onClick={() => setPage(page - 1)}>Anterior</Button>
             <span className="text-sm">Página {page} de {data.pagination.totalPages}</span>
             <Button variant="outline" disabled={loading || page >= data.pagination.totalPages} onClick={() => setPage(page + 1)}>Próxima</Button>

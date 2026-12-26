@@ -15,12 +15,12 @@ const NotFound = () => {
       <Header />
       <main
         id="main-content"
-        className="mx-auto flex max-w-3xl flex-col items-center px-4 pb-16 pt-32 text-center md:px-6"
+        className="mx-auto flex max-w-3xl flex-col items-center px-4 pb-16 pt-24 text-center md:px-6 md:pt-32"
       >
         <p className="text-xs uppercase tracking-[0.22em] text-muted-foreground">
           Erro 404
         </p>
-        <h1 className="mt-3 text-3xl font-bold tracking-tight md:text-4xl">
+        <h1 className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl md:text-4xl">
           Página não encontrada
         </h1>
         <p className="mt-4 max-w-xl leading-7 text-muted-foreground">

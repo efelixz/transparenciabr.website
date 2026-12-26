@@ -3,7 +3,7 @@ import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import MeioAmbienteRegiao from "./MeioAmbienteRegiao";
 import RankingTransparencia, { type RankingDados } from "./RankingTransparencia";
-import JovemCidadao from "./JovemCidadao";
+import JovemCidadao from "./JovemCidadao.tsx";
 import { TextoComGlossario } from "./TermoGlossario";
 
 // Fixtures sintéticas de apresentação (não são dados reais).

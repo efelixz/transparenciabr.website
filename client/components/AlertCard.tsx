@@ -61,7 +61,7 @@ export default function AlertCard({
           <p className="text-muted-foreground text-xs md:text-sm mt-1 line-clamp-1">
             {description}
           </p>
-          <div className="flex items-center justify-between mt-3 gap-2">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
             <div className="text-xs text-muted-foreground">
               <span>{region}</span>
               <span className="mx-2">•</span>

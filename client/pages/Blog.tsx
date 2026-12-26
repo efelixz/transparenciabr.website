@@ -94,7 +94,7 @@ export default function Blog() {
 
         <div className="mt-8 grid gap-4">
           {posts.map((post) => (
-            <Card key={post.slug} className="border-border/60 p-6">
+            <Card key={post.slug} className="border-border/60 p-4 sm:p-6">
               <p className="text-sm text-muted-foreground">
                 {BLOG_CATEGORY_LABELS[post.category]}
                 {post.publishedAt
@@ -104,7 +104,7 @@ export default function Blog() {
                   ? ` · Fonte: ${post.sources[0].sourceName} (${post.sources[0].kind === "oficial" ? "oficial" : "imprensa"})`
                   : ""}
               </p>
-              <h2 className="mt-2 text-xl font-semibold">
+              <h2 className="mt-2 break-words text-xl font-semibold">
                 <Link to={`/blog/${post.slug}`} className="underline-offset-4 hover:underline">
                   {post.title}
                 </Link>

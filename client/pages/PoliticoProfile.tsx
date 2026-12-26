@@ -253,9 +253,9 @@ function SectionCard({
   if (inTriagem) {
     // Card vazio não é clicável: sem dado, sem diálogo vazio atrás do clique.
     return (
-      <Card className="h-full border-dashed border-border/30 bg-secondary/5 p-5">
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <h4 className="text-lg font-semibold text-muted-foreground">{title}</h4>
+      <Card className="h-full border-dashed border-border/30 bg-secondary/5 p-4 sm:p-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+          <h4 className="min-w-0 text-lg font-semibold text-muted-foreground">{title}</h4>
           <Badge variant="outline" className="opacity-70">Não coletado ainda</Badge>
         </div>
         <p className="text-sm leading-7 text-muted-foreground">
@@ -268,9 +268,9 @@ function SectionCard({
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className="w-full text-left" aria-label={`Abrir detalhes de ${title}`}>
-        <Card className="h-full border-primary/20 p-5 transition hover:border-primary/40 hover:bg-secondary/20">
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <h4 className="text-lg font-semibold">{title}</h4>
+        <Card className="h-full border-primary/20 p-4 sm:p-5 transition hover:border-primary/40 hover:bg-secondary/20">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+            <h4 className="min-w-0 text-lg font-semibold">{title}</h4>
             <Badge variant={data.status === "available" ? "secondary" : "outline"}>
               {data.status === "available" ? "Com dados" : data.status === "partial" ? "Parcial" : "Com dados"}
             </Badge>
@@ -290,7 +290,7 @@ function SectionCard({
       </button>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[85vh] max-w-4xl overflow-y-auto">
+        <DialogContent className="max-h-[85dvh] max-w-4xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
             <DialogDescription>{data.resumo}</DialogDescription>
@@ -467,9 +467,9 @@ function FieldAttemptCard({ entry }: { entry: AttemptEntry }) {
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className="w-full text-left">
-        <Card className="h-full p-5 transition hover:border-primary/40 hover:bg-secondary/20">
-          <div className="mb-3 flex items-start justify-between gap-3">
-            <div>
+        <Card className="h-full p-4 sm:p-5 transition hover:border-primary/40 hover:bg-secondary/20">
+          <div className="mb-3 flex flex-wrap items-start justify-between gap-2 sm:gap-3">
+            <div className="min-w-0">
               <h4 className="text-base font-semibold">{humanizeFieldKey(entry.fieldKey)}</h4>
               <p className="mt-1 text-sm text-muted-foreground">{entry.latest.fonteNome}</p>
             </div>
@@ -485,7 +485,7 @@ function FieldAttemptCard({ entry }: { entry: AttemptEntry }) {
       </button>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[85vh] max-w-4xl overflow-y-auto">
+        <DialogContent className="max-h-[85dvh] max-w-4xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{humanizeFieldKey(entry.fieldKey)}</DialogTitle>
             <DialogDescription>
@@ -863,7 +863,7 @@ export default function PoliticoProfile() {
                     </div>
                   ) : null}
 
-                  <div className="flex flex-wrap gap-3">
+                  <div className="flex flex-wrap justify-center gap-3 md:justify-start">
                     <Button variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(window.location.href); } catch { window.prompt("Copie o link do perfil", window.location.href); } }} className="flex items-center gap-2">
                       <Share2 className="h-4 w-4" />
                       Compartilhar
@@ -893,9 +893,9 @@ export default function PoliticoProfile() {
                 <div className="md:col-span-2">
                   <ProfileEvidenceReview profile={politician} votes={votes} judicial={alerts} />
 
-                  <Card className="mb-8 p-5">
-                    <div className="mb-3 flex items-center justify-between gap-3">
-                      <div>
+                  <Card className="mb-8 p-4 sm:p-5">
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+                      <div className="min-w-0">
                         <p className="text-xs uppercase tracking-wide text-muted-foreground">
                           Fontes desta leitura
                         </p>
@@ -949,9 +949,9 @@ export default function PoliticoProfile() {
                   </Card>
 
                   {SHOW_PUBLIC_COLLECTION_AUDIT ? (
-                    <Card className="mb-8 p-5">
-                      <div className="mb-4 flex items-center justify-between gap-3">
-                        <div>
+                    <Card className="mb-8 p-4 sm:p-5">
+                      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+                        <div className="min-w-0">
                           <p className="text-xs uppercase tracking-wide text-muted-foreground">
                             Auditoria de coleta
                           </p>
@@ -1048,14 +1048,14 @@ export default function PoliticoProfile() {
               </div>
             </section>
 
-            <section className="sticky top-24 z-40 border-b border-border/30 bg-background py-4 md:top-28">
+            <section className="sticky top-20 z-40 border-b border-border/30 bg-background/95 py-2 backdrop-blur">
               <div className="mx-auto max-w-7xl px-4 md:px-6">
-                <div className="flex items-center gap-6 overflow-x-auto pb-2">
+                <div className="flex items-center gap-2 overflow-x-auto sm:gap-6">
                   {tabs.map((tab) => (
                     <button
                       key={tab.id}
                       onClick={() => setActiveTab(tab.id)}
-                      className={`relative whitespace-nowrap px-4 py-2 text-sm font-medium transition-colors ${
+                      className={`relative min-h-11 whitespace-nowrap px-3 py-2 text-sm font-medium transition-colors sm:px-4 ${
                         activeTab === tab.id
                           ? "text-primary"
                           : "text-muted-foreground hover:text-foreground"
@@ -1294,9 +1294,9 @@ export default function PoliticoProfile() {
                     )}
 
                     {/* Grafo de Conexões */}
-                    <Card className="p-6">
-                      <div className="mb-6 flex items-center justify-between">
-                        <div>
+                    <Card className="p-4 sm:p-6">
+                      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+                        <div className="min-w-0">
                           <h3 className="text-lg font-bold">Relações documentadas · cobertura do grafo</h3>
                           <p className="text-sm text-muted-foreground">Somente relações com fonte explícita podem integrar uma rede.</p>
                         </div>
@@ -1344,17 +1344,17 @@ export default function PoliticoProfile() {
                       ) : alertsError ? <p role="alert">A consulta judicial falhou. Não é possível concluir ausência de registros.</p> : alerts.length > 0 ? (
                         <div className="space-y-4">
                           {alerts.map((alert, i) => (
-                            <div key={i} className="flex gap-4 p-4 rounded-lg border border-border bg-muted/20">
+                            <div key={i} className="flex flex-col gap-3 rounded-lg border border-border bg-muted/20 p-4 sm:flex-row sm:gap-4">
                               <div className="flex-shrink-0">
                                 <Badge variant="outline" className="uppercase">{alert.status}</Badge>
                               </div>
-                              <div>
+                              <div className="min-w-0 flex-1">
                                 <p className="font-semibold">{humanizeLabel(alert.tipo, 'Registro')}</p>
                                 <p className="mt-1 text-sm leading-6 text-muted-foreground">{alert.resumo}</p>
-                                <div className="mt-2 flex items-center gap-3">
+                                <div className="mt-2 flex flex-wrap items-center gap-3">
                                   <span className="text-xs text-muted-foreground">{formatDateBR(alert.data)}</span>
                                   {publicSourceUrl(alert.url) && (
-                                    <a href={safeHref(alert.url)} target="_blank" rel="noreferrer" className="text-xs text-primary flex items-center gap-1">
+                                    <a href={safeHref(alert.url)} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-1 text-xs text-primary hover:underline">
                                       <ExternalLink className="h-3 w-3" /> Ver fonte
                                     </a>
                                   )}
@@ -1411,16 +1411,16 @@ export default function PoliticoProfile() {
                               (!voteSearch.trim() || `${v.materia} ${v.ementa ?? ""} ${v.descricaoVotacao ?? ""}`.toLowerCase().includes(voteSearch.trim().toLowerCase())))
                             .map((v, i) => (
                             <div key={`${v.votacaoId ?? i}-${i}`} className="flex flex-col md:flex-row gap-4 p-4 rounded-lg border border-border/40 hover:bg-secondary/10 transition">
-                              <div className="flex-shrink-0 w-28">
+                              <div className="w-full flex-shrink-0 md:w-28">
                                 <Badge variant={v.escolhaCodigo === "SIM" ? "default" : v.escolhaCodigo === "NAO" ? "destructive" : "secondary"} className="w-full justify-center">
                                   {v.escolha}
                                 </Badge>
-                                <p className="mt-2 text-xs text-center text-muted-foreground">{formatDateTimeBR(v.data)}</p>
+                                <p className="mt-2 text-xs text-left md:text-center text-muted-foreground">{formatDateTimeBR(v.data)}</p>
                                 {v.partido || v.uf ? (
-                                  <p className="mt-1 text-xs text-center text-muted-foreground">{v.partido ?? ""}{v.uf ? `/${v.uf}` : ""} na data</p>
+                                  <p className="mt-1 text-xs text-left md:text-center text-muted-foreground">{v.partido ?? ""}{v.uf ? `/${v.uf}` : ""} na data</p>
                                 ) : null}
                               </div>
-                              <div className="flex-grow">
+                              <div className="min-w-0 flex-grow">
                                 <Link to={`/votacoes/${v.materiaId}`} className="font-semibold text-primary hover:underline">{v.materia}</Link>
                                 <p className="mt-1 text-sm leading-6 text-muted-foreground">
                                   {v.ementa || "Sem ementa disponível."}

@@ -247,7 +247,7 @@ function DossieDetalhe({ caso }: { caso: Escandalo }) {
               <h2 id="caso-titulo" className="mt-3 text-2xl font-bold sm:text-3xl">{caso.titulo}</h2>
               <p className="mt-1 text-muted-foreground">{caso.subtitulo}</p>
             </div>
-            <div className="text-right">
+            <div className="text-left sm:text-right">
               <p className="text-xs text-muted-foreground">Última atualização</p>
               <p className="font-semibold">{caso.ultimaAtualizacao}</p>
             </div>
@@ -279,7 +279,7 @@ function DossieDetalhe({ caso }: { caso: Escandalo }) {
         </div>
 
         {/* Entenda em 30 segundos */}
-        <div className="border-b border-border/40 bg-primary/5 p-6">
+        <div className="border-b border-border/40 bg-primary/5 p-4 sm:p-6">
           <div className="mb-3 flex items-center gap-2">
             <Zap className="h-5 w-5 text-primary" aria-hidden />
             <h3 className="font-bold">Entenda em 30 segundos</h3>
@@ -288,7 +288,7 @@ function DossieDetalhe({ caso }: { caso: Escandalo }) {
         </div>
 
         {/* Modos de explicação */}
-        <div className="p-6">
+        <div className="p-4 sm:p-6">
           <div className="mb-4 flex items-center gap-2">
             <Layers className="h-4 w-4 text-muted-foreground" aria-hidden />
             <span className="text-sm font-medium text-muted-foreground">Nível de explicação</span>
@@ -298,7 +298,7 @@ function DossieDetalhe({ caso }: { caso: Escandalo }) {
               <button
                 key={m.id}
                 onClick={() => setModo(m.id)}
-                className={`flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                className={`flex min-h-11 items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                   modo === m.id
                     ? "border-primary bg-primary text-primary-foreground"
                     : "border-border bg-secondary/30 text-foreground hover:border-primary/50"
@@ -499,7 +499,7 @@ function DossieDetalhe({ caso }: { caso: Escandalo }) {
                       </div>
                       <p className="mt-1 text-sm text-muted-foreground">{e.papel}</p>
                     </div>
-                    <div className="text-right">
+                    <div className="text-left sm:text-right">
                       <Badge variant="outline" className={`text-xs ${evidenciaConfig(e.nivelEvidencia)}`}>
                         {e.nivelEvidencia === "confirmado" ? "Confirmado em documento" : e.nivelEvidencia === "investigado" ? "Em investigação" : "Citado sem confirmação"}
                       </Badge>
@@ -513,7 +513,7 @@ function DossieDetalhe({ caso }: { caso: Escandalo }) {
 
           {/* Documentos */}
           {caso.documentos.length > 0 && (
-            <Card className="border-border/60 p-6">
+            <Card className="border-border/60 p-4 sm:p-6">
               <h3 className="mb-4 flex items-center gap-2 font-bold">
                 <FileText className="h-5 w-5 text-primary" aria-hidden />
                 Documentos e provas
@@ -521,9 +521,9 @@ function DossieDetalhe({ caso }: { caso: Escandalo }) {
               <div className="space-y-3">
                 {caso.documentos.map((d, i) => (
                   <div key={i} className="rounded-xl border border-border/40 p-4">
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <p className="font-medium">{d.titulo}</p>
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="break-words font-medium">{d.titulo}</p>
                         <p className="text-xs text-muted-foreground">{d.tipo} · {d.data}</p>
                         <div className="mt-2 rounded-lg border border-primary/20 bg-primary/5 p-2">
                           <p className="text-xs">
@@ -537,7 +537,7 @@ function DossieDetalhe({ caso }: { caso: Escandalo }) {
                           href={safeHref(d.url)}
                           target="_blank"
                           rel="noreferrer"
-                          className="flex-none rounded border border-border/50 p-2 transition hover:border-primary/50 hover:text-primary"
+                          className="flex h-11 w-11 flex-none items-center justify-center rounded-lg border border-border/50 transition hover:border-primary/50 hover:text-primary"
                           aria-label={`Abrir documento: ${d.titulo}`}
                         >
                           <ExternalLink className="h-4 w-4" aria-hidden />
@@ -763,7 +763,7 @@ export default function Escandalos() {
               <span className="inline-flex h-2 w-2 animate-pulse rounded-full bg-rose-500" aria-hidden />
               <span className="text-xs uppercase tracking-widest text-rose-300">Monitoramento e dossiês com fonte</span>
             </div>
-            <h1 id="escandalos-heading" className="mb-3 text-4xl font-bold tracking-tight sm:text-5xl">
+            <h1 id="escandalos-heading" className="mb-3 text-3xl font-bold tracking-tight sm:text-4xl md:text-5xl">
               Casos e dossiês
             </h1>
             <p className="max-w-2xl text-lg text-muted-foreground">
@@ -794,8 +794,8 @@ export default function Escandalos() {
           ) : !caso ? (
             <>
               {/* Busca */}
-              <div className="mb-6 flex items-center gap-3">
-                <div className="relative flex-1 max-w-md">
+              <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+                <div className="relative w-full sm:max-w-md sm:flex-1">
                   <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
                   <input
                     value={busca}
@@ -805,28 +805,30 @@ export default function Escandalos() {
                     aria-label="Buscar escândalos"
                   />
                 </div>
-                <Badge variant="secondary">{scandalsErro || coberturaDossies?.estado === "coleta_indisponivel" ? "dossiês indisponíveis" : coberturaDossies?.estado === "base_vazia" ? "dossiês: sem coleta confirmada ainda" : busca && filtrados.length === 0 ? `0 dossiê(s) para a busca (de ${scandals.length} na base)` : `${filtrados.length} dossiê(s) com vínculo documentado`}</Badge>
-                <Badge variant="outline" className="border-amber-500/40 text-amber-200">
-                  {monitoramentoCarregando ? "monitoramento: carregando…" : monitoramentoErro ? "monitoramento indisponível" : monitoramentoStatus === "vazio" && monitoramento.length === 0 ? "monitoramento: coleta sem matérias ainda" : monitoramentoFiltrado.length === 0 && monitoramento.length > 0 ? `0 em monitoramento neste filtro (de ${monitoramento.length} na coleta)` : monitoramentoStatus === "desatualizado" ? `${monitoramentoFiltrado.length} em monitoramento (última coleta, atualizando)` : `${monitoramentoFiltrado.length} em monitoramento (sem confirmação)`}
-                </Badge>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant="secondary" className="max-w-full whitespace-normal text-left">{scandalsErro || coberturaDossies?.estado === "coleta_indisponivel" ? "dossiês indisponíveis" : coberturaDossies?.estado === "base_vazia" ? "dossiês: sem coleta confirmada ainda" : busca && filtrados.length === 0 ? `0 dossiê(s) para a busca (de ${scandals.length} na base)` : `${filtrados.length} dossiê(s) com vínculo documentado`}</Badge>
+                  <Badge variant="outline" className="max-w-full whitespace-normal border-amber-500/40 text-left text-amber-200">
+                    {monitoramentoCarregando ? "monitoramento: carregando…" : monitoramentoErro ? "monitoramento indisponível" : monitoramentoStatus === "vazio" && monitoramento.length === 0 ? "monitoramento: coleta sem matérias ainda" : monitoramentoFiltrado.length === 0 && monitoramento.length > 0 ? `0 em monitoramento neste filtro (de ${monitoramento.length} na coleta)` : monitoramentoStatus === "desatualizado" ? `${monitoramentoFiltrado.length} em monitoramento (última coleta, atualizando)` : `${monitoramentoFiltrado.length} em monitoramento (sem confirmação)`}
+                  </Badge>
+                </div>
               </div>
               <div className="mb-6 flex flex-wrap gap-2" role="group" aria-label="Tipo de registro">
                 {([["all", "Todos"], ["dossiers", "Dossiês com vínculo documentado"], ["monitoring", "Monitoramento (não confirmado)"]] as const).map(([value, label]) => (
                   <Button key={value} type="button" size="sm" aria-pressed={viewMode === value} variant={viewMode === value ? "default" : "outline"} onClick={() => setViewMode(value)}>{label}</Button>
                 ))}
               </div>
-              <div className="mb-6 flex flex-wrap items-center gap-3">
-                <label className="text-sm text-muted-foreground" htmlFor="escandalos-veiculo">Veículo
-                  <select id="escandalos-veiculo" value={sourceFilter} onChange={(event) => setSourceFilter(event.target.value)} className="ml-2 min-h-11 rounded-lg border border-border bg-background px-3 text-sm text-foreground">
+              <div className="mb-6 grid grid-cols-1 gap-3 sm:flex sm:flex-wrap sm:items-center">
+                <label className="flex flex-col gap-1 text-sm text-muted-foreground sm:flex-row sm:items-center sm:gap-2" htmlFor="escandalos-veiculo">Veículo
+                  <select id="escandalos-veiculo" value={sourceFilter} onChange={(event) => setSourceFilter(event.target.value)} className="min-h-11 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground sm:w-auto">
                     <option value="all">Todos</option>{monitoringSources.map((source) => <option key={source} value={source}>{source}</option>)}
                   </select>
                 </label>
                 <label className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground"><input type="checkbox" className="h-5 w-5" checked={linkedOnly} onChange={(event) => setLinkedOnly(event.target.checked)} /> Só com político relacionado</label>
-                <label className="text-sm text-muted-foreground" htmlFor="escandalos-periodo">Período
-                  <select id="escandalos-periodo" value={periodFilter} onChange={(event) => setPeriodFilter(event.target.value)} className="ml-2 min-h-11 rounded-lg border border-border bg-background px-3 text-sm text-foreground"><option value="all">Todo o histórico</option><option value="1">Últimas 24 horas</option><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option></select>
+                <label className="flex flex-col gap-1 text-sm text-muted-foreground sm:flex-row sm:items-center sm:gap-2" htmlFor="escandalos-periodo">Período
+                  <select id="escandalos-periodo" value={periodFilter} onChange={(event) => setPeriodFilter(event.target.value)} className="min-h-11 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground sm:w-auto"><option value="all">Todo o histórico</option><option value="1">Últimas 24 horas</option><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option></select>
                 </label>
-                <label className="text-sm text-muted-foreground" htmlFor="escandalos-ordenar">Ordenar
-                  <select id="escandalos-ordenar" value={sortFilter} onChange={(event) => setSortFilter(event.target.value)} className="ml-2 min-h-11 rounded-lg border border-border bg-background px-3 text-sm text-foreground"><option value="newest">Mais recentes</option><option value="oldest">Mais antigas</option><option value="source">Por veículo</option></select>
+                <label className="flex flex-col gap-1 text-sm text-muted-foreground sm:flex-row sm:items-center sm:gap-2" htmlFor="escandalos-ordenar">Ordenar
+                  <select id="escandalos-ordenar" value={sortFilter} onChange={(event) => setSortFilter(event.target.value)} className="min-h-11 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground sm:w-auto"><option value="newest">Mais recentes</option><option value="oldest">Mais antigas</option><option value="source">Por veículo</option></select>
                 </label>
               </div>
 
@@ -841,10 +843,10 @@ export default function Escandalos() {
                         setCasoSelecionado(e.id);
                         navigate(`/escandalos/${e.id}`);
                       }}
-                      className="group rounded-2xl border border-border/60 bg-card/80 p-6 text-left transition hover:border-rose-500/40 hover:shadow-lg hover:shadow-rose-900/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                      className="group rounded-2xl border border-border/60 bg-card/80 p-4 sm:p-6 text-left transition hover:border-rose-500/40 hover:shadow-lg hover:shadow-rose-900/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                       aria-label={`Ver dossiê: ${e.titulo}`}
                     >
-                      <div className="mb-3 flex items-start justify-between gap-3">
+                      <div className="mb-3 flex flex-wrap items-start justify-between gap-2 sm:gap-3">
                         <Badge variant="outline" className={`${st.color} flex items-center gap-1.5 text-xs`}>
                           <span className={`h-1.5 w-1.5 rounded-full ${st.dot}`} aria-hidden />
                           {st.label}
@@ -871,7 +873,7 @@ export default function Escandalos() {
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap gap-1">
                           {e.orgaosEnvolvidos.slice(0, 2).map(o => (
                             <span key={o} className="rounded-full bg-secondary/30 px-2 py-0.5 text-xs text-muted-foreground">{o}</span>

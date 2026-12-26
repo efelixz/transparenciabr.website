@@ -125,7 +125,7 @@ export default function Contratos() {
 
   const recorte = [city, state].filter(Boolean).join(" · ");
 
-  return <div className="min-h-screen bg-background text-foreground"><Header /><main id="main-content" className="mx-auto max-w-6xl px-4 pb-16 pt-28 md:px-6">
+  return <div className="min-h-screen bg-background text-foreground"><Header /><main id="main-content" className="mx-auto max-w-6xl px-4 pb-16 pt-24 md:px-6 md:pt-28">
     <div className="mb-8"><div className="mb-3 flex items-center gap-2 text-sm text-primary"><FileText className="h-4 w-4" />Dados oficiais do PNCP</div><h1 className="text-3xl font-bold md:text-4xl">Contratos públicos</h1><p className="mt-3 max-w-3xl text-muted-foreground">Consulte objeto, órgão, fornecedor e valor publicado. Um contrato público não representa, por si só, irregularidade ou vínculo com um político.</p></div>
     {recorte && <p className="mb-4 text-primary">Recorte: {recorte}</p>}
 
@@ -138,7 +138,7 @@ export default function Contratos() {
       <div><label className="mb-1 block text-sm font-medium" htmlFor="contract-min">Valor mínimo (R$)</label><Input id="contract-min" className="min-h-11" type="number" min="0" step="any" inputMode="decimal" value={draft.minValue} onChange={(event) => setDraft({ ...draft, minValue: event.target.value })} /></div>
       <div><label className="mb-1 block text-sm font-medium" htmlFor="contract-max">Valor máximo (R$)</label><Input id="contract-max" className="min-h-11" type="number" min="0" step="any" inputMode="decimal" value={draft.maxValue} onChange={(event) => setDraft({ ...draft, maxValue: event.target.value })} /></div>
       <div><label className="mb-1 block text-sm font-medium" htmlFor="contract-sort">Ordenar por</label><select id="contract-sort" className={selectClass} value={draft.sort} onChange={(event) => setDraft({ ...draft, sort: event.target.value })}>{SORTS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></div>
-      <div className="flex items-end gap-3"><Button type="submit" className="min-h-11" disabled={loading}><Search className="mr-2 h-4 w-4" />Filtrar</Button><Button type="button" variant="outline" className="min-h-11" onClick={() => setSearchParams({})}>Limpar</Button></div>
+      <div className="flex flex-wrap items-end gap-3 sm:col-span-2 lg:col-span-3"><Button type="submit" className="min-h-11" disabled={loading}><Search className="mr-2 h-4 w-4" />Filtrar</Button><Button type="button" variant="outline" className="min-h-11" onClick={() => setSearchParams({})}>Limpar</Button></div>
     </form>
     <p className="mb-6 text-sm text-muted-foreground">Filtro por valor considera só contratos com valor publicado; contrato sem valor não entra como zero. Período é pela data de publicação no PNCP.</p>
 
@@ -174,7 +174,7 @@ export default function Contratos() {
             populacao: populacaoState.status === "ok" ? populacaoState.populacao : null,
           })
         : undefined;
-      return <Card key={contract.id} className="p-5 md:p-6"><div className="flex flex-wrap items-start justify-between gap-3"><p className="max-w-3xl font-semibold">{contract.organization}</p><span className="text-lg font-bold text-primary">{contract.value === null ? "Valor não informado" : BRL.format(Number(contract.value))}</span></div><p className="mt-3 break-words text-sm leading-6">{contract.object}</p><div className="mt-4 grid gap-2 text-sm text-muted-foreground sm:grid-cols-2"><p>Fornecedor/contraparte: <span className="text-foreground">{contract.supplier}</span></p><p>{contract.city || "Município não informado"}{contract.state ? ` · ${contract.state}` : ""}</p><p>Publicado em {formatDateBR(contract.publicationDate)}</p><p>CNPJ: {contract.supplierCnpj || "não aplicável ou não informado"}</p></div><details className="mt-4"><summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-primary">Como isso te afeta?</summary><div className="mt-2"><ComoIssoTeAfeta data={{
+      return <Card key={contract.id} className="p-4 sm:p-5 md:p-6"><div className="flex flex-wrap items-start justify-between gap-3"><p className="min-w-0 max-w-3xl break-words font-semibold">{contract.organization}</p><span className="text-lg font-bold text-primary">{contract.value === null ? "Valor não informado" : BRL.format(Number(contract.value))}</span></div><p className="mt-3 break-words text-sm leading-6">{contract.object}</p><div className="mt-4 grid gap-2 text-sm text-muted-foreground sm:grid-cols-2"><p className="break-words">Fornecedor/contraparte: <span className="text-foreground">{contract.supplier}</span></p><p>{contract.city || "Município não informado"}{contract.state ? ` · ${contract.state}` : ""}</p><p>Publicado em {formatDateBR(contract.publicationDate)}</p><p>CNPJ: {contract.supplierCnpj || "não aplicável ou não informado"}</p></div><details className="mt-4"><summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-primary">Como isso te afeta?</summary><div className="mt-2"><ComoIssoTeAfeta data={{
         completeness: "parcial",
         status: "Compra contratada",
         confidence: "media",
@@ -190,6 +190,6 @@ export default function Contratos() {
       }} /></div></details>
         <a className="mt-4 inline-flex min-h-11 items-center gap-2 text-sm text-primary hover:underline" href={safeHref(contract.sourceUrl)} target="_blank" rel="noreferrer">Consultar registro no PNCP<ExternalLink className="h-3 w-3" /></a></Card>;
     })}</div>}
-    {data && data.pagination.totalPages > 1 && <nav aria-label="Paginação dos contratos" className="mt-8 flex items-center justify-between"><Button variant="outline" className="min-h-11" disabled={loading || page === 1} onClick={() => setPage(page - 1)}>Anterior</Button><span className="text-sm">Página {page} de {data.pagination.totalPages}</span><Button variant="outline" className="min-h-11" disabled={loading || page >= data.pagination.totalPages} onClick={() => setPage(page + 1)}>Próxima</Button></nav>}
+    {data && data.pagination.totalPages > 1 && <nav aria-label="Paginação dos contratos" className="mt-8 flex flex-wrap items-center justify-between gap-3"><Button variant="outline" className="min-h-11" disabled={loading || page === 1} onClick={() => setPage(page - 1)}>Anterior</Button><span className="text-sm">Página {page} de {data.pagination.totalPages}</span><Button variant="outline" className="min-h-11" disabled={loading || page >= data.pagination.totalPages} onClick={() => setPage(page + 1)}>Próxima</Button></nav>}
   </main></div>;
 }

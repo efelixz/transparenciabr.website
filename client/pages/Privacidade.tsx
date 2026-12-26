@@ -12,7 +12,7 @@ export default function Privacidade() {
           {/* Título */}
           <div className="mb-10">
             <div className="text-xs uppercase tracking-[0.22em] text-muted-foreground">Documento legal</div>
-            <h1 className="mt-3 text-4xl font-bold tracking-tight">Política de Privacidade</h1>
+            <h1 className="mt-3 text-2xl font-bold tracking-tight sm:text-4xl">Política de Privacidade</h1>
             <p className="mt-3 text-sm text-muted-foreground">
               Última atualização: <strong className="text-foreground">{UPDATED_AT}</strong>
             </p>
@@ -127,7 +127,7 @@ export default function Privacidade() {
                 <li><strong className="text-foreground">Oposição</strong> — opor-se ao tratamento realizado com base em legítimo interesse.</li>
               </ul>
               <p className="mt-3">
-                Para exercer seus direitos, entre em contato: <a href="mailto:privacidade@transparenciabr.com.br" className="text-primary hover:underline">privacidade@transparenciabr.com.br</a>
+                Para exercer seus direitos, entre em contato: <a href="mailto:privacidade@transparenciabr.com.br" className="break-all text-primary hover:underline">privacidade@transparenciabr.com.br</a>
               </p>
             </section>
 
@@ -147,13 +147,13 @@ export default function Privacidade() {
 
             <div className="mt-10 rounded-xl border border-border/50 bg-secondary/20 p-5 text-sm text-muted-foreground">
               <strong className="text-foreground">Encarregado de Dados (DPO):</strong><br />
-              <a href="mailto:privacidade@transparenciabr.com.br" className="text-primary hover:underline">privacidade@transparenciabr.com.br</a>
+              <a href="mailto:privacidade@transparenciabr.com.br" className="break-all text-primary hover:underline">privacidade@transparenciabr.com.br</a>
             </div>
           </div>
 
-          <div className="mt-10 flex gap-4">
-            <Link to="/termos" className="text-sm text-primary hover:underline">Ver Termos de Uso →</Link>
-            <Link to="/criar-conta" className="text-sm text-muted-foreground hover:text-foreground">Voltar ao Cadastro</Link>
+          <div className="mt-10 flex flex-wrap gap-4">
+            <Link to="/termos" className="inline-flex min-h-11 items-center text-sm text-primary hover:underline">Ver Termos de Uso →</Link>
+            <Link to="/criar-conta" className="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:text-foreground">Voltar ao Cadastro</Link>
           </div>
         </section>
       </main>

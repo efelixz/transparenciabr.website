@@ -71,7 +71,7 @@ export default function Simulador() {
   const field = (key: keyof typeof form, label: string, hint: string) => (
     <label className="text-sm">
       {label}
-      <input className="mt-1 w-full rounded-md border bg-background px-3 py-2" type="number" value={form[key]} onChange={(event) => update(key, event.target.value)} aria-describedby={`${key}-hint`} />
+      <input className="mt-1 min-h-11 w-full rounded-md border bg-background px-3 py-2" type="number" value={form[key]} onChange={(event) => update(key, event.target.value)} aria-describedby={`${key}-hint`} />
       <span id={`${key}-hint`} className="mt-1 block text-xs text-muted-foreground">{hint}</span>
     </label>
   );
@@ -79,7 +79,7 @@ export default function Simulador() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <Header />
-      <main id="main-content" className="mx-auto max-w-6xl px-4 pb-16 pt-28 md:px-6">
+      <main id="main-content" className="mx-auto max-w-6xl px-4 pb-16 pt-24 md:px-6 md:pt-28">
         <div className="mb-8">
           <div className="mb-3 flex items-center gap-2 text-sm text-primary"><Calculator className="h-4 w-4" />Simulador de recuperação</div>
           <h1 className="text-3xl font-bold md:text-4xl">Projeção com premissas informadas</h1>
@@ -91,23 +91,23 @@ export default function Simulador() {
 
         <Card className="mb-8 p-5">
           <h2 className="mb-3 font-semibold">Base de receita (SICONFI)</h2>
-          <div className="grid gap-3 md:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <label className="text-sm">Estado
-              <select className="mt-1 w-full rounded-md border bg-background px-3 py-2" value={location.uf} onChange={(event) => { setLocation({ ...location, uf: event.target.value }); setBaseline(null); }}>
+              <select className="mt-1 min-h-11 w-full rounded-md border bg-background px-3 py-2" value={location.uf} onChange={(event) => { setLocation({ ...location, uf: event.target.value }); setBaseline(null); }}>
                 {UFS.map((item) => <option key={item.uf} value={item.uf}>{item.name}</option>)}
               </select>
             </label>
             <label className="text-sm">Exercício
-              <select className="mt-1 w-full rounded-md border bg-background px-3 py-2" value={location.year} onChange={(event) => { const year = Number(event.target.value); setLocation({ ...location, year, period: year === 2026 && location.period > 5 ? 5 : location.period }); setBaseline(null); }}>
+              <select className="mt-1 min-h-11 w-full rounded-md border bg-background px-3 py-2" value={location.year} onChange={(event) => { const year = Number(event.target.value); setLocation({ ...location, year, period: year === 2026 && location.period > 5 ? 5 : location.period }); setBaseline(null); }}>
                 {[2024, 2025, 2026].map((year) => <option key={year} value={year}>{year}</option>)}
               </select>
             </label>
             <label className="text-sm">Bimestre
-              <select className="mt-1 w-full rounded-md border bg-background px-3 py-2" value={location.period} onChange={(event) => { setLocation({ ...location, period: Number(event.target.value) }); setBaseline(null); }}>
+              <select className="mt-1 min-h-11 w-full rounded-md border bg-background px-3 py-2" value={location.period} onChange={(event) => { setLocation({ ...location, period: Number(event.target.value) }); setBaseline(null); }}>
                 {(location.year === 2026 ? [1, 2, 3, 4, 5] : [1, 2, 3, 4, 5, 6]).map((period) => <option key={period} value={period}>{period}º bimestre</option>)}
               </select>
             </label>
-            <div className="flex items-end"><Button type="button" variant="outline" onClick={loadBaseline}>Carregar receita</Button></div>
+            <div className="flex items-end"><Button type="button" variant="outline" className="w-full sm:w-auto" onClick={loadBaseline}>Carregar receita</Button></div>
           </div>
           {baseline && (
             <p className="mt-4 text-sm">Receita arrecadada até o bimestre: <span className="font-semibold">{brl(baseline.revenueBrl)}</span>. <span className="text-muted-foreground">{baseline.source}</span></p>
@@ -115,18 +115,18 @@ export default function Simulador() {
         </Card>
 
         <form className="grid gap-4 md:grid-cols-3" onSubmit={run}>
-          <fieldset className="md:col-span-3 flex flex-wrap gap-6 text-sm">
+          <fieldset className="md:col-span-3 flex flex-wrap gap-4 sm:gap-6 text-sm">
             <legend className="mb-2 font-semibold">Desvio anual</legend>
-            <label className="flex items-center gap-2"><input type="radio" name="mode" checked={deviation.mode === "brl"} onChange={() => setDeviation({ ...deviation, mode: "brl" })} />Em reais</label>
-            <label className="flex items-center gap-2"><input type="radio" name="mode" checked={deviation.mode === "pct"} onChange={() => setDeviation({ ...deviation, mode: "pct" })} />Percentual da receita do estado</label>
+            <label className="flex min-h-11 items-center gap-2"><input type="radio" className="h-5 w-5" name="mode" checked={deviation.mode === "brl"} onChange={() => setDeviation({ ...deviation, mode: "brl" })} />Em reais</label>
+            <label className="flex min-h-11 items-center gap-2"><input type="radio" className="h-5 w-5" name="mode" checked={deviation.mode === "pct"} onChange={() => setDeviation({ ...deviation, mode: "pct" })} />Percentual da receita do estado</label>
           </fieldset>
           {deviation.mode === "brl" ? (
             <label className="text-sm">Desvio anual (R$)
-              <input className="mt-1 w-full rounded-md border bg-background px-3 py-2" type="number" value={deviation.annualDeviationBrl} onChange={(event) => setDeviation({ ...deviation, annualDeviationBrl: Number(event.target.value) })} />
+              <input className="mt-1 min-h-11 w-full rounded-md border bg-background px-3 py-2" type="number" value={deviation.annualDeviationBrl} onChange={(event) => setDeviation({ ...deviation, annualDeviationBrl: Number(event.target.value) })} />
             </label>
           ) : (
             <label className="text-sm">Desvio (% da receita)
-              <input className="mt-1 w-full rounded-md border bg-background px-3 py-2" type="number" step="0.01" value={deviation.pctOfRevenue} onChange={(event) => setDeviation({ ...deviation, pctOfRevenue: Number(event.target.value) })} />
+              <input className="mt-1 min-h-11 w-full rounded-md border bg-background px-3 py-2" type="number" step="0.01" value={deviation.pctOfRevenue} onChange={(event) => setDeviation({ ...deviation, pctOfRevenue: Number(event.target.value) })} />
               <span className="mt-1 block text-xs text-muted-foreground">{baseline ? `Equivale a ${brl((baseline.revenueBrl * deviation.pctOfRevenue) / 100)} por ano.` : "Carregue a receita do estado para ver o valor."}</span>
             </label>
           )}
@@ -152,11 +152,11 @@ export default function Simulador() {
                   </p>
                 </div>
                 <div className="mt-4 overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead><tr className="text-left text-muted-foreground"><th className="py-2">Ano</th><th>Recuperado no ano</th><th>Acumulado</th><th>Saldo líquido</th></tr></thead>
+                  <table className="w-full min-w-[520px] text-sm">
+                    <thead><tr className="text-left text-muted-foreground"><th className="px-2 py-2">Ano</th><th className="px-2 py-2">Recuperado no ano</th><th className="px-2 py-2">Acumulado</th><th className="px-2 py-2">Saldo líquido</th></tr></thead>
                     <tbody>
                       {scenario.years.map((year) => (
-                        <tr key={year.year} className="border-t"><td className="py-2">{year.year}</td><td>{brl(year.recoveredBrl)}</td><td>{brl(year.cumulativeRecoveredBrl)}</td><td>{brl(year.netBrl)}</td></tr>
+                        <tr key={year.year} className="border-t"><td className="px-2 py-2">{year.year}</td><td className="px-2 py-2">{brl(year.recoveredBrl)}</td><td className="px-2 py-2">{brl(year.cumulativeRecoveredBrl)}</td><td className="px-2 py-2">{brl(year.netBrl)}</td></tr>
                       ))}
                     </tbody>
                   </table>

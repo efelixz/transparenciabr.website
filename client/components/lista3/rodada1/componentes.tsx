@@ -196,7 +196,7 @@ export function VideoCurtoDia({ env }: {
               {video.fonteNome} ({video.fonteDominio})
             </a>
           </p>
-          <button type="button" className="rounded-md border px-3 py-1.5" onClick={baixarSvg}>
+          <button type="button" className="min-h-11 rounded-md border px-4 py-2 text-sm" onClick={baixarSvg}>
             Baixar card SVG (1080×1920)
           </button>
         </div>

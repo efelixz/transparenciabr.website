@@ -27,7 +27,7 @@ export default function JovemCidadao() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <Header />
-      <main id="main-content" className="mx-auto w-full max-w-3xl space-y-4 p-4 pt-28 md:pt-32">
+      <main id="main-content" className="mx-auto w-full max-w-3xl space-y-4 p-4 pt-24 md:pt-28">
       <header>
         <h1 className="text-2xl font-bold">Primeiro voto, sem juridiquês</h1>
         <p className="text-muted-foreground">
@@ -62,7 +62,7 @@ export default function JovemCidadao() {
             {passo.aviso ? (
               <p className="rounded-md border border-dashed p-3 text-sm text-muted-foreground" role="note">
                 {passo.aviso}{" "}
-                <a className="underline" href="https://www.tse.jus.br" target="_blank" rel="noreferrer">
+                <a className="py-1 text-primary underline underline-offset-4" href="https://www.tse.jus.br" target="_blank" rel="noreferrer">
                   Site oficial do TSE
                 </a>
                 .
@@ -70,14 +70,15 @@ export default function JovemCidadao() {
             ) : null}
             {passo.rota ? (
               <p>
-                <Link className="font-medium underline" to={passo.rota.caminho}>
+                <Link className="inline-flex min-h-11 items-center font-medium underline" to={passo.rota.caminho}>
                   {passo.rota.rotulo}
                 </Link>
               </p>
             ) : null}
-            <label className="flex items-center gap-2 text-sm">
+            <label className="flex min-h-11 items-center gap-2 text-sm">
               <input
                 type="checkbox"
+                className="h-5 w-5"
                 checked={concluidos.has(passo.id)}
                 onChange={(evento) => alternar(passo.id, evento.target.checked)}
               />

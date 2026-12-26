@@ -144,34 +144,34 @@ export default function Perfil() {
         </section>
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-          <Card className="p-6 lg:col-span-1">
+          <Card className="p-4 sm:p-6 lg:col-span-1">
             <div className="flex flex-col items-center text-center">
               <Avatar className="h-24 w-24 border border-border">
                 <AvatarImage src={safeImageSrc(form.avatar)} alt={form.nome} />
                 <AvatarFallback className="bg-primary/10 text-primary text-xl font-semibold">{initials}</AvatarFallback>
               </Avatar>
-              <h2 className="mt-4 text-xl font-semibold">{form.nome || "Sem nome"}</h2>
-              <p className="text-sm text-muted-foreground">{form.email || "Sem e-mail"}</p>
+              <h2 className="mt-4 break-words text-xl font-semibold">{form.nome || "Sem nome"}</h2>
+              <p className="break-all text-sm text-muted-foreground">{form.email || "Sem e-mail"}</p>
               <Badge variant="outline" className="mt-3">Conta ativa</Badge>
             </div>
 
             <div className="mt-6 space-y-3 border-t border-border pt-4 text-sm">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-muted-foreground">CPF</span>
                 <span>{hasCpf ? "Cadastrado (pseudonimizado)" : "Não informado"}</span>
               </div>
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-muted-foreground">Cidade</span>
                 <span>{form.cidade || "-"}</span>
               </div>
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-muted-foreground">Estado</span>
                 <span>{form.uf || "-"}</span>
               </div>
             </div>
           </Card>
 
-          <Card className="p-6 lg:col-span-2">
+          <Card className="p-4 sm:p-6 lg:col-span-2">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div className="md:col-span-2">
                 <Label htmlFor="perfil-nome">Nome completo</Label>

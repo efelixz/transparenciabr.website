@@ -88,7 +88,7 @@ function MatterCard({ item }: { item: LegislativeMatterListItem }) {
         </div>
       </div>
 
-      <div className="mt-5 flex items-center justify-between gap-3">
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
         <span className="text-xs text-muted-foreground">
           Fonte: {item.fonte.nome} • coleta {formatDateTimeBR(item.coletadoEm)}
         </span>
@@ -172,7 +172,7 @@ export default function Votacoes() {
             <div className="space-y-5">
               <div className="space-y-3">
                 <div className="text-xs uppercase tracking-[0.22em] text-muted-foreground">Painel legislativo oficial</div>
-                <h1 className="text-4xl font-semibold tracking-tight md:text-5xl">Votações e matérias legislativas</h1>
+                <h1 className="text-2xl font-semibold tracking-tight sm:text-4xl md:text-5xl">Votações e matérias legislativas</h1>
                 <p className="max-w-3xl text-base leading-7 text-muted-foreground">
                   Acompanhe matérias, tramitações, pautas, sessões e votações da Câmara e do Senado com base exclusivamente em fontes oficiais verificáveis.
                 </p>
@@ -210,8 +210,8 @@ export default function Votacoes() {
               <div className="space-y-3">
                 {(listData?.syncStatus?.fontesAtivas || []).map((source) => (
                   <div key={source.nome} className="rounded-2xl border border-border/60 p-3">
-                    <div className="flex items-center justify-between gap-3">
-                      <div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+                      <div className="min-w-0">
                         <div className="font-medium">{source.nome}</div>
                         <div className="text-sm text-muted-foreground">{source.detalhe}</div>
                       </div>
@@ -229,11 +229,13 @@ export default function Votacoes() {
         {/* Filtros inline */}
         <section className="border-b border-border/70 bg-background/95">
           <div className="mx-auto max-w-7xl px-4 py-4 md:px-6">
-            <div className="grid gap-3 lg:grid-cols-[1.3fr_repeat(4,0.7fr)_auto]">
-              <div className="relative">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[1.3fr_repeat(4,0.7fr)_auto]">
+              <div className="sm:col-span-2 lg:col-span-3 xl:col-span-1">
                 <label htmlFor="votacoes-busca" className="mb-1 block text-sm font-medium">Buscar matérias</label>
-                <Search className="pointer-events-none absolute left-3 top-[calc(50%+0.75rem)] h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input id="votacoes-busca" value={searchDraft} onChange={(e) => setSearchDraft(e.target.value)} className="pl-9" placeholder="Buscar por código, ementa, tema, autor, relator, partido ou comissão" />
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input id="votacoes-busca" value={searchDraft} onChange={(e) => setSearchDraft(e.target.value)} className="pl-9" placeholder="Buscar por código, ementa, tema, autor, relator, partido ou comissão" />
+                </div>
               </div>
               <label className="block text-sm font-medium" htmlFor="votacoes-casa">Casa
                 <select id="votacoes-casa" value={filters.house} onChange={(e) => applyParam("house", e.target.value)} className="mt-1 block h-11 w-full rounded-md border border-input bg-background px-3 text-sm">
@@ -255,7 +257,7 @@ export default function Votacoes() {
                   <option value="data">Data de apresentação</option>
                 </select>
               </label>
-              <div className="flex items-center justify-end gap-2">
+              <div className="flex flex-wrap items-end justify-end gap-2 sm:col-span-2 lg:col-span-1">
                 <Button variant="outline" onClick={() => listQuery.refetch()} aria-label="Atualizar"><RefreshCw className="h-4 w-4" /></Button>
                 <Button variant="outline" onClick={clearFilters}>Limpar filtros</Button>
               </div>
@@ -338,7 +340,7 @@ export default function Votacoes() {
                   </Button>
                 </Card>
               ) : (
-                <div className="grid gap-4 md:grid-cols-2">
+                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
                   {listData.items.map((item) => (
                     <MatterCard key={item.id} item={item} />
                   ))}
@@ -346,7 +348,7 @@ export default function Votacoes() {
               )}
 
               {listData ? (
-                <div className="flex items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="text-sm text-muted-foreground">
                     Página {listData.page} de {listData.totalPages}
                   </div>
@@ -394,7 +396,7 @@ export default function Votacoes() {
                   <div className="space-y-3">
                     {agendaPageItems.map((event) => (
                       <Card key={event.id} className="border-border/60 bg-background/60 p-4">
-                        <div className="flex items-center justify-between gap-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
                           <Badge variant="outline">{labelCasa(event.casa)}</Badge>
                           <span className="text-xs text-muted-foreground">
                             {event.dataHoraInicio
@@ -412,7 +414,7 @@ export default function Votacoes() {
                             href={safeHref(event.linksOficiais[0].url)}
                             target="_blank"
                             rel="noreferrer"
-                            className="mt-3 inline-flex text-sm font-medium text-primary hover:underline"
+                            className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline"
                           >
                             Abrir fonte oficial
                           </a>
@@ -424,7 +426,7 @@ export default function Votacoes() {
                         <Button variant="outline" size="sm" disabled={currentAgendaPage <= 1} onClick={() => setAgendaPage(currentAgendaPage - 1)}>
                           Anterior
                         </Button>
-                        <div className="flex items-center gap-1">
+                        <div className="flex flex-wrap items-center justify-center gap-1">
                           {Array.from({ length: agendaPages }).map((_, index) => {
                             const page = index + 1;
                             return (

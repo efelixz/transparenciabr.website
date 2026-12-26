@@ -18,7 +18,7 @@ export default function Cobertura() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <Header />
-      <main id="main-content" className="mx-auto max-w-5xl px-4 pb-16 pt-28 md:px-6">
+      <main id="main-content" className="mx-auto max-w-5xl px-4 pb-16 pt-24 md:px-6 md:pt-28">
         <h1 className="text-3xl font-bold md:text-4xl">Status de cobertura</h1>
         <p className="mt-4 leading-7 text-muted-foreground">
           O que está integrado no site público, o que existe só no código local ainda não
@@ -28,7 +28,7 @@ export default function Cobertura() {
         </p>
         <p className="mt-3 leading-7 text-muted-foreground">
           Inventário atualizado em {atualizado}, a partir do documento{" "}
-          <code className="rounded bg-secondary px-1 py-0.5 text-sm">{COBERTURA_DOCUMENTO_FONTE}</code>{" "}
+          <code className="break-all rounded bg-secondary px-1.5 py-0.5 text-sm">{COBERTURA_DOCUMENTO_FONTE}</code>{" "}
           do repositório. Se esta página e o site divergirem, vale o que a fonte oficial mostra —
           e você pode pedir correção na página de{" "}
           <Link to="/correcao" className="inline-flex min-h-11 items-center text-primary underline">
@@ -39,7 +39,7 @@ export default function Cobertura() {
 
         <div className="mt-8 space-y-4">
           {MODULOS_COBERTURA.map((item) => (
-            <Card key={item.modulo} className="border-border/60 p-6">
+            <Card key={item.modulo} className="border-border/60 p-4 sm:p-6">
               <h2 className="text-xl font-semibold">{item.modulo}</h2>
               <dl className="mt-3 space-y-3 leading-7">
                 <div>

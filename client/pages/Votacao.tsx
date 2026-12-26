@@ -51,7 +51,7 @@ function NominalVotesSection({ item }: { item: LegislativeMatterDetail }) {
   }, [votacoes, busca, escolha]);
 
   return (
-    <Card className="border-border/70 bg-card/70 p-6">
+    <Card className="border-border/70 bg-card/70 p-4 sm:p-6">
       <div className="mb-1 text-lg font-semibold">Como cada parlamentar votou</div>
       <p className="mb-4 text-sm leading-6 text-muted-foreground">
         {cobertura?.observacao ??
@@ -83,7 +83,7 @@ function NominalVotesSection({ item }: { item: LegislativeMatterDetail }) {
                   {votacao.orgao ? <Badge variant="outline">{votacao.orgao}</Badge> : null}
                   <Badge variant="outline">{votacao.resultado ? `Resultado: ${votacao.resultado}` : "Resultado não informado pela fonte"}</Badge>
                   {votacao.fonteUrl ? (
-                    <a href={safeHref(votacao.fonteUrl)} target="_blank" rel="noreferrer" className="font-medium text-primary hover:underline">Fonte oficial</a>
+                    <a href={safeHref(votacao.fonteUrl)} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center font-medium text-primary hover:underline">Fonte oficial</a>
                   ) : null}
                 </div>
                 {votacao.descricao ? <p className="mt-2 text-sm leading-6 text-muted-foreground">{votacao.descricao}</p> : null}
@@ -95,8 +95,8 @@ function NominalVotesSection({ item }: { item: LegislativeMatterDetail }) {
                 {votacao.votos.length ? (
                   <ul className="mt-4 grid gap-2 sm:grid-cols-2">
                     {votacao.votos.map((voto, index) => (
-                      <li key={`${voto.nome}-${index}`} className="flex items-center justify-between gap-3 rounded-xl border border-border/50 px-3 py-2 text-sm">
-                        <span>
+                      <li key={`${voto.nome}-${index}`} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/50 px-3 py-2 text-sm">
+                        <span className="min-w-0 flex-1 break-words">
                           {voto.politicoSlug ? (
                             <Link to={`/politicos/${voto.politicoSlug}`} className="font-medium text-primary hover:underline">{voto.nome}</Link>
                           ) : (
@@ -189,7 +189,7 @@ export default function Votacao() {
           ) : (
             <div className="grid gap-6 xl:grid-cols-[1.12fr_0.88fr]">
               <div className="space-y-6">
-                <Card className="border-border/70 bg-card/70 p-6">
+                <Card className="border-border/70 bg-card/70 p-4 sm:p-6">
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="outline">{labelCasa(item.casa)}</Badge>
                     <Badge variant="outline">{item.tipoMateria || "indisponível"}</Badge>
@@ -247,7 +247,7 @@ export default function Votacao() {
                   </Card>
                 </div>
 
-                <Card className="border-border/70 bg-card/70 p-6">
+                <Card className="border-border/70 bg-card/70 p-4 sm:p-6">
                   <div className="mb-4 text-lg font-semibold">Autores e relatoria</div>
                   <div className="grid gap-4 md:grid-cols-2">
                     <div>
@@ -284,7 +284,7 @@ export default function Votacao() {
                   </div>
                 </Card>
 
-                <Card className="border-border/70 bg-card/70 p-6">
+                <Card className="border-border/70 bg-card/70 p-4 sm:p-6">
                   <div className="mb-4 text-lg font-semibold">Cronologia da tramitação</div>
                   <div className="space-y-3">
                     {item.cronologia.length ? (

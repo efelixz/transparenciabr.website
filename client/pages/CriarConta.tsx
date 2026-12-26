@@ -101,8 +101,8 @@ function Field({ label, htmlFor, children, hint }: { label: React.ReactNode; htm
   );
 }
 
-const inputCls = "w-full rounded-lg border border-border bg-secondary/40 px-4 py-2.5 text-foreground placeholder-muted-foreground transition focus:outline-none focus:ring-2 focus:ring-primary";
-const selectCls = "w-full rounded-lg border border-border bg-card px-4 py-2.5 text-foreground appearance-none transition focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50";
+const inputCls = "min-h-11 w-full rounded-lg border border-border bg-secondary/40 px-4 py-2.5 text-foreground placeholder-muted-foreground transition focus:outline-none focus:ring-2 focus:ring-primary";
+const selectCls = "min-h-11 w-full rounded-lg border border-border bg-card px-4 py-2.5 text-foreground appearance-none transition focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50";
 
 export default function CriarConta() {
   const [nome, setNome] = useState("");
@@ -198,7 +198,7 @@ export default function CriarConta() {
       <Header />
       <main id="main-content" className="flex min-h-[calc(100vh-4rem)] items-center justify-center pb-12 pt-24 md:pt-28">
         <section className="w-full max-w-lg px-4 md:px-0">
-          <Card className="border border-border p-8 shadow-xl md:p-10">
+          <Card className="border border-border p-5 shadow-xl sm:p-8 md:p-10">
             {/* Cabeçalho */}
             <div className="mb-8 text-center">
               <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10">

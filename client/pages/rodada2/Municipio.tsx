@@ -41,7 +41,7 @@ export function MunicipioView({ dados }: { dados: DadosMunicipio }) {
   const municipio = prepararMunicipio(dados);
   const { localidade } = municipio;
   return (
-    <main id="main-content" className="mx-auto min-w-0 max-w-5xl px-4 pb-12 pt-28 md:pt-32">
+    <main id="main-content" className="mx-auto min-w-0 max-w-5xl px-4 pb-12 pt-24 md:pt-28">
       <h1 className="text-2xl font-bold">
         {localidade.municipioNome} · {localidade.uf}
       </h1>
@@ -77,7 +77,7 @@ export function MunicipioView({ dados }: { dados: DadosMunicipio }) {
         {municipio.contratos.length ? (
           <ul className="mt-2 grid gap-3">
             {municipio.contratos.map((contrato) => (
-              <li key={contrato.id} className="min-w-0 rounded-xl border border-border/60 p-3 text-sm">
+              <li key={contrato.id} className="min-w-0 break-words rounded-xl border border-border/60 p-3 text-sm">
                 <strong>{contrato.orgao}</strong>
                 {contrato.fornecedor ? ` · Fornecedor: ${contrato.fornecedor}` : " · Fornecedor não informado na fonte"}
                 <span className="block">

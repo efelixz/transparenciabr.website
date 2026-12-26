@@ -78,7 +78,7 @@ export default function Dossies() {
   if (forbidden) {
     return (
       <div className="min-h-screen bg-background text-foreground"><Header />
-        <main id="main-content" className="mx-auto max-w-3xl px-4 pb-16 pt-28"><Card className="p-8">Esta área é restrita a administradores. Entre com uma conta administrativa.</Card></main>
+        <main id="main-content" className="mx-auto max-w-3xl px-4 pb-16 pt-24 md:pt-28"><Card className="p-5 sm:p-8">Esta área é restrita a administradores. Entre com uma conta administrativa.</Card></main>
       </div>
     );
   }
@@ -86,7 +86,7 @@ export default function Dossies() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <Header />
-      <main id="main-content" className="mx-auto max-w-6xl px-4 pb-16 pt-28 md:px-6">
+      <main id="main-content" className="mx-auto max-w-6xl px-4 pb-16 pt-24 md:px-6 md:pt-28">
         <div className="mb-8">
           <div className="mb-3 flex items-center gap-2 text-sm text-primary"><FileText className="h-4 w-4" />Área administrativa</div>
           <h1 className="text-3xl font-bold md:text-4xl">Dossiês em PDF</h1>
@@ -97,8 +97,8 @@ export default function Dossies() {
 
         <section className="mb-10 space-y-4">
           <h2 className="text-xl font-semibold">1. Analisar e gerar</h2>
-          <div className="flex flex-wrap gap-3">
-            <label className="block text-sm font-medium" htmlFor="dossie-periodo">Período AAAA-MM (opcional)<input id="dossie-periodo" className="mt-1 block min-h-11 rounded-md border bg-background px-3 py-2" placeholder="AAAA-MM" value={period} maxLength={7} onChange={(event) => setPeriod(event.target.value.trim())} /></label>
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="block w-full text-sm font-medium sm:w-auto" htmlFor="dossie-periodo">Período AAAA-MM (opcional)<input id="dossie-periodo" className="mt-1 block min-h-11 w-full rounded-md border bg-background px-3 py-2 sm:w-auto" placeholder="AAAA-MM" value={period} maxLength={7} onChange={(event) => setPeriod(event.target.value.trim())} /></label>
             <Button type="button" variant="outline" onClick={analyze}>Executar análise</Button>
           </div>
           {analysis && (
@@ -109,7 +109,7 @@ export default function Dossies() {
               </ul>
               {analysis.limitApplied && <p className="mt-3 text-sm text-muted-foreground">A análise considerou os 500 registros mais recentes.</p>}
               <div className="mt-4 flex flex-wrap gap-3">
-                <label className="block text-sm font-medium" htmlFor="dossie-titulo">Título do dossiê<input id="dossie-titulo" className="mt-1 block min-h-11 rounded-md border bg-background px-3 py-2" placeholder="Título do dossiê" value={title} maxLength={200} onChange={(event) => setTitle(event.target.value)} /></label>
+                <label className="block w-full text-sm font-medium sm:w-auto" htmlFor="dossie-titulo">Título do dossiê<input id="dossie-titulo" className="mt-1 block min-h-11 w-full rounded-md border bg-background px-3 py-2 sm:w-auto" placeholder="Título do dossiê" value={title} maxLength={200} onChange={(event) => setTitle(event.target.value)} /></label>
                 <label className="block w-full max-w-xl text-sm font-medium" htmlFor="dossie-fontes">Fontes do dossiê, uma URL por linha (obrigatório)</label>
                 <textarea id="dossie-fontes" className="min-h-11 w-full max-w-xl rounded-md border bg-background px-3 py-2 text-sm" placeholder="Fontes (uma URL oficial ou documento por linha) — obrigatório" value={sourcesText} onChange={(event) => setSourcesText(event.target.value)} rows={3} />
                 <Button type="button" onClick={createDossier}>Gerar PDF</Button>
@@ -134,13 +134,13 @@ export default function Dossies() {
               <p className="mt-1 text-xs text-muted-foreground">Minuta administrativa gerada a partir de registros importados — não é, por si só, dossiê confirmado de escândalo nem acusação.</p>
               <p className="mt-1 break-all text-xs text-muted-foreground">SHA-256 do PDF: {item.pdfSha256}</p>
               <p className="text-xs text-muted-foreground">Criado em {formatDateTimeBR(item.createdAt)}</p>
-              <div className="mt-4 flex flex-wrap items-center gap-3">
+              <div className="mt-4 flex flex-wrap items-end gap-3">
                 <a className="inline-flex min-h-11 items-center gap-2 rounded-md px-2 text-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" href={`/api/dossies/${item.id}/pdf`}><FileDown className="h-4 w-4" />Baixar PDF</a>
-                <label className="block text-sm font-medium" htmlFor={`dossie-canal-${item.id}`}>Canal de envio<select id={`dossie-canal-${item.id}`} aria-label={`Canal de envio do dossiê ${item.title}`} className="mt-1 block min-h-11 rounded-md border bg-background px-2 py-2 text-sm" value={channel[item.id] ?? "email"} onChange={(event) => setChannel({ ...channel, [item.id]: event.target.value as "email" | "whatsapp" })}>
+                <label className="block w-full text-sm font-medium sm:w-auto" htmlFor={`dossie-canal-${item.id}`}>Canal de envio<select id={`dossie-canal-${item.id}`} aria-label={`Canal de envio do dossiê ${item.title}`} className="mt-1 block min-h-11 w-full rounded-md border bg-background px-2 py-2 text-sm sm:w-auto" value={channel[item.id] ?? "email"} onChange={(event) => setChannel({ ...channel, [item.id]: event.target.value as "email" | "whatsapp" })}>
                   <option value="email">E-mail</option>
                   <option value="whatsapp">WhatsApp</option>
                 </select></label>
-                <label className="block text-sm font-medium" htmlFor={`dossie-destinatario-${item.id}`}>Destinatário<input id={`dossie-destinatario-${item.id}`} className="mt-1 block min-h-11 w-full min-w-0 rounded-md border bg-background px-3 py-2 text-sm sm:min-w-64" placeholder={(channel[item.id] ?? "email") === "email" ? "destinatario@exemplo.org" : "+5511999998888"} value={recipient[item.id] ?? ""} onChange={(event) => setRecipient({ ...recipient, [item.id]: event.target.value })} /></label>
+                <label className="block w-full text-sm font-medium sm:flex-1 sm:w-auto" htmlFor={`dossie-destinatario-${item.id}`}>Destinatário<input id={`dossie-destinatario-${item.id}`} className="mt-1 block min-h-11 w-full min-w-0 rounded-md border bg-background px-3 py-2 text-sm sm:min-w-64" placeholder={(channel[item.id] ?? "email") === "email" ? "destinatario@exemplo.org" : "+5511999998888"} value={recipient[item.id] ?? ""} onChange={(event) => setRecipient({ ...recipient, [item.id]: event.target.value })} /></label>
                 <Button type="button" variant="outline" onClick={() => dispatch(item.id)}><Send className="mr-2 h-4 w-4" />Enviar</Button>
               </div>
             </Card>

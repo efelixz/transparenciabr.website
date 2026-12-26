@@ -135,27 +135,27 @@ export function EngagementPanel({ targetType, targetId }: EngagementPanelProps) 
   if (loadingObj) return <div className="animate-pulse h-12 bg-muted/20 rounded-md"></div>;
 
   return (
-    <div className="space-y-6 mt-8 p-6 bg-card border border-border shadow-sm rounded-xl">
+    <div className="mt-8 space-y-6 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h3 className="text-xl font-bold">Voz da População</h3>
           <p className="text-sm text-muted-foreground mt-1">Como você avalia o impacto destas ações na sociedade?</p>
         </div>
         
-        <div className="flex items-center gap-3 bg-secondary/30 p-2 rounded-lg border border-border/50">
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border/50 bg-secondary/30 p-2 sm:gap-3">
           <button 
             onClick={() => handleVote("like")}
-            className={`flex items-center gap-2 px-4 py-2 rounded-md font-medium transition-all ${userVote === 'like' ? 'bg-emerald-500/20 text-emerald-400' : 'hover:bg-secondary text-muted-foreground'}`}
+            className={`flex min-h-11 flex-1 items-center justify-center gap-2 rounded-md px-4 py-2 font-medium transition-all sm:flex-none ${userVote === 'like' ? 'bg-emerald-500/20 text-emerald-400' : 'hover:bg-secondary text-muted-foreground'}`}
           >
             <ThumbsUp className="w-4 h-4" />
             <span>Aprova ({likes})</span>
           </button>
           
-          <div className="w-px h-6 bg-border/60"></div>
+          <div className="hidden h-6 w-px bg-border/60 sm:block"></div>
           
           <button 
             onClick={() => handleVote("dislike")}
-            className={`flex items-center gap-2 px-4 py-2 rounded-md font-medium transition-all ${userVote === 'dislike' ? 'bg-destructive/20 text-destructive' : 'hover:bg-secondary text-muted-foreground'}`}
+            className={`flex min-h-11 flex-1 items-center justify-center gap-2 rounded-md px-4 py-2 font-medium transition-all sm:flex-none ${userVote === 'dislike' ? 'bg-destructive/20 text-destructive' : 'hover:bg-secondary text-muted-foreground'}`}
           >
             <ThumbsDown className="w-4 h-4" />
             <span>Reprova ({dislikes})</span>
@@ -172,7 +172,7 @@ export function EngagementPanel({ targetType, targetId }: EngagementPanelProps) 
         </h4>
 
         {authToken ? (
-          <form onSubmit={handlePostComment} className="flex gap-3 items-end">
+          <form onSubmit={handlePostComment} className="flex flex-col gap-3 sm:flex-row sm:items-end">
             <div className="flex-1">
               <textarea 
                 value={newComment}
@@ -181,13 +181,13 @@ export function EngagementPanel({ targetType, targetId }: EngagementPanelProps) 
                 className="w-full min-h-[80px] p-3 rounded-lg border border-border bg-secondary/20 focus:outline-none focus:ring-2 focus:ring-primary/60 resize-y text-sm"
               />
             </div>
-            <Button type="submit" disabled={!newComment.trim()}>Comentar</Button>
+            <Button type="submit" className="w-full sm:w-auto" disabled={!newComment.trim()}>Comentar</Button>
           </form>
         ) : (
-          <div className="bg-secondary/40 border border-border p-4 rounded-lg flex items-center justify-between relative overflow-hidden group">
+          <div className="group relative flex flex-col gap-3 overflow-hidden rounded-lg border border-border bg-secondary/40 p-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="absolute inset-0 bg-gradient-to-r from-primary/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity"></div>
             <p className="text-sm font-medium z-10">Crie ou entre na sua conta para participar do debate.</p>
-            <Button variant="outline" size="sm" onClick={() => window.location.href = "/login"} className="z-10">Entrar p/ Comentar</Button>
+            <Button variant="outline" size="sm" onClick={() => window.location.href = "/login"} className="z-10 w-full sm:w-auto">Entrar p/ Comentar</Button>
           </div>
         )}
 

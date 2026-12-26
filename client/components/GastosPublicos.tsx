@@ -388,7 +388,7 @@ function PressLayer({ profile }: { profile: PublicSpendingProfile }) {
                     type="button"
                     aria-pressed={filter === entry.id}
                     onClick={() => setFilter(entry.id)}
-                    className={`rounded-full border px-3 py-1 text-sm transition-colors ${
+                    className={`inline-flex min-h-11 items-center rounded-full border px-3.5 py-2 text-sm transition-colors ${
                       filter === entry.id
                         ? "border-primary bg-primary text-primary-foreground"
                         : "border-border bg-card/70 text-muted-foreground hover:text-foreground"
@@ -399,13 +399,13 @@ function PressLayer({ profile }: { profile: PublicSpendingProfile }) {
                 );
               })}
             </div>
-            <label className="ml-auto flex items-center gap-2 text-sm text-muted-foreground">
+            <label className="flex w-full flex-wrap items-center gap-2 text-sm text-muted-foreground sm:ml-auto sm:w-auto">
               Ordenar por data
               <select
                 value={order}
                 onChange={(event) => setOrder(event.target.value as "recentes" | "antigas")}
                 aria-label="Ordenar notícias por data"
-                className="h-11 rounded-md border border-input bg-background px-2 text-sm text-foreground"
+                className="h-11 w-full rounded-md border border-input bg-background px-2 text-sm text-foreground sm:w-auto"
               >
                 <option value="recentes">Mais recentes primeiro</option>
                 <option value="antigas">Mais antigas primeiro</option>

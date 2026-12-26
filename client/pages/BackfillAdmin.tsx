@@ -231,7 +231,7 @@ export default function BackfillAdmin() {
       {toast && (
         <div
           role={toast.type === "ok" ? "status" : "alert"}
-          className={`fixed top-4 right-4 z-50 flex items-center gap-2 px-4 py-3 rounded-lg shadow-xl text-sm font-medium transition-all
+          className={`fixed left-4 right-4 top-4 z-50 flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-lg px-4 py-3 text-sm font-medium shadow-xl transition-all sm:left-auto
             ${toast.type === "ok" ? "bg-emerald-600" : "bg-red-600"}`}
         >
           {toast.type === "ok" ? <CheckCircle2 className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}
@@ -241,7 +241,7 @@ export default function BackfillAdmin() {
 
       {/* Header */}
       <header className="border-b border-slate-800 bg-slate-900/60 backdrop-blur sticky top-0 z-40">
-        <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-lg bg-indigo-600 flex items-center justify-center">
               <Database className="w-5 h-5" />
@@ -262,7 +262,7 @@ export default function BackfillAdmin() {
             <button
               onClick={fetchCoverage}
               disabled={loadingCoverage}
-              className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
+              className="flex h-11 w-11 items-center justify-center rounded-lg bg-slate-800 text-slate-300 transition-colors hover:bg-slate-700"
               aria-label="Atualizar cobertura" title="Atualizar cobertura"
             >
               <RefreshCw className={`w-4 h-4 ${loadingCoverage ? "animate-spin" : ""}`} />
@@ -271,12 +271,12 @@ export default function BackfillAdmin() {
         </div>
       </header>
 
-      <main id="main-content" className="max-w-7xl mx-auto px-6 py-8 space-y-8">
+      <main id="main-content" className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6">
 
         {/* Progress Banner */}
         {isRunning && (
-          <div className="rounded-xl border border-indigo-500/30 bg-indigo-950/40 p-5">
-            <div className="flex items-center justify-between mb-3">
+          <div className="rounded-xl border border-indigo-500/30 bg-indigo-950/40 p-4 sm:p-5">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-indigo-300 font-medium">
                 <Activity className="w-5 h-5 animate-pulse" />
                 Backfill em execução...
@@ -361,7 +361,7 @@ export default function BackfillAdmin() {
                     type="number"
                     value={batchSize}
                     onChange={(e) => setBatchSize(Number(e.target.value))}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-indigo-500"
+                    className="min-h-11 w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-base text-slate-100 focus:border-indigo-500 focus:outline-none sm:text-sm"
                     min={10}
                     max={1000}
                   />
@@ -372,7 +372,7 @@ export default function BackfillAdmin() {
                     type="number"
                     value={limit}
                     onChange={(e) => setLimit(Number(e.target.value))}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-indigo-500"
+                    className="min-h-11 w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-base text-slate-100 focus:border-indigo-500 focus:outline-none sm:text-sm"
                     min={0}
                   />
                 </div>
@@ -382,7 +382,7 @@ export default function BackfillAdmin() {
                     type="number"
                     value={startId}
                     onChange={(e) => setStartId(Number(e.target.value))}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-indigo-500"
+                    className="min-h-11 w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-base text-slate-100 focus:border-indigo-500 focus:outline-none sm:text-sm"
                     min={0}
                   />
                 </div>
@@ -430,7 +430,7 @@ export default function BackfillAdmin() {
                     onChange={(e) => setSingleSlug(e.target.value)}
                     onKeyDown={(e) => e.key === "Enter" && handleRunSingle()}
                     placeholder="ex: marcelo-secretti"
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-violet-500"
+                    className="min-h-11 w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-base text-slate-100 placeholder-slate-500 focus:border-violet-500 focus:outline-none sm:text-sm"
                   />
                 </div>
 
@@ -491,7 +491,7 @@ export default function BackfillAdmin() {
           {/* Cobertura de campos */}
           <div className="lg:col-span-2">
             <section className="rounded-xl border border-slate-700/50 bg-slate-900/60 p-5">
-              <div className="flex items-center justify-between mb-5">
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                 <h2 className="font-semibold text-slate-200 flex items-center gap-2">
                   <BarChart3 className="w-4 h-4 text-cyan-400" />
                   Cobertura de Campos
@@ -519,28 +519,30 @@ export default function BackfillAdmin() {
                     {coverage.total?.toLocaleString("pt-BR")} políticos no banco
                   </div>
 
-                  <div className="space-y-2 max-h-[600px] overflow-y-auto pr-1">
+                  <div className="max-h-[600px] space-y-3 overflow-y-auto pr-1 sm:space-y-2">
                     {coverage.fields.map((f) => (
-                      <div key={f.field} className="flex items-center gap-3">
-                        <div className="w-48 flex-none">
-                          <div className="text-xs text-slate-300 truncate" title={f.field}>
+                      <div key={f.field} className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
+                        <div className="flex items-baseline justify-between gap-2 sm:w-44 sm:flex-none sm:block">
+                          <div className="truncate text-xs text-slate-300" title={f.field}>
                             {f.field.replace("[direto] ", "").replace(/_/g, " ")}
                           </div>
                           {f.field.includes("[direto]") && (
-                            <span className="text-xs text-indigo-400">campo direto</span>
+                            <span className="shrink-0 text-xs text-indigo-400">campo direto</span>
                           )}
                         </div>
-                        <div className="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden">
-                          <div
-                            className={`h-full rounded-full transition-all ${coverageBg(f.percentage)}`}
-                            style={{ width: `${f.percentage}%` }}
-                          />
-                        </div>
-                        <div className={`w-12 text-right text-xs font-mono font-medium ${coverageColor(f.percentage)}`}>
-                          {f.percentage}%
-                        </div>
-                        <div className="w-20 text-right text-xs text-slate-500">
-                          {f.filled.toLocaleString("pt-BR")}/{f.total.toLocaleString("pt-BR")}
+                        <div className="flex flex-1 items-center gap-3">
+                          <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-800">
+                            <div
+                              className={`h-full rounded-full transition-all ${coverageBg(f.percentage)}`}
+                              style={{ width: `${f.percentage}%` }}
+                            />
+                          </div>
+                          <div className={`w-12 shrink-0 text-right font-mono text-xs font-medium ${coverageColor(f.percentage)}`}>
+                            {f.percentage}%
+                          </div>
+                          <div className="w-20 shrink-0 text-right text-xs text-slate-500">
+                            {f.filled.toLocaleString("pt-BR")}/{f.total.toLocaleString("pt-BR")}
+                          </div>
                         </div>
                       </div>
                     ))}

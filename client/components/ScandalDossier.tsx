@@ -1159,9 +1159,9 @@ export default function ScandalDossier({ caseItem }: ScandalDossierProps) {
   return (
     <div className="space-y-6">
       <Card className="overflow-hidden border-border/60 bg-card/80 p-0" role="region" aria-labelledby="caso-titulo">
-        <div className="border-b border-border/40 bg-gradient-to-r from-rose-950/40 via-card to-card p-6">
+        <div className="border-b border-border/40 bg-gradient-to-r from-rose-950/40 via-card to-card p-4 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
+            <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant="outline" className="border-rose-500/30 bg-rose-500/10 text-rose-200">
                   <span className="mr-2 inline-block h-2 w-2 rounded-full bg-rose-400" aria-hidden />
@@ -1181,7 +1181,7 @@ export default function ScandalDossier({ caseItem }: ScandalDossierProps) {
               </h2>
               <p className="mt-1 text-muted-foreground">{caseItem.subtitulo}</p>
             </div>
-            <div className="text-right">
+            <div className="text-left sm:text-right">
               <p className="text-xs text-muted-foreground">Última atualização</p>
               <p className="font-semibold">{caseItem.ultimaAtualizacao}</p>
             </div>
@@ -1219,7 +1219,7 @@ export default function ScandalDossier({ caseItem }: ScandalDossierProps) {
           </div>
         </div>
 
-        <div className="border-b border-border/40 bg-primary/5 p-6">
+        <div className="border-b border-border/40 bg-primary/5 p-4 sm:p-6">
           <div className="mb-3 flex items-center gap-2">
             <Sparkles className="h-5 w-5 text-primary" aria-hidden />
             <h3 className="font-bold">Entenda em 30 segundos</h3>
@@ -1234,20 +1234,20 @@ export default function ScandalDossier({ caseItem }: ScandalDossierProps) {
           </div>
         </div>
 
-        <div className="p-6">
+        <div className="p-4 sm:p-6">
           <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-5">
-            <TabsList className="h-auto w-full flex-wrap justify-start gap-2 rounded-2xl border border-border/60 bg-secondary/20 p-2">
-              <TabsTrigger value="overview">Visão geral</TabsTrigger>
-              <TabsTrigger value="timeline">Linha do tempo</TabsTrigger>
-              <TabsTrigger value="entities">Envolvidos</TabsTrigger>
-              <TabsTrigger value="graph">Rede de conexões</TabsTrigger>
-              <TabsTrigger value="documents">Documentos</TabsTrigger>
-              <TabsTrigger value="money">Fluxo do dinheiro</TabsTrigger>
-              <TabsTrigger value="evidence">Fato x disputa</TabsTrigger>
-              <TabsTrigger value="ai">IA explica</TabsTrigger>
-              <TabsTrigger value="learning">Aprendizado</TabsTrigger>
-              <TabsTrigger value="context">Contexto público</TabsTrigger>
-              <TabsTrigger value="updates">Atualizações</TabsTrigger>
+            <TabsList className="h-auto w-full flex-nowrap justify-start gap-2 overflow-x-auto rounded-2xl border border-border/60 bg-secondary/20 p-2 sm:flex-wrap">
+              <TabsTrigger className="shrink-0" value="overview">Visão geral</TabsTrigger>
+              <TabsTrigger className="shrink-0" value="timeline">Linha do tempo</TabsTrigger>
+              <TabsTrigger className="shrink-0" value="entities">Envolvidos</TabsTrigger>
+              <TabsTrigger className="shrink-0" value="graph">Rede de conexões</TabsTrigger>
+              <TabsTrigger className="shrink-0" value="documents">Documentos</TabsTrigger>
+              <TabsTrigger className="shrink-0" value="money">Fluxo do dinheiro</TabsTrigger>
+              <TabsTrigger className="shrink-0" value="evidence">Fato x disputa</TabsTrigger>
+              <TabsTrigger className="shrink-0" value="ai">IA explica</TabsTrigger>
+              <TabsTrigger className="shrink-0" value="learning">Aprendizado</TabsTrigger>
+              <TabsTrigger className="shrink-0" value="context">Contexto público</TabsTrigger>
+              <TabsTrigger className="shrink-0" value="updates">Atualizações</TabsTrigger>
             </TabsList>
 
             <TabsContent value="overview" className="space-y-5">
@@ -1339,7 +1339,7 @@ export default function ScandalDossier({ caseItem }: ScandalDossierProps) {
                 </div>
               </Card>
 
-              <ScrollArea className="h-[720px] rounded-2xl border border-border/60 bg-card/70 p-4">
+              <ScrollArea className="h-[60dvh] max-h-[720px] min-h-[300px] rounded-2xl border border-border/60 bg-card/70 p-3 sm:p-4 lg:h-[720px]">
                 <div className="space-y-4 pr-2">
                   {filteredTimeline.map((event, index) => (
                     <Card key={`${event.data}-${index}`} className="border-border/60 p-4">
@@ -1534,7 +1534,7 @@ export default function ScandalDossier({ caseItem }: ScandalDossierProps) {
                     aria-valuetext={replaySteps[Math.min(replayStepIndex, replaySteps.length - 1)]?.label || "Sem marco"}
                     className="w-full"
                   />
-                  <div className="mt-2 flex items-center justify-between text-xs text-muted-foreground">
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
                     <span>Origem da malha</span>
                     <span>{replaySteps[Math.min(replayStepIndex, replaySteps.length - 1)]?.label || "Sem marco"}</span>
                     <span>Estado atual</span>
@@ -1542,8 +1542,8 @@ export default function ScandalDossier({ caseItem }: ScandalDossierProps) {
                 </div>
               </Card>
 
-              <Card className="border-border/60 p-5">
-                <div className="mb-3 flex items-center justify-between gap-3">
+              <Card className="border-border/60 p-4 sm:p-5">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
                     <Network className="h-4 w-4 text-primary" aria-hidden />
                     {graphLabel(graphView)}
@@ -1595,9 +1595,9 @@ export default function ScandalDossier({ caseItem }: ScandalDossierProps) {
 
               <div className="grid gap-4 xl:grid-cols-2">
                 {filteredDocuments.map((document) => (
-                  <Card key={document.id} className="border-border/60 p-5">
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
+                  <Card key={document.id} className="border-border/60 p-4 sm:p-5">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <Badge variant="outline">{document.tipo}</Badge>
                           <Badge variant="secondary">{document.grauRelevancia}</Badge>
@@ -1721,7 +1721,7 @@ export default function ScandalDossier({ caseItem }: ScandalDossierProps) {
               )}
 
               {moneyView === "trilha" && (
-                <ScrollArea className="h-[560px] rounded-2xl border border-border/60 p-4">
+                <ScrollArea className="h-[60dvh] max-h-[560px] min-h-[280px] rounded-2xl border border-border/60 p-3 sm:p-4 lg:h-[560px]">
                   <div className="space-y-4 pr-2">
                     {sections.moneyFlow.items.map((step, index) => (
                       <Card key={step.id} className="border-border/60 p-4">
@@ -1746,7 +1746,7 @@ export default function ScandalDossier({ caseItem }: ScandalDossierProps) {
                         <p className="text-sm font-medium">Camadas geoespaciais</p>
                       </div>
                       <Select value={geoLayer} onValueChange={(value) => setGeoLayer(value as "municipios" | "estados" | "rotas" | "calor") }>
-                        <SelectTrigger className="w-[220px]">
+                        <SelectTrigger className="w-full sm:w-[220px]">
                           <SelectValue placeholder="Camada" />
                         </SelectTrigger>
                         <SelectContent>
@@ -1771,8 +1771,8 @@ export default function ScandalDossier({ caseItem }: ScandalDossierProps) {
                       <div className="mt-3 rounded-xl border border-border/50 bg-secondary/20 p-3 text-sm">
                         {(flow.path ?? []).map((marker: any, index: number) => (
                           <div key={`${flow.id}-${marker.role}-${index}`}>
-                            <div className="flex items-center justify-between">
-                              <span className="font-medium">{marker.label}</span>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="min-w-0 break-words font-medium">{marker.label}</span>
                               <Badge variant="secondary" className="text-xs">{marker.role}</Badge>
                             </div>
                             <div className="mt-1 text-xs text-muted-foreground">
@@ -1883,7 +1883,7 @@ export default function ScandalDossier({ caseItem }: ScandalDossierProps) {
                     setLearningTrack(value as LearningTrack);
                     trackFeatureEvent("learning", `track_${value}`);
                   }}>
-                    <SelectTrigger className="w-[220px]">
+                    <SelectTrigger className="w-full sm:w-[220px]">
                       <SelectValue placeholder="Trilha" />
                     </SelectTrigger>
                     <SelectContent>
@@ -1951,7 +1951,7 @@ export default function ScandalDossier({ caseItem }: ScandalDossierProps) {
                               type="button"
                               onClick={() => setQuizAnswers((current) => ({ ...current, [question.id]: index }))}
                               className={cn(
-                                "rounded-lg border px-3 py-2 text-left text-sm transition",
+                                "min-h-11 rounded-lg border px-3 py-2 text-left text-sm transition",
                                 selected ? "border-primary/40 bg-primary/10" : "border-border/50 bg-background/40",
                                 reveal && isCorrect && "border-emerald-500/40 bg-emerald-500/10",
                                 reveal && selected && !isCorrect && "border-rose-500/40 bg-rose-500/10",
@@ -2024,7 +2024,7 @@ export default function ScandalDossier({ caseItem }: ScandalDossierProps) {
             </TabsContent>
 
             <TabsContent value="updates" className="space-y-4">
-              <ScrollArea className="h-[540px] rounded-2xl border border-border/60 p-4">
+              <ScrollArea className="h-[60dvh] max-h-[540px] min-h-[280px] rounded-2xl border border-border/60 p-3 sm:p-4 lg:h-[540px]">
                 <div className="space-y-4 pr-2">
                   {sections.updates.items.map((item) => (
                     <Card key={`${item.data}-${item.texto}`} className="border-border/60 p-4">
@@ -2155,7 +2155,7 @@ export default function ScandalDossier({ caseItem }: ScandalDossierProps) {
                         key={`${hit.kind}-${hit.value}`}
                         type="button"
                         onClick={() => jumpToSemantic(hit)}
-                        className="rounded-full border border-border/60 bg-secondary/20 px-3 py-1 text-xs text-muted-foreground hover:border-primary/30 hover:text-primary"
+                        className="inline-flex min-h-11 items-center rounded-full border border-border/60 bg-secondary/20 px-3 py-2 text-xs text-muted-foreground hover:border-primary/30 hover:text-primary"
                       >
                         {hit.value}
                       </button>

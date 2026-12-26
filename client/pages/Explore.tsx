@@ -115,7 +115,7 @@ function ResultCard({ result, query }: { result: ExploreResult; query: string })
     <Link to={withExploreContext(result.href, query)} className="group block rounded-3xl border border-border/70 bg-card/85 p-5 transition hover:border-primary/40 hover:bg-card">
       <div className="flex items-start justify-between gap-4">
         <div className="flex min-w-0 items-start gap-4">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-border/70 bg-secondary/60">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-border/70 bg-secondary/60">
             <Icon className="h-5 w-5 text-primary" />
           </div>
           <div className="min-w-0 space-y-2">
@@ -129,7 +129,7 @@ function ResultCard({ result, query }: { result: ExploreResult; query: string })
               {result.tags.slice(0, 4).map((tag) => <Badge key={tag.label} variant="secondary" className="px-2.5 py-1 text-xs">{tag.label}</Badge>)}
             </div>
             <div className="grid gap-2 text-sm text-muted-foreground md:grid-cols-2">
-              {result.metadata.slice(0, 4).map((item) => <div key={`${result.id}-${item.label}`}><span className="font-medium text-foreground">{item.label}:</span> {item.value}</div>)}
+              {result.metadata.slice(0, 4).map((item) => <div key={`${result.id}-${item.label}`} className="min-w-0 break-words"><span className="font-medium text-foreground">{item.label}:</span> {item.value}</div>)}
             </div>
           </div>
         </div>
@@ -174,7 +174,7 @@ function TrendingSection({ data, setParam }: { data: ExploreResponse | undefined
         <div className="mb-5 flex flex-wrap gap-2">
           {TRENDING_TABS.map(({ id, label, icon: Icon }) => (
             <button key={id} onClick={() => setActiveTab(id)}
-              className={`flex items-center gap-2 rounded-full border px-4 py-1.5 text-sm font-medium transition ${activeTab === id ? "border-primary bg-primary/10 text-primary" : "border-border/60 bg-background/60 text-muted-foreground hover:border-primary/40 hover:text-foreground"}`}>
+              className={`flex min-h-11 items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition ${activeTab === id ? "border-primary bg-primary/10 text-primary" : "border-border/60 bg-background/60 text-muted-foreground hover:border-primary/40 hover:text-foreground"}`}>
               <Icon className="h-3.5 w-3.5" />{label}
             </button>
           ))}
@@ -320,7 +320,7 @@ export default function Explore() {
                   <ShieldCheck className="h-3.5 w-3.5 text-primary" /> Hub de descoberta cívica
                 </div>
                 <div className="space-y-3">
-                  <h1 className="max-w-4xl text-4xl font-semibold tracking-tight md:text-5xl">
+                  <h1 className="max-w-4xl text-2xl font-semibold tracking-tight sm:text-4xl md:text-5xl">
                     Explore pessoas, matérias, votações, regiões, partidos e órgãos públicos
                   </h1>
                   <p className="max-w-3xl text-base leading-7 text-muted-foreground">
@@ -361,8 +361,8 @@ export default function Explore() {
                 <div className="space-y-3">
                   {(data?.sync?.sources ?? []).map((source) => (
                     <div key={source.id} className="rounded-2xl border border-border/70 bg-background/70 p-3">
-                      <div className="flex items-center justify-between gap-3">
-                        <div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+                        <div className="min-w-0">
                           <div className="font-medium">{source.label}</div>
                           <div className="text-sm text-muted-foreground">{source.detail}</div>
                         </div>
@@ -404,12 +404,12 @@ export default function Explore() {
                       <div className="max-h-[26rem] overflow-auto p-2">
                         {suggestionsQuery.data.suggestions.map((s) => (
                           <button key={s.id} type="button" onClick={() => selectSuggestion(s.label, s.href)}
-                            className="flex w-full items-center justify-between rounded-xl px-3 py-3 text-left transition hover:bg-secondary">
-                            <div>
-                              <div className="font-medium">{s.label}</div>
+                            className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-3 py-3 text-left transition hover:bg-secondary">
+                            <div className="min-w-0">
+                              <div className="break-words font-medium">{s.label}</div>
                               <div className="text-sm text-muted-foreground">{labelForType(s.tipo)}{s.subtitulo ? ` • ${s.subtitulo}` : ""}</div>
                             </div>
-                            <div className="text-xs text-muted-foreground">{s.fonte.nome}</div>
+                            <div className="shrink-0 text-xs text-muted-foreground">{s.fonte.nome}</div>
                           </button>
                         ))}
                       </div>
@@ -540,9 +540,9 @@ export default function Explore() {
                 <div className="space-y-6">
                   {data.groups.map((group) => (
                     <section key={group.tipo} className="space-y-4">
-                      <div className="flex items-center justify-between gap-3">
-                        <div>
-                          <h2 className="text-2xl font-semibold">{group.titulo}</h2>
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <h2 className="text-xl font-semibold sm:text-2xl">{group.titulo}</h2>
                           <p className="text-sm text-muted-foreground">{group.total} item(ns) nesta página</p>
                         </div>
                         <Button variant="outline" onClick={() => setParam("entity", group.tipo)}>Ver só {labelForType(group.tipo).toLowerCase()}</Button>
@@ -556,7 +556,7 @@ export default function Explore() {
               )}
 
               {data && (
-                <div className="flex items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="text-sm text-muted-foreground">Página {data.page} de {data.totalPages}</div>
                   <div className="flex gap-2">
                     <Button variant="outline" disabled={data.page <= 1} onClick={() => setParam("page", String(data.page - 1))}>Anterior</Button>
@@ -574,7 +574,7 @@ export default function Explore() {
                   <div className="mt-4 flex flex-wrap gap-2">
                     {history.map((item) => (
                       <button key={item} type="button" onClick={() => setDraft(item)}
-                        className="rounded-full border border-border/70 px-3 py-1.5 text-sm transition hover:border-primary/40 hover:text-primary">
+                        className="inline-flex min-h-11 items-center rounded-full border border-border/70 px-3.5 py-2 text-sm transition hover:border-primary/40 hover:text-primary">
                         {item}
                       </button>
                     ))}
@@ -588,7 +588,7 @@ export default function Explore() {
                 <div className="mt-4 flex flex-wrap gap-2">
                   {(data?.facets?.topics?.slice(0, 12) ?? []).map((topic) => (
                     <button key={topic} type="button" onClick={() => setParam("topic", topic)}
-                      className="rounded-full border border-border/70 bg-background/70 px-3 py-1.5 text-sm transition hover:border-primary/40 hover:text-primary">
+                      className="inline-flex min-h-11 items-center rounded-full border border-border/70 bg-background/70 px-3.5 py-2 text-sm transition hover:border-primary/40 hover:text-primary">
                       {topic}
                     </button>
                   ))}

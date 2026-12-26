@@ -32,7 +32,7 @@ export default function Footer() {
   return (
     <footer className="border-t border-border/30 bg-secondary/20 py-10" role="contentinfo">
       <div className="mx-auto max-w-7xl px-4 md:px-6">
-        <div className="grid gap-8 md:grid-cols-3">
+        <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
           <div>
             <p className="mb-2 flex items-center gap-2 font-extrabold tracking-tight">
               <Shield className="h-5 w-5 text-primary" aria-hidden />
@@ -45,7 +45,7 @@ export default function Footer() {
           </div>
           <nav aria-label="Navegação do rodapé">
             <h2 className="mb-2 font-bold">Navegação</h2>
-            <ul className="grid grid-cols-2" role="list">
+            <ul className="grid grid-cols-1 gap-x-2 min-[360px]:grid-cols-2" role="list">
               {NAV.map((link) => (
                 <li key={link.to}>
                   <Link to={link.to} className={linkClass}>{link.label}</Link>

@@ -322,7 +322,7 @@ export default function AdminDashboard() {
           {/* Header Dashboard */}
           <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-6 mb-10">
             <div>
-              <div className="flex items-center gap-2 mb-3">
+              <div className="mb-3 flex flex-wrap items-center gap-2">
                 <Badge variant="outline" className="rounded-full border-blue-500/30 bg-blue-500/10 text-blue-400 px-3">
                   <Activity className="w-3 h-3 mr-1.5" /> Administração TransparênciaBR
                 </Badge>
@@ -332,7 +332,7 @@ export default function AdminDashboard() {
                   </Badge>
                 )}
               </div>
-              <h1 className="text-4xl font-bold tracking-tight text-white mb-2">Central de Comando</h1>
+              <h1 className="mb-2 text-2xl font-bold tracking-tight text-white sm:text-4xl">Central de Comando</h1>
               <p className="text-slate-400 max-w-2xl">
                 O site está operando em modo <strong>PostgreSQL Nativo</strong>. {fieldStatus?.data?.length || 0} campos automáticos estão sendo monitorados.
               </p>
@@ -352,18 +352,18 @@ export default function AdminDashboard() {
           </div>
 
           <Tabs defaultValue="automations" className="space-y-6">
-            <TabsList className="grid w-full grid-cols-1 gap-2 bg-slate-900/80 border border-slate-800 p-1 rounded-xl h-auto sm:grid-cols-4 sm:gap-1">
-              <TabsTrigger value="automations" className="w-full rounded-lg px-4 py-3 data-[state=active]:bg-blue-600 data-[state=active]:text-white">
-                <Zap className="w-4 h-4 mr-2" /> Robôs & Automações
+            <TabsList className="grid h-auto w-full grid-cols-1 gap-2 rounded-xl border border-slate-800 bg-slate-900/80 p-1 sm:grid-cols-2 sm:gap-1 lg:grid-cols-4">
+              <TabsTrigger value="automations" className="w-full whitespace-normal rounded-lg px-3 py-3 text-center data-[state=active]:bg-blue-600 data-[state=active]:text-white">
+                <Zap className="mr-2 h-4 w-4 shrink-0" /> Robôs & Automações
               </TabsTrigger>
-              <TabsTrigger value="health" className="w-full rounded-lg px-4 py-3 data-[state=active]:bg-blue-600 data-[state=active]:text-white">
-                <Activity className="w-4 h-4 mr-2" /> Saúde de Dados
+              <TabsTrigger value="health" className="w-full whitespace-normal rounded-lg px-3 py-3 text-center data-[state=active]:bg-blue-600 data-[state=active]:text-white">
+                <Activity className="mr-2 h-4 w-4 shrink-0" /> Saúde de Dados
               </TabsTrigger>
-              <TabsTrigger value="infra" className="w-full rounded-lg px-4 py-3 data-[state=active]:bg-blue-600 data-[state=active]:text-white">
-                <Terminal className="w-4 h-4 mr-2" /> Infraestrutura
+              <TabsTrigger value="infra" className="w-full whitespace-normal rounded-lg px-3 py-3 text-center data-[state=active]:bg-blue-600 data-[state=active]:text-white">
+                <Terminal className="mr-2 h-4 w-4 shrink-0" /> Infraestrutura
               </TabsTrigger>
-              <TabsTrigger value="review" className="w-full rounded-lg px-4 py-3 data-[state=active]:bg-blue-600 data-[state=active]:text-white">
-                <ShieldAlert className="w-4 h-4 mr-2" /> Revisão ({scandalReview.length}) {notifications.length > 0 && <span className="ml-1 rounded-full bg-amber-400 px-1.5 text-xs text-slate-950">{notifications.length}</span>}
+              <TabsTrigger value="review" className="w-full whitespace-normal rounded-lg px-3 py-3 text-center data-[state=active]:bg-blue-600 data-[state=active]:text-white">
+                <ShieldAlert className="mr-2 h-4 w-4 shrink-0" /> Revisão ({scandalReview.length}) {notifications.length > 0 && <span className="ml-1 rounded-full bg-amber-400 px-1.5 text-xs text-slate-950">{notifications.length}</span>}
               </TabsTrigger>
             </TabsList>
 
@@ -405,7 +405,7 @@ export default function AdminDashboard() {
                           </div>
 
                             <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
-                            <div className="text-left sm:text-right hidden sm:block">
+                            <div className="text-left sm:text-right">
                               <div className="text-xs text-slate-500 uppercase font-bold tracking-tighter">
                                 {job.status === 'processing' ? 'Progresso' : 'Última Execução'}
                               </div>
@@ -417,7 +417,7 @@ export default function AdminDashboard() {
                               onClick={() => handleRunTask(job.id)}
                               disabled={job.status === 'processing'}
                               className={cn(
-                                "h-9 w-full sm:w-auto rounded-lg px-4 font-semibold transition-all",
+                                "min-h-11 w-full sm:w-auto rounded-lg px-4 font-semibold transition-all",
                                 job.status === 'processing' ? "bg-slate-800 text-slate-500" : "bg-white text-slate-950 hover:bg-blue-500 hover:text-white"
                               )}
                             >
@@ -448,7 +448,7 @@ export default function AdminDashboard() {
                        <div className="space-y-3">
                           {fieldStatus?.data?.slice(0, 4).map((f: any) => (
                             <div key={f.field}>
-                              <div className="flex justify-between text-xs mb-1.5 px-1">
+                              <div className="mb-1.5 flex flex-wrap justify-between gap-2 px-1 text-xs">
                                 <span className="text-slate-400 capitalize">{f.field.replace(/_/g, ' ')}</span>
                                 <span className="text-slate-200 font-mono">{f.percentage}%</span>
                               </div>
@@ -605,7 +605,7 @@ export default function AdminDashboard() {
                                     {[item.party, item.state].filter(Boolean).join("/") || item.slug}
                                   </span>
                                 </div>
-                                <div className="flex items-center gap-2">
+                                <div className="flex flex-wrap items-center gap-2">
                                   {item.qualityScore != null && (
                                     <Badge variant="outline" className="text-xs">
                                       Score {item.qualityScore}
@@ -644,7 +644,7 @@ export default function AdminDashboard() {
                                   }
                                   placeholder="Nota editorial opcional (ex.: corrigida referência de cargo)"
                                   aria-label={`Nota de moderação de ${item.displayName}`}
-                                  className="flex-1 rounded-lg border border-slate-800 bg-slate-900 px-3 py-2 text-xs text-slate-200 placeholder:text-slate-500 focus:border-primary focus:outline-none"
+                                  className="min-h-11 flex-1 rounded-lg border border-slate-800 bg-slate-900 px-3 py-2 text-base text-slate-200 placeholder:text-slate-500 focus:border-primary focus:outline-none sm:text-sm"
                                 />
                                 <div className="flex gap-2">
                                   <Button
@@ -745,8 +745,8 @@ export default function AdminDashboard() {
                         <Badge variant="outline">{item.payload_json?.status || "pending"}</Badge>
                       </div>
                       {item.payload_json?.reviewHistory?.length > 0 && <p className="mt-2 text-xs text-slate-500">Última decisão: {item.payload_json.reviewHistory[item.payload_json.reviewHistory.length - 1].from} → {item.payload_json.reviewHistory[item.payload_json.reviewHistory.length - 1].to} em {formatDateTimeBR(item.payload_json.reviewHistory[item.payload_json.reviewHistory.length - 1].at)}</p>}
-                      {item.payload_json?.link && <a className="mt-3 inline-block text-xs text-blue-300 underline" href={safeHref(item.payload_json.link)} target="_blank" rel="noreferrer">Abrir matéria original ↗</a>}
-                      <input aria-label="URLs de investigações e documentos" value={reviewLinks[item.id] || ""} onChange={(event) => setReviewLinks((current) => ({ ...current, [item.id]: event.target.value }))} placeholder="Cole URLs de processos ou documentos (separadas por espaço)" className="mt-3 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200" />
+                      {item.payload_json?.link && <a className="mt-2 inline-flex min-h-11 items-center text-sm text-blue-300 underline" href={safeHref(item.payload_json.link)} target="_blank" rel="noreferrer">Abrir matéria original ↗</a>}
+                      <input aria-label="URLs de investigações e documentos" value={reviewLinks[item.id] || ""} onChange={(event) => setReviewLinks((current) => ({ ...current, [item.id]: event.target.value }))} placeholder="Cole URLs de processos ou documentos (separadas por espaço)" className="mt-2 min-h-11 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-base text-slate-200 sm:text-sm" />
                       <div className="mt-4 flex flex-wrap gap-2">
                         <Button size="sm" onClick={() => handleReview(item.id, "approved")}>Aprovar</Button>
                         <Button size="sm" variant="outline" onClick={() => handleReview(item.id, "needs_evidence")}>Pedir evidência</Button>

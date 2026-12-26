@@ -26,7 +26,7 @@ export default function SimuladorAposentadoria({ onSimular = simularPadrao }:
   const [antes, setAntes] = useState(true); const [contrib2019, setContrib2019] = useState("");
   const [resultado, setResultado] = useState<ResultadoSimulacao | null>(null);
   const [erro, setErro] = useState<string | null>(null);
-  const campo = "w-full rounded-md border bg-background px-3 py-2 text-sm";
+  const campo = "min-h-11 w-full rounded-md border bg-background px-3 py-2 text-base sm:text-sm";
 
   async function enviar(ev: React.FormEvent) {
     ev.preventDefault(); setErro(null);
@@ -45,11 +45,13 @@ export default function SimuladorAposentadoria({ onSimular = simularPadrao }:
       <form onSubmit={enviar} className="grid gap-3 sm:grid-cols-2">
         <fieldset className="space-y-1">
           <legend className="text-sm font-medium">Regra aplicável</legend>
-          {(["mulher", "homem"] as const).map((s) => (
-            <label key={s} className="mr-4 text-sm">
-              <input type="radio" name="sexo" value={s} checked={sexo === s} onChange={() => setSexo(s)} /> {s}
-            </label>
-          ))}
+          <div className="flex flex-wrap gap-4">
+            {(["mulher", "homem"] as const).map((s) => (
+              <label key={s} className="inline-flex min-h-11 items-center gap-2 text-sm">
+                <input type="radio" className="h-5 w-5" name="sexo" value={s} checked={sexo === s} onChange={() => setSexo(s)} /> {s}
+              </label>
+            ))}
+          </div>
         </fieldset>
         <label className="text-sm font-medium">Idade (anos)
           <input className={campo} type="number" min={16} max={110} step="0.5" required value={idade}
@@ -57,8 +59,8 @@ export default function SimuladorAposentadoria({ onSimular = simularPadrao }:
         <label className="text-sm font-medium">Anos de contribuição
           <input className={campo} type="number" min={0} max={70} step="0.5" required value={contrib}
             onChange={(e) => setContrib(e.target.value)} /></label>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={antes} onChange={(e) => setAntes(e.target.checked)} />
+        <label className="flex min-h-11 items-center gap-2 text-sm">
+          <input type="checkbox" className="h-5 w-5 shrink-0" checked={antes} onChange={(e) => setAntes(e.target.checked)} />
           Já contribuía antes de 13/11/2019 (reforma)
         </label>
         {antes ? (
@@ -66,7 +68,7 @@ export default function SimuladorAposentadoria({ onSimular = simularPadrao }:
             <input className={campo} type="number" min={0} max={70} step="0.5" value={contrib2019}
               onChange={(e) => setContrib2019(e.target.value)} /></label>
         ) : null}
-        <button type="submit" className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">
+        <button type="submit" className="min-h-11 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground sm:col-span-2 sm:w-fit">
           Simular requisitos
         </button>
       </form>

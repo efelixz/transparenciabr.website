@@ -11,8 +11,8 @@ export default function Correcao() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <Header />
-      <main id="main-content" className="mx-auto max-w-3xl px-4 pb-16 pt-28 md:px-6">
-        <h1 className="text-3xl font-bold md:text-4xl">Correção e contestação de dados</h1>
+      <main id="main-content" className="mx-auto max-w-3xl px-4 pb-16 pt-24 md:px-6 md:pt-28">
+        <h1 className="text-2xl font-bold sm:text-3xl md:text-4xl">Correção e contestação de dados</h1>
         <p className="mt-4 leading-7 text-muted-foreground">
           Encontrou um dado errado, desatualizado ou sem fonte no TransparênciaBR? Você pode pedir
           correção ou contestar um registro. Enquanto o pedido é analisado, o registro continua
@@ -21,7 +21,7 @@ export default function Correcao() {
         </p>
         <p className="mt-3 leading-7 text-muted-foreground">{PRESUNCAO_INOCENCIA}</p>
 
-        <Card className="mt-8 border-border/60 p-6">
+        <Card className="mt-8 border-border/60 p-4 sm:p-6">
           <h2 className="text-xl font-semibold">O que enviar</h2>
           <ul className="mt-3 list-disc space-y-2 pl-5 leading-7 text-muted-foreground">
             <li>Link da página do TransparênciaBR onde está o dado;</li>
@@ -32,7 +32,7 @@ export default function Correcao() {
           <h2 className="mt-6 text-xl font-semibold">Para onde enviar</h2>
           <p className="mt-3 leading-7 text-muted-foreground">
             Use o e-mail de contato publicado nos{" "}
-            <Link to="/termos" className="inline-flex min-h-11 items-center text-primary underline">
+            <Link to="/termos" className="py-1 text-primary underline underline-offset-4">
               Termos de uso
             </Link>
             . Não publicamos telefone nem endereço postal nesta página porque esses canais não
@@ -44,7 +44,7 @@ export default function Correcao() {
             <li>Confirmado o erro, o dado é corrigido e a data de atualização do registro muda;</li>
             <li>Se houver divergência entre fontes, as duas versões e suas datas devem ser exibidas;</li>
             <li>Dados pessoais tratados pela plataforma seguem a{" "}
-              <Link to="/privacidade" className="inline-flex min-h-11 items-center text-primary underline">
+              <Link to="/privacidade" className="py-1 text-primary underline underline-offset-4">
                 Política de Privacidade
               </Link>
               , incluindo o direito de correção previsto na LGPD.

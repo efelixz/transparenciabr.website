@@ -79,7 +79,7 @@ export function FilaRevisaoAdmin({
             <label className="block text-sm">
               Motivo da rejeição (obrigatório para rejeitar)
               <input
-                className="mt-1 w-full rounded-md border bg-transparent p-2"
+                className="mt-1 min-h-11 w-full rounded-md border bg-transparent px-3 py-2 text-base sm:text-sm"
                 value={motivo}
                 onChange={(e) => setMotivos({ ...motivos, [item.slug]: e.target.value })}
                 placeholder="Ex.: número não confere com a fonte"
@@ -88,7 +88,7 @@ export function FilaRevisaoAdmin({
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
-                className="rounded-md border px-3 py-1 text-sm disabled:opacity-50"
+                className="min-h-11 rounded-md border px-4 py-2 text-sm disabled:opacity-50"
                 disabled={!ligado || !item.prontoParaAprovar}
                 onClick={async () => {
                   await onAprovar?.(item.slug);
@@ -99,7 +99,7 @@ export function FilaRevisaoAdmin({
               </button>
               <button
                 type="button"
-                className="rounded-md border px-3 py-1 text-sm disabled:opacity-50"
+                className="min-h-11 rounded-md border px-4 py-2 text-sm disabled:opacity-50"
                 disabled={!ligado || motivo.trim().length < 3}
                 onClick={async () => {
                   await onRejeitar?.(item.slug, motivo.trim());

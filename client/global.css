@@ -77,8 +77,21 @@
 }
 
 @layer base {
-  body { @apply bg-background text-foreground antialiased; }
-  html { scroll-padding-top: 6rem; }
+  html {
+    scroll-padding-top: 6rem;
+    overflow-x: clip;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    overflow-x: clip;
+  }
+  #root {
+    min-width: 0;
+    overflow-x: clip;
+  }
+  .grid > * {
+    min-width: 0;
+  }
   ::selection { background: hsl(var(--primary) / .3); }
   :focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 4px; }
 }
@@ -97,8 +110,12 @@
 
 /* Comfortable reading and keyboard/touch targets across the application. */
 @layer base {
-  html { font-size: 106.25%; } /* Lista 5: mesmo tamanho nominal (17/16), mas respeita a preferência do navegador */
+  html { font-size: 100%; }
+  @media (min-width: 640px) {
+    html { font-size: 106.25%; } /* Lista 5: 17px nominal em telas >= sm, respeitando a preferência do navegador sem espremer celulares de 320-390px */
+  }
   input, textarea, select { font-size: 1rem; }
+  [role="dialog"] { max-width: calc(100vw - 1.5rem); }
 }
 #explorer { scroll-margin-top: 6rem; }
 #explorer button { min-height: 44px; }

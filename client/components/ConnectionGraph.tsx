@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import ForceGraph2D from 'react-force-graph-2d';
 import type { ScandalGraphLink, ScandalGraphNode } from '@shared/api';
 
@@ -36,6 +36,23 @@ interface ConnectionGraphProps {
 export function ConnectionGraph({ envolvidos, tituloCaso, graphData, highlightFinance = false, focusNodeId = null }: ConnectionGraphProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const graphRef = useRef<any>(null);
+  const [containerWidth, setContainerWidth] = useState(320);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const measure = () => {
+      const nextWidth = Math.max(260, Math.floor(el.clientWidth));
+      setContainerWidth((prev) => (prev === nextWidth ? prev : nextWidth));
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  const graphHeight = containerWidth < 640 ? 280 : 350;
 
   const nodes: Node[] = useMemo<Node[]>(() => (graphData?.nodes
     ? graphData.nodes.map<Node>((node) => ({
@@ -115,12 +132,13 @@ export function ConnectionGraph({ envolvidos, tituloCaso, graphData, highlightFi
       ];
 
   return (
-    <div ref={containerRef} className="w-full h-[400px] bg-slate-950/50 rounded-xl border border-border/40 overflow-hidden">
-      <ForceGraph2D
-        ref={graphRef}
-        graphData={data}
-        width={containerRef.current?.clientWidth || 800}
-        height={350}
+    <div ref={containerRef} className="flex w-full flex-col overflow-hidden rounded-xl border border-border/40 bg-slate-950/50">
+      <div className="w-full overflow-hidden">
+        <ForceGraph2D
+          ref={graphRef}
+          graphData={data}
+          width={containerWidth}
+          height={graphHeight}
         nodeLabel="name"
         nodeColor={node => {
           const n = node as Node;
@@ -175,7 +193,8 @@ export function ConnectionGraph({ envolvidos, tituloCaso, graphData, highlightFi
           }
         }}
       />
-      <div className="p-3 flex flex-wrap gap-4 justify-center text-xs bg-black/20 border-t border-border/20">
+      </div>
+      <div className="flex flex-wrap justify-center gap-x-4 gap-y-2 border-t border-border/20 bg-black/20 p-3 text-xs">
         {legendItems.map((item) => (
           <div key={item.label} className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{ backgroundColor: item.color }}></span> {item.label}</div>
         ))}

@@ -104,7 +104,7 @@ export default function RecuperarConta() {
       <Header />
       <main id="main-content" className="flex min-h-[calc(100vh-4rem)] items-center justify-center pt-24 md:pt-28 pb-12">
         <section className="w-full max-w-md px-4 md:px-0">
-          <Card className="border border-border p-8 shadow-xl md:p-10">
+          <Card className="border border-border p-5 shadow-xl sm:p-8 md:p-10">
             <div className="mb-8 text-center">
               <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10">
                 <svg className="h-7 w-7 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -164,7 +164,7 @@ export default function RecuperarConta() {
                     id="recuperar-email"
                     type="email"
                     autoComplete="email"
-                    className="w-full rounded-lg border border-border bg-secondary/40 px-4 py-2.5 text-foreground placeholder-muted-foreground transition focus:outline-none focus:ring-2 focus:ring-primary"
+                    className="min-h-11 w-full rounded-lg border border-border bg-secondary/40 px-4 py-2.5 text-foreground placeholder-muted-foreground transition focus:outline-none focus:ring-2 focus:ring-primary"
                     placeholder="seu@email.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
@@ -209,7 +209,7 @@ export default function RecuperarConta() {
                       <button
                         type="button"
                         onClick={() => setStep("email")}
-                        className="text-primary hover:underline"
+                        className="inline-flex min-h-11 items-center text-primary hover:underline"
                       >
                         Tentar com outro e-mail
                       </button>
@@ -255,7 +255,7 @@ export default function RecuperarConta() {
                     id="nova-senha"
                     type="password"
                     autoComplete="new-password"
-                    className="w-full rounded-lg border border-border bg-secondary/40 px-4 py-2.5 text-foreground placeholder-muted-foreground transition focus:outline-none focus:ring-2 focus:ring-primary"
+                    className="min-h-11 w-full rounded-lg border border-border bg-secondary/40 px-4 py-2.5 text-foreground placeholder-muted-foreground transition focus:outline-none focus:ring-2 focus:ring-primary"
                     placeholder="Mínimo 12 caracteres"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}

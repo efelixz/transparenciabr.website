@@ -4,9 +4,9 @@
  */
 export { default as MeioAmbienteRegiao } from "./MeioAmbienteRegiao";
 export type { IndicadorAmbientalItem, MeioAmbienteDados } from "./MeioAmbienteRegiao";
-export { default as JovemCidadao } from "./JovemCidadao";
-export { TRILHA_PRIMEIRO_VOTO, progressoTrilha } from "./jovemCidadao";
-export type { PassoTrilha } from "./jovemCidadao";
+export { default as JovemCidadao } from "./JovemCidadao.tsx";
+export { TRILHA_PRIMEIRO_VOTO, progressoTrilha } from "./jovemCidadao.ts";
+export type { PassoTrilha } from "./jovemCidadao.ts";
 export { default as RankingTransparencia } from "./RankingTransparencia";
 export type { RankingDados, ResultadoRanking } from "./RankingTransparencia";
 export { TermoGlossario, TextoComGlossario } from "./TermoGlossario";

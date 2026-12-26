@@ -75,19 +75,19 @@ export default function Dashboard() {
       <Header />
       <main id="main-content" className="mx-auto max-w-6xl px-4 pb-12 pt-24 md:px-6 md:pt-28">
         <section className="space-y-6">
-          <Card className="overflow-hidden border-border/70 bg-gradient-to-r from-secondary/60 via-background to-background p-6">
+          <Card className="overflow-hidden border-border/70 bg-gradient-to-r from-secondary/60 via-background to-background p-4 sm:p-6">
             <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center gap-4">
-                <Avatar className="h-20 w-20 border border-border">
+              <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+                <Avatar className="h-14 w-14 shrink-0 border border-border sm:h-20 sm:w-20">
                   <AvatarImage src={safeImageSrc(profile.avatar)} alt={profile.nome} />
                   <AvatarFallback className="bg-primary/10 text-primary text-xl font-semibold">{initials}</AvatarFallback>
                 </Avatar>
-                <div>
+                <div className="min-w-0">
                   <div className="mb-1 flex flex-wrap items-center gap-2">
-                    <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Olá, {profile.nome}</h1>
+                    <h1 className="break-words text-xl font-bold tracking-tight sm:text-2xl md:text-3xl">Olá, {profile.nome}</h1>
                     <Badge variant="outline">Conta ativa</Badge>
                   </div>
-                  <p className="text-sm text-muted-foreground">{profile.email || "E-mail não informado na sessão"}</p>
+                  <p className="break-all text-sm text-muted-foreground">{profile.email || "E-mail não informado na sessão"}</p>
                 </div>
               </div>
 

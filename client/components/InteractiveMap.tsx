@@ -34,7 +34,7 @@ function ChangeView({ center, zoom }: { center: [number, number]; zoom: number }
 
 export function InteractiveMap({ center, zoom = 10, markers = [] }: InteractiveMapProps) {
   return (
-    <div className="w-full h-full min-h-[300px] rounded-[24px] overflow-hidden border border-slate-800 shadow-2xl">
+    <div className="relative z-0 isolate h-[300px] sm:h-[400px] w-full overflow-hidden rounded-[24px] border border-slate-800 shadow-2xl">
       <MapContainer 
         center={center} 
         zoom={zoom} 

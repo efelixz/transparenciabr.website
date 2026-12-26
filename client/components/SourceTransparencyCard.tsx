@@ -17,10 +17,10 @@ export default function SourceTransparencyCard({
 }) {
   return (
     <Card className="border-border/70 bg-card/70 p-4">
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <div>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+        <div className="min-w-0">
           <div className="text-xs uppercase tracking-[0.22em] text-muted-foreground">{title}</div>
-          <div className="mt-1 text-sm font-semibold">{source.nome}</div>
+          <div className="mt-1 break-words text-sm font-semibold">{source.nome}</div>
         </div>
         <Badge variant="outline">
           {source.origem === "cache" ? `Cache ${source.idadeCacheSegundos}s` : "Origem direta"}
@@ -28,7 +28,7 @@ export default function SourceTransparencyCard({
       </div>
 
       <div className="space-y-2 text-sm text-muted-foreground">
-        <div>Endpoint: {source.endpoint}</div>
+        <div className="break-all">Endpoint: {source.endpoint}</div>
         <div>Coletado em: {formatDateTimeBR(source.coletadoEm)}</div>
         <div>
           Última atualização na origem:{" "}
@@ -50,7 +50,7 @@ export default function SourceTransparencyCard({
               href={safeHref(link.url)}
               target="_blank"
               rel="noreferrer"
-              className="rounded-full border border-border px-3 py-1.5 text-xs font-medium text-foreground transition hover:border-primary hover:text-primary"
+              className="inline-flex min-h-11 items-center rounded-full border border-border px-3.5 py-2 text-xs font-medium text-foreground transition hover:border-primary hover:text-primary"
             >
               {link.label}
             </a>

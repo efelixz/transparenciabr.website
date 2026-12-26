@@ -230,13 +230,13 @@ export default function Index() {
             </div>
 
             {loadingIndicators ? (
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+              <div className="grid grid-cols-1 gap-4 min-[420px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
                 {Array.from({ length: 5 }).map((_, i) => (
                   <Skeleton key={i} className="h-44" />
                 ))}
               </div>
             ) : indicators.length > 0 ? (
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+              <div className="grid grid-cols-1 gap-4 min-[420px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
                 {indicators.map((ind) => (
                   <EcoCard key={ind.id} indicator={ind} />
                 ))}
@@ -324,33 +324,33 @@ export default function Index() {
         </section>
 
         {/* Ações Rápidas Premium */}
-        <section className="py-20 md:py-32" aria-labelledby="acoes-heading">
+        <section className="py-12 md:py-24" aria-labelledby="acoes-heading">
           <div className="mx-auto max-w-7xl px-4 md:px-6">
-            <div className="mb-12 text-center md:text-left">
-              <h2 id="acoes-heading" className="text-3xl font-bold md:text-4xl">
+            <div className="mb-8 text-center sm:mb-12 md:text-left">
+              <h2 id="acoes-heading" className="text-2xl font-bold sm:text-3xl md:text-4xl">
                 Inteligência e Transparência
               </h2>
               <p className="mt-2 text-muted-foreground">Ferramentas avançadas de controle social para cidadãos e investidores.</p>
             </div>
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-4">
               {quickActions.map((action) => (
                 <Link
                   key={action.href}
                   to={action.href}
-                  className="glass-card group relative overflow-hidden rounded-2xl p-8 transition-all duration-500 hover:-translate-y-2 hover:shadow-2xl hover:shadow-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="glass-card group relative overflow-hidden rounded-2xl p-5 sm:p-7 lg:p-8 transition-all duration-500 hover:-translate-y-2 hover:shadow-2xl hover:shadow-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   aria-label={action.label}
                 >
                   <div className="absolute -right-4 -top-4 text-primary opacity-5 transition-all group-hover:scale-150">
                     {action.icon}
                   </div>
-                  <div className="mb-6 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary transition-all group-hover:bg-primary group-hover:text-primary-foreground">
+                  <div className="mb-4 sm:mb-6 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary transition-all group-hover:bg-primary group-hover:text-primary-foreground">
                     {action.icon}
                   </div>
                   <div>
                     <p className="text-lg font-bold text-foreground">{action.label}</p>
                     <p className="mt-2 text-sm leading-relaxed text-muted-foreground/80">{action.desc}</p>
                   </div>
-                  <div className="mt-6 flex items-center text-xs font-semibold text-primary opacity-0 transition-all group-hover:opacity-100">
+                  <div className="mt-4 sm:mt-6 flex items-center text-xs font-semibold text-primary opacity-100 transition-all sm:opacity-0 sm:group-hover:opacity-100">
                     Acessar módulo <span className="ml-2">→</span>
                   </div>
                 </Link>

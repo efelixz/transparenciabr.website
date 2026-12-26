@@ -63,7 +63,7 @@ export default function Login() {
       <Header />
       <main id="main-content" className="flex min-h-[calc(100vh-4rem)] items-center justify-center pt-24 md:pt-28 pb-12">
         <section className="w-full max-w-md px-4 md:px-0">
-          <Card className="border border-border p-8 shadow-xl md:p-10">
+          <Card className="border border-border p-5 shadow-xl sm:p-8 md:p-10">
             {/* Header */}
             <div className="mb-8 text-center">
               <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10">
@@ -82,7 +82,7 @@ export default function Login() {
               <button
                 disabled
                 type="button"
-                className="flex w-full items-center justify-center gap-3 rounded-lg border border-border bg-secondary/40 px-4 py-2.5 text-sm font-medium text-foreground transition hover:bg-secondary/70 active:scale-[0.99]"
+                className="flex min-h-11 w-full items-center justify-center gap-3 rounded-lg border border-border bg-secondary/40 px-4 py-2.5 text-sm font-medium text-foreground transition hover:bg-secondary/70 active:scale-[0.99]"
               >
                 <svg className="h-5 w-5" viewBox="0 0 24 24">
                   <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
@@ -96,7 +96,7 @@ export default function Login() {
               <button
                 disabled
                 type="button"
-                className="flex w-full items-center justify-center gap-3 rounded-lg border border-[#1877F2]/40 bg-[#1877F2]/10 px-4 py-2.5 text-sm font-medium text-[#4ea8f8] transition hover:bg-[#1877F2]/20 active:scale-[0.99]"
+                className="flex min-h-11 w-full items-center justify-center gap-3 rounded-lg border border-[#1877F2]/40 bg-[#1877F2]/10 px-4 py-2.5 text-sm font-medium text-[#4ea8f8] transition hover:bg-[#1877F2]/20 active:scale-[0.99]"
               >
                 <svg className="h-5 w-5" viewBox="0 0 24 24" fill="#1877F2">
                   <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
@@ -125,7 +125,7 @@ export default function Login() {
                   id="login-email"
                   type="email"
                   autoComplete="email"
-                  className="w-full rounded-lg border border-border bg-secondary/40 px-4 py-2.5 text-foreground placeholder-muted-foreground transition focus:outline-none focus:ring-2 focus:ring-primary"
+                  className="min-h-11 w-full rounded-lg border border-border bg-secondary/40 px-4 py-2.5 text-foreground placeholder-muted-foreground transition focus:outline-none focus:ring-2 focus:ring-primary"
                   placeholder="seu@email.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -134,13 +134,13 @@ export default function Login() {
               </div>
 
               <div>
-                <div className="mb-1.5 flex items-center justify-between">
+                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
                   <label className="text-sm font-medium" htmlFor="login-password">
                     Senha
                   </label>
                   <Link
                     to="/recuperar-conta"
-                    className="text-xs text-primary hover:underline"
+                    className="inline-flex min-h-11 items-center text-xs text-primary hover:underline"
                   >
                     Esqueceu a senha?
                   </Link>
@@ -149,7 +149,7 @@ export default function Login() {
                   id="login-password"
                   type="password"
                   autoComplete="current-password"
-                  className="w-full rounded-lg border border-border bg-secondary/40 px-4 py-2.5 text-foreground placeholder-muted-foreground transition focus:outline-none focus:ring-2 focus:ring-primary"
+                  className="min-h-11 w-full rounded-lg border border-border bg-secondary/40 px-4 py-2.5 text-foreground placeholder-muted-foreground transition focus:outline-none focus:ring-2 focus:ring-primary"
                   placeholder="••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -161,7 +161,7 @@ export default function Login() {
                 <button
                   type="button"
                   onClick={() => setShowCode(true)}
-                  className="text-left text-xs text-primary hover:underline"
+                  className="inline-flex min-h-11 items-center text-left text-xs text-primary hover:underline"
                 >
                   Minha conta usa verificação em duas etapas
                 </button>
@@ -174,7 +174,7 @@ export default function Login() {
                     id="login-codigo"
                     type="text"
                     autoComplete="one-time-code"
-                    className="w-full rounded-lg border border-border bg-secondary/40 px-4 py-2.5 text-foreground placeholder-muted-foreground transition focus:outline-none focus:ring-2 focus:ring-primary"
+                    className="min-h-11 w-full rounded-lg border border-border bg-secondary/40 px-4 py-2.5 text-foreground placeholder-muted-foreground transition focus:outline-none focus:ring-2 focus:ring-primary"
                     placeholder="000000 ou código de recuperação"
                     value={code}
                     onChange={(e) => setCode(e.target.value)}

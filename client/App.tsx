@@ -43,7 +43,7 @@ const Correcao = lazy(() => import("./pages/Correcao"));
 const Privacidade = lazy(() => import("./pages/Privacidade"));
 import { SkipLink } from "./components/rodada4/Acessibilidade";
 const Municipio = lazy(() => import("./pages/rodada2/Municipio"));
-const JovemCidadao = lazy(() => import("./components/lista2/rodada4/JovemCidadao"));
+const JovemCidadao = lazy(() => import("./components/lista2/rodada4/JovemCidadao.tsx"));
 const Blog = lazy(() => import("./pages/Blog"));
 const BlogPost = lazy(() => import("./pages/BlogPost"));
 const ComoTrabalhamos = lazy(() => import("./pages/ComoTrabalhamos"));

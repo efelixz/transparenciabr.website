@@ -70,9 +70,10 @@ export default function Alertas({
 
         {alvoSugerido && !jaSegue && (
           <div className="rounded-md border p-3">
-            <label className="flex items-start gap-2">
+            <label className="flex min-h-11 items-start gap-2.5">
               <input
                 type="checkbox"
+                className="mt-0.5 h-5 w-5 shrink-0"
                 checked={consentiu}
                 onChange={(e) => setConsentiu(e.target.checked)}
                 aria-label={`Quero receber alertas internos sobre ${alvoSugerido.rotulo}`}
@@ -136,17 +137,19 @@ export default function Alertas({
               ) : (
                 <ul className="space-y-2">
                   {notificacoes.map((n) => (
-                    <li key={n.id} className={n.status === "lida" ? "text-muted-foreground" : ""}>
-                      {n.href ? (
-                        <a className="underline" href={safeHref(n.href)}>
-                          {n.titulo}
-                        </a>
-                      ) : (
-                        n.titulo
-                      )}{" "}
-                      <span className="text-muted-foreground">({n.alvo.rotulo})</span>
+                    <li key={n.id} className={`flex flex-wrap items-center gap-2 ${n.status === "lida" ? "text-muted-foreground" : ""}`}>
+                      <span>
+                        {n.href ? (
+                          <a className="underline" href={safeHref(n.href)}>
+                            {n.titulo}
+                          </a>
+                        ) : (
+                          n.titulo
+                        )}{" "}
+                        <span className="text-muted-foreground">({n.alvo.rotulo})</span>
+                      </span>
                       {n.status === "pendente-interna" && (
-                        <Button variant="outline" size="sm" className="ml-2" onClick={() => onMarcarLida?.(n.id)}>
+                        <Button variant="outline" size="sm" onClick={() => onMarcarLida?.(n.id)}>
                           Marcar como lida
                         </Button>
                       )}

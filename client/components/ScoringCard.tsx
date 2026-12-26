@@ -306,8 +306,8 @@ export const ScoringCard: React.FC<ScoringCardProps> = ({ slug, onRefresh }) => 
   return (
     <Card className="border-2">
       <CardHeader>
-        <div className="flex items-center justify-between">
-          <div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
             <CardTitle>Completude e confirmação dos dados do perfil</CardTitle>
             <CardDescription>Dois indicadores separados sobre a coleta — não é julgamento da pessoa nem recomendação de voto.</CardDescription>
           </div>
@@ -325,22 +325,22 @@ export const ScoringCard: React.FC<ScoringCardProps> = ({ slug, onRefresh }) => 
       <CardContent className="space-y-6">
         {/* Indicadores principais v2: separados, não somados */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className={cn("rounded-lg border-2 p-6", band.color)}>
+          <div className={cn("rounded-lg border-2 p-4 sm:p-6", band.color)}>
             <p className={cn("text-sm font-medium opacity-75", band.textColor)}>
               Completude da coleta · {band.label}
             </p>
-            <div className={cn("text-5xl font-bold", band.textColor)}>
+            <div className={cn("text-3xl font-bold sm:text-5xl", band.textColor)}>
               {Math.round(completeness)}%
             </div>
             <p className={cn("text-xs mt-2", band.textColor)}>
               Quanto dos campos avaliados foi coletado (ponderado). Faixa: {scoreBandLabel(score.score_band)}.
             </p>
           </div>
-          <div className="rounded-lg border-2 border-purple-300 bg-purple-50 p-6">
+          <div className="rounded-lg border-2 border-purple-300 bg-purple-50 p-4 sm:p-6">
             <p className="text-sm font-medium text-purple-900 opacity-75">
               Confirmação do que foi coletado
             </p>
-            <div className="text-5xl font-bold text-purple-900">
+            <div className="text-3xl font-bold text-purple-900 sm:text-5xl">
               {confirmation === null ? "—" : Math.round(confirmation)}
             </div>
             <p className="text-xs mt-2 text-purple-800">
@@ -392,7 +392,7 @@ export const ScoringCard: React.FC<ScoringCardProps> = ({ slug, onRefresh }) => 
         {/* Resumo factual da coleta */}
         <div className="bg-gray-50 p-4 rounded-lg border border-gray-200 space-y-2">
           <p className="text-xs text-gray-600 font-semibold uppercase">Resumo da coleta</p>
-          <div className="grid grid-cols-2 gap-4 text-sm">
+          <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2 sm:gap-4">
             <div>
               <span className="text-gray-600">Campos críticos ainda não coletados: </span>
               <span className="font-semibold text-gray-900">{score.critical_missing_count}</span>

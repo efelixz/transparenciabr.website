@@ -273,9 +273,9 @@ export default function SegurancaConta({
                   Códigos de recuperação — guarde fora do servidor. Eles só
                   aparecem agora e cada um vale uma única vez.
                 </p>
-                <ul className="grid grid-cols-2 gap-2 font-mono text-sm" aria-label="Códigos de recuperação">
+                <ul className="grid grid-cols-1 gap-2 font-mono text-sm sm:grid-cols-2" aria-label="Códigos de recuperação">
                   {codigosRecuperacao.map((codigo) => (
-                    <li key={codigo}>{codigo}</li>
+                    <li key={codigo} className="break-all">{codigo}</li>
                   ))}
                 </ul>
                 <Button type="button" variant="outline" onClick={() => setCodigosRecuperacao([])}>

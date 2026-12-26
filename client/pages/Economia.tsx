@@ -135,11 +135,11 @@ function IndicatorDetails({ series }: { series: EconomySeries }) {
           </span>
         </div>
         {points.length > 0 ? (
-          <div className="h-64 min-w-0 rounded-2xl border border-border bg-secondary/15 p-2">
+          <div className="h-56 sm:h-64 min-w-0 rounded-2xl border border-border bg-secondary/15 p-2">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart
                 data={points}
-                margin={{ top: 16, right: 20, left: 0, bottom: 10 }}
+                margin={{ top: 16, right: 12, left: -8, bottom: 10 }}
               >
                 <CartesianGrid
                   stroke="hsl(var(--border))"
@@ -442,14 +442,14 @@ export default function Economia() {
         id="main-content"
         className="mx-auto max-w-[1536px] space-y-12 px-4 pb-16 pt-28 md:px-6"
       >
-        <section className="home-hero rounded-3xl border border-border p-6 md:p-10">
+        <section className="home-hero rounded-3xl border border-border p-4 sm:p-6 md:p-10">
           <div className="mb-5 flex items-center gap-2 text-primary">
             <Activity className="h-5 w-5" aria-hidden />
             Observatório econômico
           </div>
           <div className="grid gap-8 lg:grid-cols-[minmax(0,1.4fr)_minmax(260px,0.6fr)]">
             <div>
-              <h1 className="max-w-3xl text-4xl font-extrabold leading-tight md:text-5xl">
+              <h1 className="max-w-3xl text-3xl font-extrabold leading-tight sm:text-4xl md:text-5xl">
                 A economia brasileira,
                 <br />
                 <span className="text-primary">com dados e contexto.</span>
@@ -498,7 +498,7 @@ export default function Economia() {
             <div className="flex flex-wrap items-baseline justify-between gap-3">
               <div>
                 <p className="text-sm font-semibold uppercase tracking-[0.18em] text-primary">Mercado agora · indicativo</p>
-                <p className="mt-2 text-3xl font-bold">US$ 1 = R$ {marketQuery.data.quote.value.toFixed(4).replace(".", ",")}</p>
+                <p className="mt-2 text-2xl font-bold sm:text-3xl">US$ 1 = R$ {marketQuery.data.quote.value.toFixed(4).replace(".", ",")}</p>
               </div>
               <span className="text-sm text-muted-foreground">{marketQuery.data.quote.source} · {formatDateTimeBR(marketQuery.data.quote.observedAt)}</span>
             </div>
@@ -583,7 +583,7 @@ export default function Economia() {
                       type="button"
                       aria-label={`Ver detalhes de ${series.shortLabel}`}
                       onClick={() => setSelectedId(series.id)}
-                      className="group min-w-0 rounded-2xl border border-border bg-card p-6 text-left transition hover:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary"
+                      className="group min-w-0 rounded-2xl border border-border bg-card p-4 sm:p-6 text-left transition hover:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary"
                     >
                       <div className="flex items-start justify-between gap-3">
                         <h3 className="text-lg font-semibold leading-7">
@@ -674,7 +674,7 @@ export default function Economia() {
             </label>
           )}
           {report ? (
-            <Card className="space-y-5 border-border p-6 md:p-8">
+            <Card className="space-y-5 border-border p-4 sm:p-6 md:p-8">
               <div className="flex flex-wrap items-center gap-3">
                 <Badge variant="outline" className="px-3 py-2 text-sm">
                   Edição {date(report.date)}
@@ -700,7 +700,7 @@ export default function Economia() {
                       As propostas abaixo vêm de regras e critérios explícitos,
                       sem simular uma resposta de modelo. Depois de corrigir a
                       chave privada do servidor, execute{" "}
-                      <code className="rounded bg-background px-1.5 py-0.5 text-sm">
+                      <code className="break-all rounded bg-background px-1.5 py-0.5 text-sm">
                         pnpm economy:refresh --force-ai
                       </code>
                       .
@@ -711,11 +711,11 @@ export default function Economia() {
                       edição. As propostas abaixo vêm de regras e critérios
                       explícitos, sem simular uma resposta de modelo. Para
                       ativar, a equipe define{" "}
-                      <code className="rounded bg-background px-1.5 py-0.5 text-sm">
+                      <code className="break-all rounded bg-background px-1.5 py-0.5 text-sm">
                         OPENROUTER_API_KEY
                       </code>{" "}
                       ou{" "}
-                      <code className="rounded bg-background px-1.5 py-0.5 text-sm">
+                      <code className="break-all rounded bg-background px-1.5 py-0.5 text-sm">
                         GOOGLE_GEMINI_API_KEY
                       </code>{" "}
                       nas variáveis de ambiente do servidor e regenera a edição.

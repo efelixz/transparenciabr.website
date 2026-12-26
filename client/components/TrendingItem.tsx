@@ -25,7 +25,7 @@ export default function TrendingItem({
 
   return (
     <div className="group cursor-pointer py-4 border-b border-border/30 hover:bg-secondary/50 px-4 md:px-0 rounded-lg transition-colors">
-      <div className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center gap-3 sm:flex-nowrap sm:gap-4">
         {/* Ranking Number */}
         <div className="text-3xl font-bold text-muted-foreground flex-shrink-0">
           {String(rank).padStart(2, "0")}
@@ -36,7 +36,7 @@ export default function TrendingItem({
           <h3 className="font-bold text-foreground text-sm md:text-base group-hover:text-primary transition">
             {title}
           </h3>
-          <div className="flex items-center gap-2 mt-1 text-xs md:text-sm text-muted-foreground">
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs md:text-sm text-muted-foreground">
             <span>{typeEmoji[type]}</span>
             <span>{subtitle}</span>
             {region && (

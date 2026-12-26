@@ -12,7 +12,7 @@ export default function Termos() {
           {/* Título */}
           <div className="mb-10">
             <div className="text-xs uppercase tracking-[0.22em] text-muted-foreground">Documento legal</div>
-            <h1 className="mt-3 text-4xl font-bold tracking-tight">Termos de Uso</h1>
+            <h1 className="mt-3 text-2xl font-bold tracking-tight sm:text-4xl">Termos de Uso</h1>
             <p className="mt-3 text-sm text-muted-foreground">
               Última atualização: <strong className="text-foreground">{UPDATED_AT}</strong>
             </p>
@@ -113,13 +113,13 @@ export default function Termos() {
             </section>
 
             <div className="mt-10 rounded-xl border border-border/50 bg-secondary/20 p-5 text-sm text-muted-foreground">
-              Dúvidas? Entre em contato: <a href="mailto:contato@transparenciabr.com.br" className="text-primary hover:underline">contato@transparenciabr.com.br</a>
+              Dúvidas? Entre em contato: <a href="mailto:contato@transparenciabr.com.br" className="break-all text-primary hover:underline">contato@transparenciabr.com.br</a>
             </div>
           </div>
 
-          <div className="mt-10 flex gap-4">
-            <Link to="/privacidade" className="text-sm text-primary hover:underline">Ver Política de Privacidade →</Link>
-            <Link to="/criar-conta" className="text-sm text-muted-foreground hover:text-foreground">Voltar ao Cadastro</Link>
+          <div className="mt-10 flex flex-wrap gap-4">
+            <Link to="/privacidade" className="inline-flex min-h-11 items-center text-sm text-primary hover:underline">Ver Política de Privacidade →</Link>
+            <Link to="/criar-conta" className="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:text-foreground">Voltar ao Cadastro</Link>
           </div>
         </section>
       </main>

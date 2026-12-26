@@ -100,7 +100,7 @@ export function BuscaCategoriasBlog({
         <button
           type="button"
           aria-pressed={categoriaAtiva === null}
-          className="rounded-full border px-3 py-1 text-sm"
+          className="inline-flex min-h-11 items-center rounded-full border px-4 py-2 text-sm"
           onClick={() => onCategoria?.(null)}
         >
           Todas
@@ -110,7 +110,7 @@ export function BuscaCategoriasBlog({
             key={categoria.id}
             type="button"
             aria-pressed={categoriaAtiva === categoria.id}
-            className="rounded-full border px-3 py-1 text-sm"
+            className="inline-flex min-h-11 items-center rounded-full border px-4 py-2 text-sm"
             onClick={() => onCategoria?.(categoria.id)}
           >
             {categoria.rotulo} ({categoria.publicados})
@@ -120,7 +120,7 @@ export function BuscaCategoriasBlog({
       <label className="block text-sm">
         Buscar nos posts publicados
         <input
-          className="mt-1 w-full rounded-md border bg-transparent p-2"
+          className="mt-1 min-h-11 w-full rounded-md border bg-transparent px-3 py-2 text-base sm:text-sm"
           value={busca}
           onChange={(e) => onBusca?.(e.target.value)}
           placeholder="Ex.: orçamento, contrato, prefeitura"
